@@ -1,0 +1,27 @@
+# Borderlands 2 native port
+
+Runs the player's own Windows `Borderlands2.exe` (Steam, changelist 2863302) natively on Linux: its
+x86-32 code is executed by [x86port](https://github.com/SomeoneIsWorking/x86port)'s JIT, without Wine
+or Proton, and subsystems are replaced with native code over time.
+
+## Status
+
+Early. The build and the PE loader exist; the game does not run yet. See
+[docs/project-state.md](docs/project-state.md).
+
+Planned enhancements over the original, each an addition rather than original behaviour:
+
+- a boot that does not wait on the DLC checks;
+- physics that runs well without an NVIDIA GPU (PhysX 2.8.4 replaced behind its own API).
+
+## Setup
+
+Needs Linux x86-64, Clang, Git and [uv](https://docs.astral.sh/uv/), and your own Steam copy of
+Borderlands 2 installed as the Windows build (Steam: force Proton for the game, so the Windows
+depot downloads). Copy `.env.example` to `.env` and set `GAME_PC_DIR` to that install, then:
+
+```sh
+./run.sh
+```
+
+No game files are part of this repository.

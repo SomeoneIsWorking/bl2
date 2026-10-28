@@ -1,0 +1,60 @@
+"""Configure and build one native tree under build/ with Clang and Ninja."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+
+from bl2 import shared_repos
+from bl2.paths import BUILD, ROOT
+from bl2.refusal import refuse
+
+TREES = ("agent", "player")
+CLANG_INSTALL = {
+    "Linux": "sudo dnf install clang (Fedora) or sudo apt install clang (Debian/Ubuntu)",
+    "Darwin": "xcode-select --install",
+}
+
+
+def _require_clang() -> tuple[str, str]:
+    cc, cxx = shutil.which("clang"), shutil.which("clang++")
+    if not cc or not cxx:
+        refuse("clang and clang++ are required: " + CLANG_INSTALL.get(platform.system(), "install LLVM clang"))
+    return cc, cxx
+
+
+def _compiler_id(tree: Path) -> str:
+    """CMAKE_CXX_COMPILER_ID as CMake detected it for this tree."""
+    for detected in sorted(tree.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")):
+        match = re.search(r'^set\(CMAKE_CXX_COMPILER_ID "([^"]*)"\)', detected.read_text(), re.MULTILINE)
+        if match:
+            return match.group(1)
+    return "unknown"
+
+
+def build(tree_name: str) -> Path:
+    """Build `build/<tree_name>` and return the bl2native path."""
+    if tree_name not in TREES:
+        refuse(f"unknown build tree {tree_name}; the trees are {', '.join(TREES)}")
+    shared = shared_repos.ensure()
+    cc, cxx = _require_clang()
+    tree = BUILD / tree_name
+    configure = [
+        "cmake", "-S", str(ROOT), "-B", str(tree), "-G", "Ninja",
+        f"-DCMAKE_C_COMPILER={cc}", f"-DCMAKE_CXX_COMPILER={cxx}",
+        "-DCMAKE_BUILD_TYPE=" + ("RelWithDebInfo" if tree_name == "player" else "Debug"),
+        f"-DBL2_X86PORT_DIR={shared['x86port']}",
+        f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
+        f"-DBL2_LUCENT_DIR={shared['lucent']}",
+    ]
+    if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:
+        refuse(f"configuring {tree} failed")
+    compiler = _compiler_id(tree)
+    if compiler != "Clang":
+        refuse(f"{tree} is configured with {compiler}, not Clang; delete the tree and rebuild")
+    if subprocess.run(["cmake", "--build", str(tree)]).returncode != 0:
+        refuse(f"building {tree} failed")
+    return tree / "bl2native"

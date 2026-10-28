@@ -1,0 +1,89 @@
+"""Pinned shared repositories and where each one is checked out.
+
+Resolution for `<name>`: `$<NAME>_DIR`, then `$SHARED_DIR/<name>`, then the pinned clone under
+`vendor/shared/<name>`, which `ensure()` creates and moves to the pin. A developer checkout picked by
+the environment is used as it is and its revision is printed; vendor clones are never edited.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import subprocess
+
+from bl2.paths import VENDOR_SHARED
+from bl2.refusal import refuse
+
+
+@dataclass(frozen=True)
+class SharedRepo:
+    name: str
+    url: str
+    revision: str
+    marker: str
+
+
+SHARED_REPOS = (
+    SharedRepo("jit-common", "https://github.com/SomeoneIsWorking/jit-common.git",
+               "6d78138f2a31d51319437c6e67c2da8d306aa144", "src/jitcommon/block_cache.h"),
+    SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
+               "297ffec03fde993df94f152048d4511bbe59567c", "src/x86port/jit_engine.h"),
+    SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
+               "77da26878da7546e08ae533f57afa72bb9be22b8", "include/lucent/log.h"),
+)
+
+
+def _git(arguments: list[str], cwd: Path | None = None) -> str:
+    result = subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0:
+        refuse(f"git {' '.join(arguments)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def _override(repo: SharedRepo) -> Path | None:
+    explicit = os.environ.get(repo.name.replace("-", "_").upper() + "_DIR")
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    shared = os.environ.get("SHARED_DIR")
+    if shared:
+        return (Path(shared).expanduser() / repo.name).resolve()
+    return None
+
+
+def resolve(repo: SharedRepo) -> Path:
+    target = _override(repo) or VENDOR_SHARED / repo.name
+    if not (target / repo.marker).exists():
+        refuse(f"no checkout of {repo.name} at {target} (it must contain {repo.marker}); "
+               "run `uv run --frozen python tools/build.py`, or set "
+               f"{repo.name.replace('-', '_').upper()}_DIR or SHARED_DIR")
+    return target
+
+
+def _ensure_vendor_clone(repo: SharedRepo) -> None:
+    target = VENDOR_SHARED / repo.name
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _git(["clone", "--quiet", repo.url, str(target)])
+    if _git(["rev-parse", "HEAD"], target) != repo.revision:
+        if _git(["status", "--porcelain"], target):
+            refuse(f"{target} has local changes; vendor clones are never edited. "
+                   f"Change the dev checkout under ~/repo/shared/{repo.name} instead.")
+        _git(["fetch", "--quiet", "origin"], target)
+        _git(["checkout", "--quiet", "--detach", repo.revision], target)
+    _git(["submodule", "--quiet", "update", "--init", "--recursive"], target)
+
+
+def ensure() -> dict[str, Path]:
+    """Every shared repo, at its pin unless the environment names a developer checkout."""
+    resolved = {}
+    for repo in SHARED_REPOS:
+        override = _override(repo)
+        if override is None:
+            _ensure_vendor_clone(repo)
+        path = resolve(repo)
+        revision = _git(["rev-parse", "HEAD"], path)
+        note = "" if revision == repo.revision else f" (pin is {repo.revision[:12]})"
+        print(f"bl2: {repo.name} {revision[:12]} at {path}{note}")
+        resolved[repo.name] = path
+    return resolved

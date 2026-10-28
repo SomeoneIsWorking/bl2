@@ -23,3 +23,29 @@ reimplementation of the same build. Its `docs/` hold reverse-engineering notes
 (boot and front-end flow, UPK and UnrealScript formats, Ghidra natives); read
 them through `gh api` and move what is used into this repo's own docs, recorded
 in `docs/prior-art.md`.
+
+## Build and run
+
+`./run.sh` is the player's path (provision, build `build/player`, launch); agents never run it.
+Maintainers use the same modules headlessly:
+
+```sh
+uv run --frozen python tools/build.py          # build build/agent with Clang + Ninja
+uv run --frozen python tools/build.py --run    # then map the install in GAME_PC_DIR and report
+build/agent/bl2native --exe <path>             # direct; refuses any exe but the supported build
+```
+
+Shared repositories are pinned in `tools/bl2/shared_repos.py` and cloned into `vendor/shared/`.
+To work on one, edit its dev checkout under `~/repo/shared/<name>` and build against it with
+`X86PORT_DIR=~/repo/shared/x86port` (or `SHARED_DIR=~/repo/shared`); land it there, then move the pin.
+
+## Where things are
+
+`docs/codemap.md` (modules), `docs/project-state.md` (what works), `docs/re-frontier.md`
+(`re_frontier.py next`), `docs/RE/` (binary evidence), `docs/prior-art.md`.
+`tools/ghidra/Bl2Query.java` answers Ghidra questions headlessly:
+
+```sh
+analyzeHeadless build/ghidra openbl2 -process Borderlands2.exe -noanalysis -readOnly \
+  -scriptPath tools/ghidra -postScript Bl2Query.java scratch/re/out.txt batch scratch/re/queries.txt
+```

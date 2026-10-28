@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.20)
+project(bl2 C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# Shared repositories are resolved by tools/bl2/shared_repos.py and passed in; there is no default.
+foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR)
+  if(NOT ${dir} OR NOT EXISTS "${${dir}}/CMakeLists.txt")
+    message(FATAL_ERROR "${dir} is not set to a checkout. Configure through "
+                        "`uv run --frozen python tools/build.py`, which resolves the pinned shared repositories.")
+  endif()
+endforeach()
+
+set(X86PORT_JITCOMMON_DIR "${BL2_JITCOMMON_DIR}" CACHE PATH "jit-common checkout consumed by x86port" FORCE)
+add_subdirectory("${BL2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM_ALL)
+add_subdirectory("${BL2_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
+
+add_executable(bl2native
+  src/app/main.cpp
+  src/config/run_config.cpp
+  src/guest/address_space.cpp
+  src/loader/module_loader.cpp
+  src/loader/unresolved_imports.cpp
+  src/pe/mapped_image.cpp
+  src/pe/pe_file.cpp
+  src/title/retail_build.cpp)
+target_include_directories(bl2native PRIVATE src)
+target_link_libraries(bl2native PRIVATE x86port_runtime lucent::lucent)
+if(MSVC)
+  target_compile_options(bl2native PRIVATE /W4 /WX)
+else()
+  target_compile_options(bl2native PRIVATE -Wall -Wextra -Werror)
+endif()
