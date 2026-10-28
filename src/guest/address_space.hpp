@@ -4,7 +4,6 @@
 
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <vector>
 
 namespace bl2::guest {
@@ -29,11 +28,7 @@ public:
   // Commits the lowest free page-aligned range of `size` bytes at or above kFloatingFloor.
   [[nodiscard]] std::optional<std::uint32_t> commit_anywhere(std::uint32_t size);
 
-  // Guest memory access through x86port; false when any byte is outside committed memory.
-  [[nodiscard]] bool write(std::uint32_t address, std::span<const std::uint8_t> bytes) const;
-  [[nodiscard]] bool read(std::uint32_t address, std::span<std::uint8_t> bytes) const;
-  [[nodiscard]] std::optional<std::uint32_t> read32(std::uint32_t address) const;
-  [[nodiscard]] std::optional<std::uint16_t> read16(std::uint32_t address) const;
+  // A guest store through x86port; false when any byte is outside committed memory.
   [[nodiscard]] bool write32(std::uint32_t address, std::uint32_t value) const;
 
   [[nodiscard]] const X86pMem &memory() const {

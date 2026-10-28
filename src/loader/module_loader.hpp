@@ -2,8 +2,8 @@
 
 #include "guest/address_space.hpp"
 #include "loader/unresolved_imports.hpp"
+#include "pe/image_file.hpp"
 #include "pe/mapped_image.hpp"
-#include "pe/pe_file.hpp"
 
 #include <deque>
 #include <filesystem>
@@ -24,14 +24,14 @@ class ModuleLoader {
 public:
   ModuleLoader(guest::AddressSpace &space, const std::filesystem::path &search_dir, UnresolvedImports &unresolved);
 
-  const pe::MappedImage &load_executable(const pe::PeFile &file);
+  const pe::MappedImage &load_executable(const pe::ImageFile &file);
 
 private:
   pe::MappedImage *module_for(std::string_view dll);
   void bind(const pe::MappedImage &image);
-  std::optional<std::uint32_t> resolve(std::string_view dll, const pe::ImportEntry &entry, int depth);
+  std::optional<std::uint32_t> resolve(std::string_view dll, const pe::Import &entry, int depth);
   std::optional<std::uint32_t> resolve_forwarder(std::string_view forwarder, int depth);
-  pe::MappedImage &map(const pe::PeFile &file);
+  pe::MappedImage &map(const pe::ImageFile &file);
 
   guest::AddressSpace &space_;
   UnresolvedImports &unresolved_;

@@ -93,42 +93,6 @@ std::optional<std::uint32_t> AddressSpace::commit_anywhere(std::uint32_t size) {
   return std::nullopt;
 }
 
-bool AddressSpace::write(std::uint32_t address, std::span<const std::uint8_t> bytes) const {
-  if (bytes.empty()) {
-    return true;
-  }
-  if (!committed(address, static_cast<std::uint32_t>(bytes.size()))) {
-    return false;
-  }
-  return x86p_mem_write_bytes(&memory_, address, bytes.data(), static_cast<std::uint32_t>(bytes.size())) == 1;
-}
-
-bool AddressSpace::read(std::uint32_t address, std::span<std::uint8_t> bytes) const {
-  if (bytes.empty()) {
-    return true;
-  }
-  if (!committed(address, static_cast<std::uint32_t>(bytes.size()))) {
-    return false;
-  }
-  return x86p_mem_read_bytes(&memory_, address, bytes.data(), static_cast<std::uint32_t>(bytes.size())) == 1;
-}
-
-std::optional<std::uint32_t> AddressSpace::read32(std::uint32_t address) const {
-  std::uint32_t value = 0;
-  if (!committed(address, 4) || x86p_mem_read(&memory_, address, 4, &value) != 1) {
-    return std::nullopt;
-  }
-  return value;
-}
-
-std::optional<std::uint16_t> AddressSpace::read16(std::uint32_t address) const {
-  std::uint32_t value = 0;
-  if (!committed(address, 2) || x86p_mem_read(&memory_, address, 2, &value) != 1) {
-    return std::nullopt;
-  }
-  return static_cast<std::uint16_t>(value);
-}
-
 bool AddressSpace::write32(std::uint32_t address, std::uint32_t value) const {
   return committed(address, 4) && x86p_mem_write(&memory_, address, 4, value) == 1;
 }

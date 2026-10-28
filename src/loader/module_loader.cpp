@@ -28,7 +28,7 @@ std::string module_key(std::string_view dll) {
   return key;
 }
 
-std::string symbol_text(const pe::ImportEntry &entry) {
+std::string symbol_text(const pe::Import &entry) {
   return entry.symbol.empty() ? "#" + std::to_string(entry.ordinal) : entry.symbol;
 }
 
@@ -45,7 +45,7 @@ ModuleLoader::ModuleLoader(guest::AddressSpace &space,
   }
 }
 
-pe::MappedImage &ModuleLoader::map(const pe::PeFile &file) {
+pe::MappedImage &ModuleLoader::map(const pe::ImageFile &file) {
   modules_.push_back(std::make_unique<pe::MappedImage>(file, space_));
   pe::MappedImage &image = *modules_.back();
   loaded_.emplace(lower(image.name()), &image);
@@ -59,7 +59,7 @@ pe::MappedImage &ModuleLoader::map(const pe::PeFile &file) {
   return image;
 }
 
-const pe::MappedImage &ModuleLoader::load_executable(const pe::PeFile &file) {
+const pe::MappedImage &ModuleLoader::load_executable(const pe::ImageFile &file) {
   const pe::MappedImage &executable = map(file);
   while (!unbound_.empty()) {
     const pe::MappedImage *next = unbound_.front();
@@ -82,29 +82,25 @@ pe::MappedImage *ModuleLoader::module_for(std::string_view dll) {
     absent_.insert(key);
     return nullptr;
   }
-  return &map(pe::PeFile(file->second));
+  return &map(pe::ImageFile(file->second));
 }
 
 void ModuleLoader::bind(const pe::MappedImage &image) {
-  for (const pe::ImportedModule &imported : image.imports()) {
-    if (imported.delay_loaded) {
-      if (!files_.contains(module_key(imported.dll))) {
-        for (const pe::ImportEntry &entry : imported.entries) {
-          unresolved_.record(image.name(), imported.dll, symbol_text(entry), true);
-        }
+  for (const pe::Import &entry : image.imports()) {
+    if (entry.delay_loaded) {
+      if (!files_.contains(module_key(entry.dll))) {
+        unresolved_.record(image.name(), entry.dll, symbol_text(entry), true);
       }
       continue;
     }
-    for (const pe::ImportEntry &entry : imported.entries) {
-      const auto address = resolve(imported.dll, entry, 0);
-      if (!address || !space_.write32(entry.slot, *address)) {
-        unresolved_.record(image.name(), imported.dll, symbol_text(entry), false);
-      }
+    const auto address = resolve(entry.dll, entry, 0);
+    if (!address || !space_.write32(entry.slot, *address)) {
+      unresolved_.record(image.name(), entry.dll, symbol_text(entry), false);
     }
   }
 }
 
-std::optional<std::uint32_t> ModuleLoader::resolve(std::string_view dll, const pe::ImportEntry &entry, int depth) {
+std::optional<std::uint32_t> ModuleLoader::resolve(std::string_view dll, const pe::Import &entry, int depth) {
   const pe::MappedImage *provider = module_for(dll);
   if (provider == nullptr) {
     return std::nullopt;
@@ -124,7 +120,7 @@ std::optional<std::uint32_t> ModuleLoader::resolve_forwarder(std::string_view fo
   if (depth > kMaxForwarderDepth || dot == std::string_view::npos) {
     return std::nullopt;
   }
-  pe::ImportEntry entry;
+  pe::Import entry;
   const std::string_view symbol = forwarder.substr(dot + 1);
   if (symbol.starts_with('#')) {
     entry.ordinal = static_cast<std::uint16_t>(std::stoul(std::string(symbol.substr(1))));

@@ -26,7 +26,7 @@ add_executable(bl2native
   src/loader/module_loader.cpp
   src/loader/unresolved_imports.cpp
   src/pe/mapped_image.cpp
-  src/pe/pe_file.cpp
+  src/pe/image_file.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
 target_link_libraries(bl2native PRIVATE x86port_runtime lucent::lucent)

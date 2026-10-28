@@ -17,7 +17,7 @@ meanwhile.
 | ID | Capability or outcome | State | Depends on | Goals |
 |---|---|---|---|---|
 | S001 | Native build: Clang and Ninja under `build/`, pinned shared repos, `./run.sh` | partial: builds `bl2native`; launches only to its refusal while the exe is absent | — | G1 |
-| S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | blocked: `Binaries/Win32/Borderlands2.exe` absent (Linux depot installed) | S001 | G1 |
+| S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | blocked: `Binaries/Win32/Borderlands2.exe` absent; the Windows depot is downloading | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | missing | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | missing | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
@@ -30,4 +30,5 @@ meanwhile.
 
 - S001: `uv run --frozen python tools/build.py` builds `build/agent/bl2native` with Clang;
   `bl2native` refuses a missing exe, a missing `GAME_PC_DIR` and a wrong build by SHA-256.
-- S002: the mapper and loader exist (`src/pe/`, `src/loader/`) and have not run on the retail exe.
+- S002: the loader (`src/loader/`) maps through x86port's `pe_image`, covered by x86port's
+  `test_pe_image`; it has not run on the retail exe.

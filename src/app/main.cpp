@@ -2,7 +2,7 @@
 #include "guest/address_space.hpp"
 #include "loader/module_loader.hpp"
 #include "loader/unresolved_imports.hpp"
-#include "pe/pe_file.hpp"
+#include "pe/image_file.hpp"
 #include "title/retail_build.hpp"
 
 #include <lucent/log.h>
@@ -13,7 +13,7 @@
 int main(int argc, char **argv) {
   try {
     const bl2::config::RunConfig config = bl2::config::load_run_config(std::span<char *const>(argv, argc));
-    const bl2::pe::PeFile executable(config.executable);
+    const bl2::pe::ImageFile executable(config.executable);
     bl2::title::require_retail_build(executable);
 
     bl2::guest::AddressSpace space;
