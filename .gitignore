@@ -1,0 +1,8 @@
+.env
+.venv/
+build/
+scratch/
+vendor/
+__pycache__/
+# game files are never committed
+/game/
