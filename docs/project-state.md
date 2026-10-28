@@ -9,15 +9,15 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 ## Current focus
 
-**S002 — map the retail exe.** Blocked until the Windows depot is on disk; static RE continues
-meanwhile.
+**S003 — host Win32 and CRT services** for the imports S002 reports, starting with KERNEL32 and
+MSVCR100. Where that layer lives (this repo or a shared one) is decided before it is written.
 
 ## Capability inventory
 
 | ID | Capability or outcome | State | Depends on | Goals |
 |---|---|---|---|---|
 | S001 | Native build: Clang and Ninja under `build/`, pinned shared repos, `./run.sh` | partial: builds `bl2native`; launches only to its refusal while the exe is absent | — | G1 |
-| S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | blocked: `Binaries/Win32/Borderlands2.exe` absent; the Windows depot is downloading | S001 | G1 |
+| S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | missing | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | missing | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
@@ -30,5 +30,9 @@ meanwhile.
 
 - S001: `uv run --frozen python tools/build.py` builds `build/agent/bl2native` with Clang;
   `bl2native` refuses a missing exe, a missing `GAME_PC_DIR` and a wrong build by SHA-256.
-- S002: the loader (`src/loader/`) maps through x86port's `pe_image`, covered by x86port's
-  `test_pe_image`; it has not run on the retail exe.
+- S002: `GAME_PC_DIR=<install> build/agent/bl2native` on the Steam Windows depot (BuildID 9218157,
+  exe SHA-256 matching `kExeSha256`) maps `Borderlands2.exe` at 0x00400000 and `steam_api.dll`,
+  `bifrost.dll`, `nvtt.dll`, `dbghelp.dll`, `bink2w32.dll`, `PhysXExtensions.dll` (the last three
+  and nvtt relocated), binds in 0.2 s, and reports 1339 unresolved imports: KERNEL32 615, MSVCR100
+  222, USER32 95, msvcrt 80, MSVCP100 62, WS2_32 40, ADVAPI32 30, GDI32 29, the rest under 26 each.
+  PhysXLoader stays delay-loaded and unmapped.
