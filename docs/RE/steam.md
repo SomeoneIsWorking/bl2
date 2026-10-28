@@ -1,0 +1,65 @@
+# Steam API use
+
+`Borderlands2.exe` links `steam_api.dll` through 20 ordinary imports ([imports](imports.md)). Interface
+methods are reached through the vtables those accessors return; the slot names below follow the
+ISteamApps/ISteamUtils layouts and are confirmed by argument shape at each call site, not by a header
+of the exact SDK version (the matching `steam_api.dll` is not on disk yet).
+
+## Boot gate (`FUN_004aa1a0`, engine pre-init)
+
+The pre-init logs `BUILD CHANGELIST: %d` and `BUILD TAG: MAN-TSFB0-257`, then:
+
+1. `0x004ab2d9` `SteamAPI_Init()`; the result goes to `0x019f2958` and is logged as
+   `STEAMWORKS initialized %d`.
+2. On failure: the localized `Errors.SteamRequired` message (`FUN_004dcc30`), then `FUN_004ce670(1)`
+   (process exit).
+3. `SteamUtils()` vtbl `+0x24` (`GetAppID`) must return `0xc170` (49520), and `SteamApps()` vtbl
+   `+0x18` (`BIsSubscribedApp(49520)`) must return true; otherwise `FUN_004ce670(1)`.
+
+A port therefore has to answer `SteamAPI_Init`, `GetAppID` and `BIsSubscribedApp` before the engine
+gets past pre-init.
+
+## Language (`FUN_004db1c0`)
+
+Caches `SteamApps()` in `0x01ac89f4` and calls vtbl `+0x10` (`GetCurrentGameLanguage`) to pick the
+game language unless `LANGUAGEFORCOOKING=` is on the command line.
+
+## Online subsystem (`FUN_00ecadf0`, `UOnlineSubsystemSteamworks` init)
+
+Caches every interface once, each null-checked:
+
+| Global | Accessor |
+|---|---|
+| `0x01ac89e0` | `SteamUtils` (then `GetAppID` +0x24 into `0x01ac8a0c`, and +0x40) |
+| `0x01ac89e4` | `SteamUser` |
+| `0x01ac89e8` | `SteamFriends` |
+| `0x01ac89ec` | `SteamRemoteStorage` |
+| `0x01ac89f0` | `SteamUserStats` |
+| `0x01ac89f4` | `SteamApps` (also `BIsLowViolence` +0x04) |
+| `0x01ac8a00` | `SteamScreenshots` |
+| `0x01ac89fc` | `SteamNetworking` |
+| `0x01ac89f8` | `SteamMatchmaking` |
+
+- 16 `SteamAPI_RegisterCallback` calls from one registration function (`0x00ec2827..0x00ec2b27`) and
+  the matching 16 unregisters (`0x00eb361c..0x00eb376c`); `SteamAPI_RegisterCallResult` at 4 sites.
+- `SteamAPI_RunCallbacks` at `0x00ec8ea8` (the subsystem tick).
+- `SteamGameServer`, `SteamGameServer_Shutdown`, `SteamAPI_Shutdown` only on the two exit paths
+  (`0x00480aaf`, `0x004869dc`).
+- `SteamAPI_WriteMiniDump` / `SteamAPI_SetMiniDumpComment` in the crash handler (`0x00f3506e`).
+
+## DLC enumeration (`FUN_00ec15d0`)
+
+The body of `FSteamworksReadDownloadableContentAsync`. Run on a worker (`FUN_00ec6950` queues it on
+the thread pool at `0x01a82dec` when one exists, otherwise runs it inline as `FUN_00ec4370` does):
+
+```text
+n = SteamApps->GetDLCCount()                                  vtbl +0x28
+for i in 0..n-1:
+    if SteamApps->BGetDLCDataByIndex(i, &appid, &avail, name, 128):   vtbl +0x2c
+        owned = SteamApps->BIsSubscribedApp(appid)             vtbl +0x18
+        if avail or owned: append a 0x80-byte record under the task's lock
+InterlockedExchange(task+0x1c, done ? 0 : -1)
+```
+
+Every call is a local Steam client IPC; see [DLC at boot](dlc-boot.md) for where it sits in the
+startup sequence.
