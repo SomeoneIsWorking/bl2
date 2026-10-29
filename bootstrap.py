@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 
-from bl2 import game_install, native_build  # noqa: E402
+from bl2 import game_install, guest_system, native_build  # noqa: E402
 
 
 def main() -> int:
@@ -19,7 +19,9 @@ def main() -> int:
         raise SystemExit("bootstrap: takes no arguments")
     game = game_install.game_dir()
     binary = native_build.build("player")
-    os.execve(binary, [str(binary)], {**os.environ, "GAME_PC_DIR": str(game)})
+    system32 = guest_system.ensure(game)
+    os.execve(binary, [str(binary)],
+              {**os.environ, "GAME_PC_DIR": str(game), "BL2_GUEST_SYSTEM32": str(system32)})
     return 0
 
 

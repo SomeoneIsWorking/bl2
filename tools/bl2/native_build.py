@@ -49,6 +49,7 @@ def build(tree_name: str) -> Path:
         f"-DBL2_X86PORT_DIR={shared['x86port']}",
         f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
         f"-DBL2_LUCENT_DIR={shared['lucent']}",
+        f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
     ]
     if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:
         refuse(f"configuring {tree} failed")

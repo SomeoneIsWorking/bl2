@@ -1,7 +1,7 @@
 """Maintainer build: `uv run --frozen python tools/build.py [--tree agent|player] [--run]`.
 
 Builds the named tree (default `agent`) with the same modules `./run.sh` uses. `--run` then maps the
-install named by GAME_PC_DIR headlessly and prints the loader's report.
+install named by GAME_PC_DIR headlessly, with the guest system32 prepared from its redistributables.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bl2 import game_install, native_build  # noqa: E402
+from bl2 import game_install, guest_system, native_build  # noqa: E402
 
 
 def main() -> int:
@@ -25,7 +25,9 @@ def main() -> int:
     binary = native_build.build(options.tree)
     if not options.run:
         return 0
-    environment = {**os.environ, "GAME_PC_DIR": str(game_install.game_dir())}
+    game = game_install.game_dir()
+    environment = {**os.environ, "GAME_PC_DIR": str(game),
+                   "BL2_GUEST_SYSTEM32": str(guest_system.ensure(game))}
     return subprocess.run([str(binary)], env=environment).returncode
 
 

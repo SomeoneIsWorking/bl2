@@ -27,6 +27,10 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     }
     config.executable = std::filesystem::path(game) / title::kExeRelativePath;
   }
+  config.guest_system32 = lucent::config::text("BL2_GUEST_SYSTEM32");
+  if (config.guest_system32.empty()) {
+    throw std::invalid_argument("set BL2_GUEST_SYSTEM32; `uv run --frozen python tools/build.py --run` prepares it");
+  }
   return config;
 }
 
