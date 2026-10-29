@@ -24,7 +24,7 @@ unconditionally from its first static initialisers, which x86port does not imple
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
-| S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface and options documented ([PhysX](RE/physx.md)); engine choice pending | S004 | G3 |
+| S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | missing ([Steam](RE/steam.md)) | S002 | G1 |
 
 ## Evidence

@@ -148,16 +148,21 @@ code under the x86port JIT (needed for G1 anyway) and add native overrides for i
 profiling finds them. Behaviour stays exact, but the guest simulation stays single-threaded, so the
 gain is bounded by JIT quality and the share of time a few hot functions take.
 
-### Recommendation
+### Decision
 
-A, with PhysX 5 as the rigid-body backend, staged so each step has evidence:
+A, over **Jolt**. Matching the original's feel is not a goal; running well on any CPU is. Jolt is
+MIT, multi-threaded, deterministic and portable to x86-64 and ARM64; PhysX 5's only advantage was
+fidelity, and its particles and deformables need CUDA. Simulation stays on the CPU: BL2's load is
+rigid bodies, ragdolls and debris, the GPU is already the renderer's, and a GPU step adds a
+round trip per frame. `NxFluid` particles get their own CPU solver, the one part that could later
+move to a compute shader if profiling asks for it; `NxCloth` maps to Jolt soft bodies.
 
-1. Boot G1 with the game's own `PhysXCore.dll` under the JIT. This is the faithful baseline and the
-   differential oracle for everything after it.
+Staged so each step has evidence:
+
+1. Boot G1 with the game's own `PhysXCore.dll` under the JIT: the reference for what the scenes do.
 2. Add a module-boundary owner that counts every call from the exe into the PhysX modules by
    interface and slot, and reports it at run end. That census is the exact surface A must cover.
-3. Implement the native Nx surface over PhysX 5 for the census set, scene by scene, comparing actor
-   poses against the guest PhysXCore on the same input.
+3. Implement the native Nx surface over Jolt for the census set, scene by scene. Poses will not
+   match PhysXCore; each scene is judged on behaviour (stacks rest, nothing tunnels, ragdolls
+   settle, vehicles drive) and on step time against the guest PhysXCore.
 4. Cloth and fluids last, on their own owners.
-
-PhysX 5 versus Jolt is the user's call; the census and the cooked-format work are the same for both.
