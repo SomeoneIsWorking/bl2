@@ -9,9 +9,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 ## Current focus
 
-**S004 — guest execution from the exe entry point.** The exe runs SSE2 double-precision code
-unconditionally from its first static initialisers, which x86port does not implement
-([issue](issues/x86port-sse2.md)).
+**S004 — guest execution from the exe entry point.** The entry point runs the exe's SSE2 static
+initialisers and stops at the first KERNEL32 service win32-guest does not implement yet,
+`GlobalMemoryStatusEx`; each such stop is the next S003 service.
 
 ## Capability inventory
 
@@ -20,7 +20,7 @@ unconditionally from its first static initialisers, which x86port does not imple
 | S001 | Native build: Clang and Ninja under `build/`, pinned shared repos, `./run.sh` | partial: builds `bl2native`; launches only to its refusal while the exe is absent | — | G1 |
 | S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and DirectX run as Microsoft's own DLLs | S002 | G1 |
-| S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs; blocked on SSE2 ([issue](issues/x86port-sse2.md)) | S002, S003 | G1 |
+| S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
@@ -42,4 +42,6 @@ unconditionally from its first static initialisers, which x86port does not imple
   msvcp100, d3dx9_43, X3DAudio1_7, XAPOFX1_5, and the VC10 CRT again as `msvcrt.dll`), with
   `dbghelp.dll` host-owned. Every guest DllMain attaches in dependency
   order, bifrost's run-time `LoadLibraryExW` included, then `[process] entry Borderlands2.exe at
-  0x014b709a` and the stop `unsupported instruction at 00405129: XORPD`.
+  0x014b709a`. On x86port 5012aab (SSE2 claimed and implemented) the entry runs past the former
+  `XORPD` stop at 0x00405129 to `unimplemented import KERNEL32.dll!GlobalMemoryStatusEx called
+  from 0x00480a4e`.
