@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Shared repositories are resolved by tools/bl2/shared_repos.py and passed in; there is no default.
+# Shared repositories and the DXVK prefix are resolved by tools/bl2/shared_repos.py and passed in; there is no default.
 foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_WIN32GUEST_DIR)
   if(NOT ${dir} OR NOT EXISTS "${${dir}}/CMakeLists.txt")
     message(FATAL_ERROR "${dir} is not set to a checkout. Configure through "
@@ -15,6 +15,7 @@ foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_WIN32GUEST_DIR)
   endif()
 endforeach()
 
+set(WIN32GUEST_D3D9 ON CACHE BOOL "Direct3D 9 over DXVK native" FORCE)
 set(X86PORT_JITCOMMON_DIR "${BL2_JITCOMMON_DIR}" CACHE PATH "jit-common checkout consumed by x86port" FORCE)
 add_subdirectory("${BL2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM_ALL)
 add_subdirectory("${BL2_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
@@ -28,7 +29,7 @@ add_executable(bl2native
   src/steam/steam_host.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
-target_link_libraries(bl2native PRIVATE win32guest::win32guest)
+target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

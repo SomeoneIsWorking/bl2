@@ -11,8 +11,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
-CPU (MMX, x87 FCOMI), power and battery state, and stops at `Direct3DCreate9` (`0x00ef1f6f`). The
-next S003 work is the game window and D3D9: USER32 windows and messages, then a D3D9 device.
+CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, and stops in
+`PhysXLoader.dll` at `RegOpenKeyExA` (`0x12389fe8`), looking up the PhysX core. Next: the ADVAPI32
+registry, then PhysX loading (S008) and the game window with a D3D9 device.
 
 ## Capability inventory
 
@@ -20,7 +21,7 @@ next S003 work is the game window and D3D9: USER32 windows and messages, then a 
 |---|---|---|---|---|
 | S001 | Native build: Clang and Ninja under `build/`, pinned shared repos, `./run.sh` | partial: builds `bl2native`; launches only to its refusal while the exe is absent | — | G1 |
 | S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
-| S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and DirectX run as Microsoft's own DLLs | S002 | G1 |
+| S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and D3DX run as Microsoft's own DLLs; D3D9 is DXVK native behind `win32guest::d3d9` (IDirect3D9 queries so far) | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
@@ -65,3 +66,10 @@ next S003 work is the game window and D3D9: USER32 windows and messages, then a 
   REGDB_E_CLASSNOTREG for the Game Explorer class `{9A5EA990-…}` and goes on, runs its CPU feature
   probe, reads processor clocks and AC power, and stops at `unimplemented import
   d3d9.dll!Direct3DCreate9 called from 0x00ef1f6f`.
+- S003, S004: on x86port with RCPPS/RSQRTPS by the host instruction and win32-guest's
+  `win32guest::d3d9` over DXVK 3.1.1, `Direct3DCreate9(32)` logs `[d3d9] Direct3DCreate9(32)
+  created` (DXVK picks the RX 6700 XT, skips llvmpipe), the exe reads GetAdapterCount,
+  GetAdapterIdentifier and GetDeviceCaps (`0x00ef1fa2`-`0x00ef2002`), releases it, creates a second
+  one for GetDeviceCaps, GetAdapterDisplayMode and two CheckDeviceFormat (`0x00efdd03`-`0x00efde88`),
+  maps `PhysXLoader.dll`, and stops at `unimplemented import ADVAPI32.dll!RegOpenKeyExA called from
+  0x12389fe8`.

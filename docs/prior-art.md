@@ -13,6 +13,7 @@ nothing here is linked or run.
 | [McSimp/Borderlands2SDK](https://github.com/McSimp/Borderlands2SDK) | original C++/Lua SDK, generated UE3 headers | MIT | not checked: 2013-14 builds | names only, if needed |
 | [gibbed/Gibbed.Borderlands2](https://github.com/gibbed/Gibbed.Borderlands2) | save editor, `WillowTwoSave` protobuf | Zlib | save format, not the exe | evidence only, if saves come into scope |
 | [UE Explorer / UELib](https://github.com/EliotVU/Unreal-Library) | UE3 package and UnrealScript decompiler | MIT | packages | evidence only (reading `WillowGame.upk` script) |
+| [doitsujin/dxvk](https://github.com/doitsujin/dxvk) v3.1.1 native | D3D8-11 on Vulkan, built as Linux libraries with SDL3 window system | Zlib | API, not the exe: it implements the D3D9 the exe imports | linked: `libdxvk_d3d9` behind win32-guest's `win32guest::d3d9`, built from pinned archives by `tools/bl2/dxvk_native.py` |
 | Borderlands 2 Linux build (Aspyr, `ASPYRCHANGELIST 132262`, in the Steam install) | the same game for i386 Linux, PhysX linked statically, Itanium RTTI kept | proprietary, player's own copy | different build: addresses do not transfer | class names only (Nx interface list in [PhysX](RE/physx.md)) |
 
 ## unrealsdk signature check

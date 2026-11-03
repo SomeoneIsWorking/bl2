@@ -4,6 +4,7 @@
 #include "steam/steam_host.hpp"
 #include "title/retail_build.hpp"
 
+#include "win32guest/d3d9/bridge.hpp"
 #include "win32guest/files/known_folders.hpp"
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/process/process.hpp"
@@ -25,8 +26,10 @@ int main(int argc, char **argv) {
 
     win32guest::imports::Catalog catalog = win32guest::services::standard_catalog();
     catalog.add(bl2::steam::steam_api_services());
+    win32guest::d3d9::add_d3d9_services(catalog);
     const std::filesystem::path install = bl2::title::install_root(config.executable);
     win32guest::process::ProcessOptions options;
+    options.extensions.push_back(std::make_unique<win32guest::d3d9::Bridge>());
     options.extensions.push_back(std::make_unique<bl2::steam::SteamHost>(
         bl2::title::kSteamAppId,
         bl2::steam::read_app_manifest(bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId))));

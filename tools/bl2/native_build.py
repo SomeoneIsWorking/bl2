@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 
-from bl2 import shared_repos
+from bl2 import dxvk_native, shared_repos
 from bl2.paths import BUILD, ROOT
 from bl2.refusal import refuse
 
@@ -41,6 +41,7 @@ def build(tree_name: str) -> Path:
         refuse(f"unknown build tree {tree_name}; the trees are {', '.join(TREES)}")
     shared = shared_repos.ensure()
     cc, cxx = _require_clang()
+    dxvk = dxvk_native.provision(cc, cxx)
     tree = BUILD / tree_name
     configure = [
         "cmake", "-S", str(ROOT), "-B", str(tree), "-G", "Ninja",
@@ -50,6 +51,7 @@ def build(tree_name: str) -> Path:
         f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
         f"-DBL2_LUCENT_DIR={shared['lucent']}",
         f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
+        f"-DCMAKE_PREFIX_PATH={dxvk}",
     ]
     if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:
         refuse(f"configuring {tree} failed")

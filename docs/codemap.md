@@ -16,6 +16,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `src/steam/steam_api_services` | steam_api.dll's exports and interface methods as catalog services | `bl2::steam::steam_api_services` |
 | `src/title/` | the supported retail build: exe path inside the install, SHA-256 identity, the install's guest path, the Steam app ID, the modules host services own (dbghelp, steam_api) | `bl2::title::require_retail_build` |
 | `tools/bl2/` | Python: shared-repo pins and resolution, the install location, the Clang/Ninja build of `build/agent` and `build/player` | `shared_repos.ensure`, `native_build.build` |
+| `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (v3.1.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `bootstrap.py` | `./run.sh`: build `build/player` and launch | `main` |
