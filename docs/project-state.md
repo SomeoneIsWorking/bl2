@@ -14,9 +14,8 @@ the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTT
 CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
 own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
 PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, creates its game window over SDL3, loads its
-config and localization (3 min 45 s, mostly absent-file probes: S007), and stops in Wwise at
-`USER32.dll!RegisterDeviceNotificationW` (`0x012ecbca`). Next: device notifications and Wwise's audio
-output, then a D3D9 device on the game window.
+config and localization (3 min 45 s of guest CPU under the JIT: S007), and stops at `DINPUT8.dll!DirectInput8Create` (`0x00f24e89`). Next: DirectInput over SDL3, audio
+(XAudio2 over FAudio), then a D3D9 device on the game window.
 
 ## Capability inventory
 
@@ -28,7 +27,7 @@ output, then a D3D9 device on the game window.
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`); no control channel | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC checks not yet reached | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)) | S002 | G1 |
 
@@ -96,3 +95,11 @@ output, then a D3D9 device on the game window.
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
+- S003, S004, S007: on win32-guest 0d168bb, Wwise registers for device changes on the game window
+  (`[windows] device notification 0x10014 for window 0x10010: type 5 flags 0x4`), UE3 reads its
+  accessibility shortcut settings, Wwise starts its threads, and the boot stops at `unimplemented
+  import DINPUT8.dll!DirectInput8Create called from 0x00f24e89`. With `BL2_PROFILE=1` the JIT counts
+  3.47 billion block entries over 113,838 blocks to the Wwise stop: the boot is guest CPU, not host
+  I/O. The hottest code is the allocator's tracking wrapper (`FUN_004e18b0`, whose 64-bucket size
+  histogram `FUN_004e14b0` is scanned on every allocation), CRC32 (`FUN_004779c0`) and msvcr100
+  `memcpy`; about 80,000 absent-file probes cost 10-40 s of it (0.1-0.5 ms per directory scan).

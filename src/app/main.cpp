@@ -37,6 +37,7 @@ int main(int argc, char **argv) {
     options.mounts.push_back({std::string(win32guest::files::kSystemFolder), config.guest_system32});
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
     options.hidden_windows = config.hidden_windows;
+    options.profile_blocks = config.profile_blocks;
     options.arguments = config.guest_arguments;
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
@@ -46,9 +47,11 @@ int main(int argc, char **argv) {
     } catch (const std::exception &failure) {
       lucent::error("bl2native", "{}", failure.what());
       process.thunks().report();
+      process.code().report();
       return 1;
     }
     process.thunks().report();
+    process.code().report();
     return 0;
   } catch (const std::exception &failure) {
     lucent::error("bl2native", "{}", failure.what());
