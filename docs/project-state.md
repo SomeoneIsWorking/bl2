@@ -9,9 +9,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 ## Current focus
 
-**S004 — guest execution from the exe entry point.** The entry point runs the exe's SSE2 static
-initialisers and stops at the first KERNEL32 service win32-guest does not implement yet,
-`GlobalMemoryStatusEx`; each such stop is the next S003 service.
+**S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up and the
+exe's static initialisers and stops at `CreateThread`, the first service that needs more than one
+guest thread; win32-guest's thread model is the next S003 work.
 
 ## Capability inventory
 
@@ -42,6 +42,6 @@ initialisers and stops at the first KERNEL32 service win32-guest does not implem
   msvcp100, d3dx9_43, X3DAudio1_7, XAPOFX1_5, and the VC10 CRT again as `msvcrt.dll`), with
   `dbghelp.dll` host-owned. Every guest DllMain attaches in dependency
   order, bifrost's run-time `LoadLibraryExW` included, then `[process] entry Borderlands2.exe at
-  0x014b709a`. On x86port 5012aab (SSE2 claimed and implemented) the entry runs past the former
-  `XORPD` stop at 0x00405129 to `unimplemented import KERNEL32.dll!GlobalMemoryStatusEx called
-  from 0x00480a4e`.
+  0x014b709a`. On x86port 567c0f0 and win32-guest ed15532 (virtual memory, static TLS with
+  bifrost's TLS callback, BSF/BSR, CommandLineToArgvW, WINMM timers) the entry runs to
+  `unimplemented import KERNEL32.dll!CreateThread called from 0x004d128c`.
