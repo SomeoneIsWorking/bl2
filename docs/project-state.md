@@ -11,9 +11,10 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
-CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, and stops in
-`PhysXLoader.dll` at `RegOpenKeyExA` (`0x12389fe8`), looking up the PhysX core. Next: the ADVAPI32
-registry, then PhysX loading (S008) and the game window with a D3D9 device.
+CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
+own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
+PhysXCooking and PhysXCore), and stops at `WSOCK32.dll #23` (`socket`, `0x00e49f80`). Next: Winsock
+sockets, then the game window with a D3D9 device.
 
 ## Capability inventory
 
@@ -73,3 +74,9 @@ registry, then PhysX loading (S008) and the game window with a D3D9 device.
   one for GetDeviceCaps, GetAdapterDisplayMode and two CheckDeviceFormat (`0x00efdd03`-`0x00efde88`),
   maps `PhysXLoader.dll`, and stops at `unimplemented import ADVAPI32.dll!RegOpenKeyExA called from
   0x12389fe8`.
+- S003, S004, S008: with win32-guest's registry (nothing seeded) PhysXLoader logs `[registry] open
+  0x80000002\Software\NVIDIA Corporation\PhysX\Runtimes: absent` and `...\Ageia Technologies:
+  absent`, then maps the install's `PhysXCooking.dll`, `PhysXCore.dll` and `cudart32_41_22.dll`;
+  PhysXCore's DllMain creates and maps a named 24-byte section (`[memory] MapViewOfFile 24 bytes
+  at 0x128d0000`), and the boot stops at `unimplemented import WSOCK32.dll!#23 called from
+  0x00e49f80`.
