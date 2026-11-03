@@ -1,7 +1,7 @@
 """Maintainer build: `uv run --frozen python tools/build.py [--tree agent|player] [--run]`.
 
 Builds the named tree (default `agent`) with the same modules `./run.sh` uses. `--run` then maps the
-install named by GAME_PC_DIR headlessly, with the guest system32 prepared from its redistributables.
+install named by GAME_PC_DIR with its window hidden, with the guest system32 prepared from its redistributables.
 """
 
 from __future__ import annotations
@@ -27,8 +27,10 @@ def main() -> int:
         return 0
     game = game_install.game_dir()
     environment = {**os.environ, "GAME_PC_DIR": str(game),
-                   "BL2_GUEST_SYSTEM32": str(guest_system.ensure(game))}
-    return subprocess.run([str(binary)], env=environment).returncode
+                   "BL2_GUEST_SYSTEM32": str(guest_system.ensure(game)), "BL2_HIDDEN_WINDOW": "1"}
+    # STOPGAP: show the splash once win32-guest has GDI and windows off the main thread, because
+    # UE3's splash paints a file bitmap through GDI on its own thread and neither exists yet.
+    return subprocess.run([str(binary), "--", "-nosplash"], env=environment).returncode
 
 
 if __name__ == "__main__":

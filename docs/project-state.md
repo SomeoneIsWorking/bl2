@@ -13,9 +13,10 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
 CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
 own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
-PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, and stops at
-`USER32.dll!LoadIconW` (`0x004dae71`). Next: USER32 window classes, windows and messages over SDL3,
-then a D3D9 device on the game window.
+PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, creates its game window over SDL3, loads its
+config and localization (3 min 45 s, mostly absent-file probes: S007), and stops in Wwise at
+`USER32.dll!RegisterDeviceNotificationW` (`0x012ecbca`). Next: device notifications and Wwise's audio
+output, then a D3D9 device on the game window.
 
 ## Capability inventory
 
@@ -26,7 +27,7 @@ then a D3D9 device on the game window.
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and D3DX run as Microsoft's own DLLs; D3D9 is DXVK native behind `win32guest::d3d9` (IDirect3D9 queries so far) | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
-| S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
+| S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`); no control channel | S004 | G1 |
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)) | S002 | G1 |
@@ -85,3 +86,13 @@ then a D3D9 device on the game window.
   SO_REUSEADDR and FIONBIO through WSOCK32's own ordinals (#21, #12), logs `[net]
   gethostbyname("fedora"): 2 address(es)` from `0x00e3f575`, bink2w32 sets its error mode, and the
   boot stops at `unimplemented import USER32.dll!LoadIconW called from 0x004dae71`.
+- S003, S004, S006: on x86port with FWAIT, FLDCW and FNSTCW keeping the x87 cache and win32-guest's
+  USER32 window system over SDL3, run hidden (`BL2_HIDDEN_WINDOW`, set by `tools/build.py --run`)
+  and with `-nosplash` ([splash](issues/splash-screen.md)), the exe registers
+  `LaunchUnrealUWindowsClient`, logs `[windows] window 0x10010 "Borderlands 2 (32-bit, DX9)" ...
+  style 0xcb0000 at 480,270 960x540` (client 954x511), its procedure takes the creation messages,
+  and the boot loads its config and localization for 3 min 45 s (about 80,000 `CreateFile` probes
+  for `.INT` files across the profile and install roots, almost all absent), closes an unopened
+  WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
+  USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
+  MMDevice enumerator returns REGDB_E_CLASSNOTREG.

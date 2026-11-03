@@ -36,6 +36,8 @@ int main(int argc, char **argv) {
     options.mounts.push_back({std::string(bl2::title::kGuestInstallRoot), install});
     options.mounts.push_back({std::string(win32guest::files::kSystemFolder), config.guest_system32});
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
+    options.hidden_windows = config.hidden_windows;
+    options.arguments = config.guest_arguments;
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     win32guest::process::Process process(executable, catalog, std::move(options));

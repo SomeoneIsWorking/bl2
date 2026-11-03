@@ -18,8 +18,13 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     const std::string_view argument = arguments[i];
     if (argument == "--exe" && i + 1 < arguments.size()) {
       config.executable = arguments[++i];
+    } else if (argument == "--") {
+      for (++i; i < arguments.size(); ++i) {
+        config.guest_arguments += (config.guest_arguments.empty() ? "" : " ") + std::string(arguments[i]);
+      }
     } else {
-      throw std::invalid_argument("usage: bl2native [--exe PATH]; unknown argument " + std::string(argument));
+      throw std::invalid_argument("usage: bl2native [--exe PATH] [-- GAME-ARGUMENTS]; unknown argument " +
+                                  std::string(argument));
     }
   }
   if (config.executable.empty()) {
@@ -33,6 +38,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   if (config.guest_system32.empty()) {
     throw std::invalid_argument("set BL2_GUEST_SYSTEM32; `uv run --frozen python tools/build.py --run` prepares it");
   }
+  config.hidden_windows = lucent::config::flag("BL2_HIDDEN_WINDOW");
   const std::optional<std::filesystem::path> user_data = lucent::platform::user_data_directory("bl2");
   if (!user_data) {
     throw std::runtime_error("no user-data directory for bl2 (set HOME or XDG_CONFIG_HOME)");

@@ -10,7 +10,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | Module | Owns | Entry point |
 |---|---|---|
 | `src/app/` | composition of one run: config, identity check, the guest process with its drive mounts (the install and system32 read-only, the profile writable), host-owned modules and the Steam host, the run-end import report | `main` |
-| `src/config/` | the command line and environment, read once into `RunConfig` (`--exe`, `GAME_PC_DIR`, `BL2_GUEST_SYSTEM32`), and the guest profile directory `<user data>/guest-profile` (Lucent's resolver: `~/.config/bl2` on Linux), the guest's `C:\Users\Player` with its saves and settings | `bl2::config::load_run_config` |
+| `src/config/` | the command line and environment, read once into `RunConfig` (`--exe`, the game's own arguments after `--`, `GAME_PC_DIR`, `BL2_GUEST_SYSTEM32`, `BL2_HIDDEN_WINDOW`), and the guest profile directory `<user data>/guest-profile` (Lucent's resolver: `~/.config/bl2` on Linux), the guest's `C:\Users\Player` with its saves and settings | `bl2::config::load_run_config` |
 | `src/steam/app_manifest` | Steam's `appmanifest_<appid>.acf` beside the install: the app ID, installed DLC app IDs, language | `bl2::steam::read_app_manifest` |
 | `src/steam/steam_host` | the host steam_api.dll's state: `SteamAPI_Init` against the manifest, ownership, the guest ISteamUtils/ISteamApps objects whose vtable slots are thunks named `<interface>::<method>` | `bl2::steam::SteamHost` |
 | `src/steam/steam_api_services` | steam_api.dll's exports and interface methods as catalog services | `bl2::steam::steam_api_services` |
