@@ -13,8 +13,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
 CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
 own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
-PhysXCooking and PhysXCore), and stops at `WSOCK32.dll #23` (`socket`, `0x00e49f80`). Next: Winsock
-sockets, then the game window with a D3D9 device.
+PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, and stops at
+`USER32.dll!LoadIconW` (`0x004dae71`). Next: USER32 window classes, windows and messages over SDL3,
+then a D3D9 device on the game window.
 
 ## Capability inventory
 
@@ -80,3 +81,7 @@ sockets, then the game window with a D3D9 device.
   PhysXCore's DllMain creates and maps a named 24-byte section (`[memory] MapViewOfFile 24 bytes
   at 0x128d0000`), and the boot stops at `unimplemented import WSOCK32.dll!#23 called from
   0x00e49f80`.
+- S003, S004: with win32-guest's Winsock sockets the exe logs `[net] socket(2, 2, 17)`, sets
+  SO_REUSEADDR and FIONBIO through WSOCK32's own ordinals (#21, #12), logs `[net]
+  gethostbyname("fedora"): 2 address(es)` from `0x00e3f575`, bink2w32 sets its error mode, and the
+  boot stops at `unimplemented import USER32.dll!LoadIconW called from 0x004dae71`.
