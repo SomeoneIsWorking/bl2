@@ -14,8 +14,10 @@ the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTT
 CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
 own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
 PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, creates its game window over SDL3, loads its
-config and localization (3 min 45 s of guest CPU under the JIT: S007), and stops at `DINPUT8.dll!DirectInput8Create` (`0x00f24e89`). Next: DirectInput over SDL3, audio
-(XAudio2 over FAudio), then a D3D9 device on the game window.
+config and localization (3 min 45 s of guest CPU under the JIT: S007), creates its DirectInput mouse,
+installs its low-level keyboard hook, restores its window to 640x480, and stops at
+`d3d9.dll!IDirect3D9::CreateDevice` (`0x00ef7138`). Next: the D3D9 device on the game window
+(DXVK's SDL3 window system on the host window), then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
@@ -103,3 +105,10 @@ config and localization (3 min 45 s of guest CPU under the JIT: S007), and stops
   I/O. The hottest code is the allocator's tracking wrapper (`FUN_004e18b0`, whose 64-bucket size
   histogram `FUN_004e14b0` is scanned on every allocation), CRC32 (`FUN_004779c0`) and msvcr100
   `memcpy`; about 80,000 absent-file probes cost 10-40 s of it (0.1-0.5 ms per directory scan).
+- S004: on win32-guest e159a96, `UWindowsClient::Init` creates its DirectInput mouse
+  (`[dinput] system mouse 0x...`: `c_dfDIMouse`, 1023-record buffer, relative axes) and finds no
+  DirectInput controllers, its keyboard thread installs its hook
+  (`[windows] low-level keyboard hook 0x10018 on thread 0x105c`), the window procedure reads the
+  modifier states, the window is restored through `GetMonitorInfoW` and `SetWindowPlacement`
+  (`window 0x10010 placed at 480,270 640x480`), bifrost.dll runs its `InitOnceExecuteOnce`, and the
+  boot stops at `unimplemented import d3d9.dll!IDirect3D9::CreateDevice called from 0x00ef7138`.
