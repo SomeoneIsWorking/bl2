@@ -19,6 +19,23 @@ The pre-init logs `BUILD CHANGELIST: %d` and `BUILD TAG: MAN-TSFB0-257`, then:
 A port therefore has to answer `SteamAPI_Init`, `GetAppID` and `BIsSubscribedApp` before the engine
 gets past pre-init.
 
+## The port's answer
+
+`steam_api.dll` is host-owned (`src/steam/`); no Steam client runs. The shipped DLL requests
+`SteamUtils005`, `STEAMAPPS_INTERFACE_VERSION005`, `SteamUser016`, `SteamFriends013`,
+`STEAMREMOTESTORAGE_INTERFACE_VERSION008`, `STEAMUSERSTATS_INTERFACE_VERSION011`,
+`SteamMatchMaking009`, `SteamNetworking005`, `STEAMSCREENSHOTS_INTERFACE_VERSION001` and
+`SteamClient012`; the host vtables follow ISteamUtils005 and ISteamApps005 slot order, which matches
+every offset above.
+
+- `SteamAPI_Init` succeeds when `steamapps/appmanifest_49520.acf` sits beside the install: Steam's
+  own record that this account installed the app. A copied install without it fails as retail does
+  without Steam.
+- `BIsSubscribedApp` is true for 49520 and for each `dlcappid` of the manifest's installed depots
+  (Steam installs DLC depots only for owned DLC): 47 on the reference install.
+- Every vtable slot is a thunk named `ISteamApps::<method>` (or `::slot<n>` past the named ones), so
+  a method not yet answered stops the boot by name.
+
 ## Language (`FUN_004db1c0`)
 
 Caches `SteamApps()` in `0x01ac89f4` and calls vtbl `+0x10` (`GetCurrentGameLanguage`) to pick the

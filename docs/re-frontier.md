@@ -44,9 +44,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 ### boot.steam-gate — Pre-init Steam gate: SteamAPI_Init, GetAppID==49520, BIsSubscribedApp
 - status: re-partial
 - deps: boot.image-identity
-- evidence: FUN_004aa1a0 @0x004ab2d9..0x004ab90a (docs/RE/steam.md)
-- where: 
-- gap: answers not implemented; interface versions unconfirmed until steam_api.dll is on disk
+- evidence: FUN_004aa1a0 @0x004ab2d9..0x004ab90a (docs/RE/steam.md); steam_api.dll's interface
+  strings (SteamUtils005, STEAMAPPS_INTERFACE_VERSION005); SteamAPI_Init answered from 0x004ab2df
+- where: src/steam/
+- gap: the GetAppID and BIsSubscribedApp check has not run in a boot yet; the slot names past those
+  used come from SDK history, unconfirmed by call sites
 - notes: 
 
 ## physics

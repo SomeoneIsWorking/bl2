@@ -1,6 +1,10 @@
 #include "config/run_config.hpp"
+#include "steam/app_manifest.hpp"
+#include "steam/steam_api_services.hpp"
+#include "steam/steam_host.hpp"
 #include "title/retail_build.hpp"
 
+#include "win32guest/files/known_folders.hpp"
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/standard_catalog.hpp"
@@ -8,6 +12,7 @@
 #include <lucent/log.h>
 
 #include <exception>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -18,10 +23,16 @@ int main(int argc, char **argv) {
     const win32guest::image::ImageFile executable(config.executable);
     bl2::title::require_retail_build(executable);
 
-    const win32guest::imports::Catalog catalog = win32guest::services::standard_catalog();
+    win32guest::imports::Catalog catalog = win32guest::services::standard_catalog();
+    catalog.add(bl2::steam::steam_api_services());
+    const std::filesystem::path install = bl2::title::install_root(config.executable);
     win32guest::process::ProcessOptions options;
-    options.mounts.push_back({std::string(bl2::title::kGuestInstallRoot), bl2::title::install_root(config.executable)});
-    options.mounts.push_back({"C:\\Windows\\system32", config.guest_system32});
+    options.extensions.push_back(std::make_unique<bl2::steam::SteamHost>(
+        bl2::title::kSteamAppId,
+        bl2::steam::read_app_manifest(bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId))));
+    options.mounts.push_back({std::string(bl2::title::kGuestInstallRoot), install});
+    options.mounts.push_back({std::string(win32guest::files::kSystemFolder), config.guest_system32});
+    options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     win32guest::process::Process process(executable, catalog, std::move(options));

@@ -23,6 +23,9 @@ add_subdirectory("${BL2_WIN32GUEST_DIR}" "${CMAKE_BINARY_DIR}/win32guest" EXCLUD
 add_executable(bl2native
   src/app/main.cpp
   src/config/run_config.cpp
+  src/steam/app_manifest.cpp
+  src/steam/steam_api_services.cpp
+  src/steam/steam_host.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
 target_link_libraries(bl2native PRIVATE win32guest::win32guest)

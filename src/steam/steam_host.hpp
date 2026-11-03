@@ -1,0 +1,47 @@
+#pragma once
+
+#include "steam/app_manifest.hpp"
+
+#include "win32guest/process/host_extension.hpp"
+#include "win32guest/process/process.hpp"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace bl2::steam {
+
+// The Steamworks interfaces steam_api.dll hands the game, each a guest object whose vtable slots
+// are thunks named "<interface>::<method>"; slot order is the SDK's for the version the shipped
+// steam_api.dll requests (docs/RE/steam.md).
+enum class Interface : std::uint8_t { Utils, Apps };
+inline constexpr std::size_t kInterfaceCount = 2;
+
+// The port's answer to steam_api.dll: the app and DLC Steam's library records for this install, with
+// the guest interface objects made on first request. No Steam client runs.
+class SteamHost final : public win32guest::process::HostExtension {
+public:
+  SteamHost(std::uint32_t app_id, std::optional<AppManifest> manifest)
+      : app_id_(app_id), manifest_(std::move(manifest)) {}
+
+  // SteamAPI_Init: succeeds when Steam's library records this app installed.
+  bool initialise();
+  [[nodiscard]] std::uint32_t app_id() const {
+    return app_id_;
+  }
+  // BIsSubscribedApp: the app itself or a DLC whose depot Steam installed.
+  [[nodiscard]] bool owns(std::uint32_t app) const;
+  // The guest object of `which`, or 0 before a successful initialise as steam_api.dll returns.
+  [[nodiscard]] std::uint32_t object(win32guest::process::Process &process, Interface which);
+
+private:
+  void build_objects(win32guest::process::Process &process);
+
+  std::uint32_t app_id_;
+  std::optional<AppManifest> manifest_;
+  bool initialised_ = false;
+  std::array<std::uint32_t, kInterfaceCount> objects_{};
+};
+
+} // namespace bl2::steam

@@ -9,9 +9,10 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 ## Current focus
 
-**S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up and the
-exe's static initialisers, starts the engine's 16-thread worker pool, and stops at `CreateFileW`, the
-first file handle service; win32-guest's file I/O is the next S003 work.
+**S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
+the 16-thread pool, reads its ini files from the install and the guest profile, passes
+`SteamAPI_Init` on the host Steam answer, and stops at `WinHttpOpen` (`0x00ed8c46`, the Spark/TMS
+HTTP client of [DLC at boot](RE/dlc-boot.md)); WinHTTP is the next S003 work.
 
 ## Capability inventory
 
@@ -25,7 +26,7 @@ first file handle service; win32-guest's file I/O is the next S003 work.
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
-| S009 | Steam API answered so pre-init passes its gate | missing ([Steam](RE/steam.md)) | S002 | G1 |
+| S009 | Steam API answered so pre-init passes its gate | partial: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client; `GetAppID` and `BIsSubscribedApp` are answered but the gate's check has not run yet ([Steam](RE/steam.md)) | S002 | G1 |
 
 ## Evidence
 
@@ -47,3 +48,12 @@ first file handle service; win32-guest's file I/O is the next S003 work.
   names its threads through `RaiseException(0x406D1388)` inside `__try/__except` and resumes in the
   handler, creates threads 0x1008 to 0x1044 at 0x004d1230, which block on their work events, and
   runs to `unimplemented import KERNEL32.dll!CreateFileW called from 0x004ace61`.
+- S003, S004, S009: on x86port 13beaeb and win32-guest 1021765 (file handles on read-only mounts,
+  PE resources, Winsock start-up, COM initialisation, SHGetFolderPath, FindFirstFile) the boot reads
+  `WillowGame\Config\Default*.ini` from the install, creates `C:\Users\Player\Documents` on the
+  profile mount (`[files] created C:\Users\Player\Documents at ~/.config/bl2/guest-profile/Documents`)
+  and looks for each `Documents\My Games\Borderlands 2\...` override there, finds no
+  `Binaries\Win32\*.mdmp`, logs `[steam] SteamAPI_Init: app 49520 installed by Steam, 47 DLC
+  installed` from `0x004ab2df`, and runs to `unimplemented import WINHTTP.dll!WinHttpOpen called
+  from 0x00ed8c46`. `CoCreateInstance` of the Windows Firewall manager (`{DCB00C01-…}`) returns
+  REGDB_E_CLASSNOTREG and the caller goes on.

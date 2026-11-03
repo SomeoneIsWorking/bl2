@@ -4,14 +4,17 @@ Where each concept lives. State is in [project-state.md](project-state.md), goal
 [project-goals.md](project-goals.md), RE evidence in [RE/](RE/) and the ordered RE chain in
 [re-frontier.md](re-frontier.md).
 
-Dependency direction: `app -> config, title -> win32-guest -> x86port`. `lucent` (logging, config,
+Dependency direction: `app -> config, steam, title -> win32-guest -> x86port`. `lucent` (logging, config,
 hashing) may be used by any layer; nothing below `app` reads the environment.
 
 | Module | Owns | Entry point |
 |---|---|---|
-| `src/app/` | composition of one run: config, identity check, the guest process with its drive mounts and host-owned modules, the run-end import report | `main` |
-| `src/config/` | the command line and environment, read once into `RunConfig` (`--exe`, `GAME_PC_DIR`, `BL2_GUEST_SYSTEM32`) | `bl2::config::load_run_config` |
-| `src/title/` | the supported retail build: exe path inside the install, SHA-256 identity, the install's guest path, the modules host services own | `bl2::title::require_retail_build` |
+| `src/app/` | composition of one run: config, identity check, the guest process with its drive mounts (the install and system32 read-only, the profile writable), host-owned modules and the Steam host, the run-end import report | `main` |
+| `src/config/` | the command line and environment, read once into `RunConfig` (`--exe`, `GAME_PC_DIR`, `BL2_GUEST_SYSTEM32`), and the guest profile directory `<user data>/guest-profile` (Lucent's resolver: `~/.config/bl2` on Linux), the guest's `C:\Users\Player` with its saves and settings | `bl2::config::load_run_config` |
+| `src/steam/app_manifest` | Steam's `appmanifest_<appid>.acf` beside the install: the app ID, installed DLC app IDs, language | `bl2::steam::read_app_manifest` |
+| `src/steam/steam_host` | the host steam_api.dll's state: `SteamAPI_Init` against the manifest, ownership, the guest ISteamUtils/ISteamApps objects whose vtable slots are thunks named `<interface>::<method>` | `bl2::steam::SteamHost` |
+| `src/steam/steam_api_services` | steam_api.dll's exports and interface methods as catalog services | `bl2::steam::steam_api_services` |
+| `src/title/` | the supported retail build: exe path inside the install, SHA-256 identity, the install's guest path, the Steam app ID, the modules host services own (dbghelp, steam_api) | `bl2::title::require_retail_build` |
 | `tools/bl2/` | Python: shared-repo pins and resolution, the install location, the Clang/Ninja build of `build/agent` and `build/player` | `shared_repos.ensure`, `native_build.build` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
