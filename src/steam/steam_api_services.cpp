@@ -37,12 +37,17 @@ void apps_is_subscribed_app(GuestCall &call, Process &process) {
   call.ret(host(process).owns(call.arg(0)) ? 1 : 0);
 }
 
+void apps_get_current_game_language(GuestCall &call, Process &process) {
+  call.ret(host(process).language());
+}
+
 constexpr std::array kServices{
     Service{{"steam_api.dll", "SteamAPI_Init"}, steam_api_init, 0},
     Service{{"steam_api.dll", "SteamUtils"}, steam_utils, 0},
     Service{{"steam_api.dll", "SteamApps"}, steam_apps, 0},
     Service{{"steam_api.dll", "ISteamUtils::GetAppID"}, utils_get_app_id, 0},
     Service{{"steam_api.dll", "ISteamApps::BIsSubscribedApp"}, apps_is_subscribed_app, 1},
+    Service{{"steam_api.dll", "ISteamApps::GetCurrentGameLanguage"}, apps_get_current_game_language, 0},
 };
 
 } // namespace

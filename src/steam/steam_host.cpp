@@ -5,6 +5,7 @@
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace bl2::steam {
 namespace {
@@ -13,6 +14,8 @@ constexpr std::string_view kModule = "steam_api.dll";
 // Vtable slots made per interface; a slot past the named ones still gets a thunk named by its index.
 constexpr std::uint32_t kSlots = 64;
 constexpr std::uint32_t kVtableBytes = kSlots * 4;
+// Steam runs an app in English unless the user picked another language for it.
+constexpr std::string_view kDefaultLanguage = "english";
 
 struct Layout {
   std::string_view name;
@@ -114,6 +117,15 @@ void SteamHost::build_objects(win32guest::process::Process &process) {
     if (!space.write32(objects_.at(i), vtable)) {
       throw std::runtime_error("cannot write a Steam interface object");
     }
+  }
+  // The language string after the objects.
+  language_ = object_base + static_cast<std::uint32_t>(kInterfaceCount) * 4;
+  const std::string language =
+      !manifest_ || manifest_->language.empty() ? std::string(kDefaultLanguage) : manifest_->language;
+  std::vector<std::uint8_t> bytes(language.begin(), language.end());
+  bytes.push_back(0);
+  if (!space.write(language_, bytes)) {
+    throw std::runtime_error("cannot write the Steam language string");
   }
 }
 

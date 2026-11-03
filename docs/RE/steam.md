@@ -33,6 +33,8 @@ every offset above.
   without Steam.
 - `BIsSubscribedApp` is true for 49520 and for each `dlcappid` of the manifest's installed depots
   (Steam installs DLC depots only for owned DLC): 47 on the reference install.
+- `GetCurrentGameLanguage` returns the manifest's UserConfig `language`, or `english`, Steam's
+  default.
 - Every vtable slot is a thunk named `ISteamApps::<method>` (or `::slot<n>` past the named ones), so
   a method not yet answered stops the boot by name.
 

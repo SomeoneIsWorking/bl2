@@ -28,11 +28,11 @@ SHARED_REPOS = (
     SharedRepo("jit-common", "https://github.com/SomeoneIsWorking/jit-common.git",
                "6d78138f2a31d51319437c6e67c2da8d306aa144", "src/jitcommon/block_cache.h"),
     SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
-               "13beaeb3abf6683f9c7bffc1078043c2a64efa59", "src/x86port/jit_engine.h"),
+               "5f7b2cde1c53ba6c2311e269742d4ad47cbc22df", "src/x86port/jit_engine.h"),
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
                "77da26878da7546e08ae533f57afa72bb9be22b8", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
-               "10217659395a95bbc050e8b1abf2aadc22df48d8", "src/win32guest/process/process.hpp"),
+               "b9ada2e26613a090d829fc606bf09254d60f185a", "src/win32guest/process/process.hpp"),
 )
 
 

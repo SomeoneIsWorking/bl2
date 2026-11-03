@@ -45,10 +45,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - status: re-partial
 - deps: boot.image-identity
 - evidence: FUN_004aa1a0 @0x004ab2d9..0x004ab90a (docs/RE/steam.md); steam_api.dll's interface
-  strings (SteamUtils005, STEAMAPPS_INTERFACE_VERSION005); SteamAPI_Init answered from 0x004ab2df
+  strings (SteamUtils005, STEAMAPPS_INTERFACE_VERSION005); in the boot SteamAPI_Init (0x004ab2df),
+  GetAppID (0x004ab8eb) and BIsSubscribedApp (0x004ab906) pass
 - where: src/steam/
-- gap: the GetAppID and BIsSubscribedApp check has not run in a boot yet; the slot names past those
-  used come from SDK history, unconfirmed by call sites
+- gap: the slot names past those used (GetAppID, BIsSubscribedApp, GetCurrentGameLanguage) come
+  from SDK history, unconfirmed by call sites
 - notes: 
 
 ## physics

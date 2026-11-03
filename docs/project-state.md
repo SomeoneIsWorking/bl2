@@ -10,9 +10,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 ## Current focus
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
-the 16-thread pool, reads its ini files from the install and the guest profile, passes
-`SteamAPI_Init` on the host Steam answer, and stops at `WinHttpOpen` (`0x00ed8c46`, the Spark/TMS
-HTTP client of [DLC at boot](RE/dlc-boot.md)); WinHTTP is the next S003 work.
+the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
+CPU (MMX, x87 FCOMI), power and battery state, and stops at `Direct3DCreate9` (`0x00ef1f6f`). The
+next S003 work is the game window and D3D9: USER32 windows and messages, then a D3D9 device.
 
 ## Capability inventory
 
@@ -26,7 +26,7 @@ HTTP client of [DLC at boot](RE/dlc-boot.md)); WinHTTP is the next S003 work.
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | missing | S004 | G1 |
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); not measured | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
-| S009 | Steam API answered so pre-init passes its gate | partial: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client; `GetAppID` and `BIsSubscribedApp` are answered but the gate's check has not run yet ([Steam](RE/steam.md)) | S002 | G1 |
+| S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)) | S002 | G1 |
 
 ## Evidence
 
@@ -57,3 +57,11 @@ HTTP client of [DLC at boot](RE/dlc-boot.md)); WinHTTP is the next S003 work.
   installed` from `0x004ab2df`, and runs to `unimplemented import WINHTTP.dll!WinHttpOpen called
   from 0x00ed8c46`. `CoCreateInstance` of the Windows Firewall manager (`{DCB00C01-…}`) returns
   REGDB_E_CLASSNOTREG and the caller goes on.
+- S003, S004, S009: on x86port 5f7b2cd (MMX register forms and FCOMI/FUCOMI on the x64 backend)
+  and win32-guest b9ada2e (WinHTTP over libcurl, BSTRs, CallNtPowerInformation) the boot passes
+  the Steam gate (`ISteamUtils::GetAppID` from `0x004ab8eb`, `ISteamApps::BIsSubscribedApp` from
+  `0x004ab906`), takes `english` from `GetCurrentGameLanguage`, opens `WinHttpOpen("GBXHTTP
+  Client/1.0")` with its secure-failure callback (no request is sent before the stop), gets
+  REGDB_E_CLASSNOTREG for the Game Explorer class `{9A5EA990-…}` and goes on, runs its CPU feature
+  probe, reads processor clocks and AC power, and stops at `unimplemented import
+  d3d9.dll!Direct3DCreate9 called from 0x00ef1f6f`.

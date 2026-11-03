@@ -34,6 +34,10 @@ public:
   [[nodiscard]] bool owns(std::uint32_t app) const;
   // The guest object of `which`, or 0 before a successful initialise as steam_api.dll returns.
   [[nodiscard]] std::uint32_t object(win32guest::process::Process &process, Interface which);
+  // GetCurrentGameLanguage: the guest string of the language Steam runs the app in.
+  [[nodiscard]] std::uint32_t language() const {
+    return language_;
+  }
 
 private:
   void build_objects(win32guest::process::Process &process);
@@ -42,6 +46,7 @@ private:
   std::optional<AppManifest> manifest_;
   bool initialised_ = false;
   std::array<std::uint32_t, kInterfaceCount> objects_{};
+  std::uint32_t language_ = 0;
 };
 
 } // namespace bl2::steam
