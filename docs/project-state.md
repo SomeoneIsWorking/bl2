@@ -10,8 +10,8 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 ## Current focus
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up and the
-exe's static initialisers and stops at `CreateThread`, the first service that needs more than one
-guest thread; win32-guest's thread model is the next S003 work.
+exe's static initialisers, starts the engine's 16-thread worker pool, and stops at `CreateFileW`, the
+first file handle service; win32-guest's file I/O is the next S003 work.
 
 ## Capability inventory
 
@@ -42,6 +42,8 @@ guest thread; win32-guest's thread model is the next S003 work.
   msvcp100, d3dx9_43, X3DAudio1_7, XAPOFX1_5, and the VC10 CRT again as `msvcrt.dll`), with
   `dbghelp.dll` host-owned. Every guest DllMain attaches in dependency
   order, bifrost's run-time `LoadLibraryExW` included, then `[process] entry Borderlands2.exe at
-  0x014b709a`. On x86port 567c0f0 and win32-guest ed15532 (virtual memory, static TLS with
-  bifrost's TLS callback, BSF/BSR, CommandLineToArgvW, WINMM timers) the entry runs to
-  `unimplemented import KERNEL32.dll!CreateThread called from 0x004d128c`.
+  0x014b709a`. On x86port 9574ed2 and win32-guest 1d3c97c (virtual memory, static TLS,
+  CommandLineToArgvW, WINMM timers, guest threads under one guest lock, SEH dispatch) the entry
+  names its threads through `RaiseException(0x406D1388)` inside `__try/__except` and resumes in the
+  handler, creates threads 0x1008 to 0x1044 at 0x004d1230, which block on their work events, and
+  runs to `unimplemented import KERNEL32.dll!CreateFileW called from 0x004ace61`.
