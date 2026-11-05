@@ -15,9 +15,11 @@ CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, 
 own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the local
 PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, creates its game window over SDL3, loads its
 config and localization (3 min 45 s of guest CPU under the JIT: S007), creates its DirectInput mouse,
-installs its low-level keyboard hook, restores its window to 640x480, and stops at
-`d3d9.dll!IDirect3D9::CreateDevice` (`0x00ef7138`). Next: the D3D9 device on the game window
-(DXVK's SDL3 window system on the host window), then audio (XAudio2 over FAudio).
+installs its low-level keyboard hook, restores its window to 640x480, creates its D3D9 device
+through DXVK on the game window, maps its `MMOverlay` theme images, and stops at
+`GDI32.dll!AddFontResourceExA` (`0x00f05a0f`), the first call of `FUN_00f059a0`, which registers the
+`MMOverlay` fonts and makes eight `D3DXCreateFontW` calls. Next: GDI fonts under D3DX, then audio
+(XAudio2 over FAudio).
 
 ## Capability inventory
 
@@ -112,3 +114,8 @@ installs its low-level keyboard hook, restores its window to 640x480, and stops 
   modifier states, the window is restored through `GetMonitorInfoW` and `SetWindowPlacement`
   (`window 0x10010 placed at 480,270 640x480`), bifrost.dll runs its `InitOnceExecuteOnce`, and the
   boot stops at `unimplemented import d3d9.dll!IDirect3D9::CreateDevice called from 0x00ef7138`.
+- S004: on win32-guest 5c29dac and x86port ba162aa, DXVK creates the device (640x480, A8R8G8B8),
+  d3dx9's QueryInterface for IDirect3DDevice9Ex gets `0x80004002`, a file-backed section maps
+  `MMOverlay\Theme\GBX_Logo_White_256-1.png` (`CreateFileMapping of ...: 5262 bytes, protection
+  0x2`), d3dx9 runs its `PUSHAD` at `0x108766b7` under the JIT, and the boot stops at
+  `unimplemented import GDI32.dll!AddFontResourceExA called from 0x00f05a0f`.
