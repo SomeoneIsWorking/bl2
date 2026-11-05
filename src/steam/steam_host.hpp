@@ -15,8 +15,21 @@ namespace bl2::steam {
 // The Steamworks interfaces steam_api.dll hands the game, each a guest object whose vtable slots
 // are thunks named "<interface>::<method>"; slot order is the SDK's for the version the shipped
 // steam_api.dll requests (docs/RE/steam.md).
-enum class Interface : std::uint8_t { Utils, Apps };
-inline constexpr std::size_t kInterfaceCount = 2;
+enum class Interface : std::uint8_t {
+  Utils,
+  Apps,
+  User,
+  Friends,
+  RemoteStorage,
+  UserStats,
+  Screenshots,
+  Networking,
+  Matchmaking,
+};
+inline constexpr std::size_t kInterfaceCount = 9;
+
+// GetSteamID without a client: account 1, an individual in the public universe.
+inline constexpr std::uint64_t kLocalSteamId = 0x0110000100000001;
 
 // The port's answer to steam_api.dll: the app and DLC Steam's library records for this install, with
 // the guest interface objects made on first request. No Steam client runs.
@@ -32,11 +45,27 @@ public:
   }
   // BIsSubscribedApp: the app itself or a DLC whose depot Steam installed.
   [[nodiscard]] bool owns(std::uint32_t app) const;
+  // GetDLCCount, and BGetDLCDataByIndex's app: the DLC Steam installed, in app ID order.
+  [[nodiscard]] std::uint32_t dlc_count() const;
+  [[nodiscard]] std::optional<std::uint32_t> dlc_at(std::uint32_t index) const;
   // The guest object of `which`, or 0 before a successful initialise as steam_api.dll returns.
   [[nodiscard]] std::uint32_t object(win32guest::process::Process &process, Interface which);
   // GetCurrentGameLanguage: the guest string of the language Steam runs the app in.
   [[nodiscard]] std::uint32_t language() const {
     return language_;
+  }
+
+  // GetPersonaName: the guest string of the local user's name.
+  [[nodiscard]] std::uint32_t persona() const {
+    return persona_;
+  }
+
+  // A guest empty string, and GetIPCountry's.
+  [[nodiscard]] std::uint32_t empty_string() const {
+    return empty_;
+  }
+  [[nodiscard]] std::uint32_t country() const {
+    return country_;
   }
 
 private:
@@ -47,6 +76,9 @@ private:
   bool initialised_ = false;
   std::array<std::uint32_t, kInterfaceCount> objects_{};
   std::uint32_t language_ = 0;
+  std::uint32_t persona_ = 0;
+  std::uint32_t empty_ = 0;
+  std::uint32_t country_ = 0;
 };
 
 } // namespace bl2::steam

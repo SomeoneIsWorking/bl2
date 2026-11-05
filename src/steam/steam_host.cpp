@@ -1,8 +1,11 @@
 #include "steam/steam_host.hpp"
 
+#include "win32guest/files/known_folders.hpp"
+
 #include <lucent/log.h>
 
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -16,6 +19,7 @@ constexpr std::uint32_t kSlots = 64;
 constexpr std::uint32_t kVtableBytes = kSlots * 4;
 // Steam runs an app in English unless the user picked another language for it.
 constexpr std::string_view kDefaultLanguage = "english";
+constexpr std::string_view kCountry = "US";
 
 struct Layout {
   std::string_view name;
@@ -61,10 +65,116 @@ constexpr std::array<std::string_view, 14> kAppsSlots{
     "InstallDLC",
     "UninstallDLC",
 };
+// SteamUser016.
+constexpr std::array<std::string_view, 22> kUserSlots{
+    "GetHSteamUser",
+    "BLoggedOn",
+    "GetSteamID",
+    "InitiateGameConnection",
+    "TerminateGameConnection",
+    "TrackAppUsageEvent",
+    "GetUserDataFolder",
+    "StartVoiceRecording",
+    "StopVoiceRecording",
+    "GetAvailableVoice",
+    "GetVoice",
+    "DecompressVoice",
+    "GetVoiceOptimalSampleRate",
+    "GetAuthSessionTicket",
+    "BeginAuthSession",
+    "EndAuthSession",
+    "CancelAuthTicket",
+    "UserHasLicenseForApp",
+    "BIsBehindNAT",
+    "AdvertiseGame",
+    "RequestEncryptedAppTicket",
+    "GetEncryptedAppTicket",
+};
+// STEAMREMOTESTORAGE_INTERFACE_VERSION008, as far as a call site confirms.
+constexpr std::array<std::string_view, 18> kRemoteStorageSlots{
+    "FileWrite",
+    "FileRead",
+    "FileForget",
+    "FileDelete",
+    "FileShare",
+    "SetSyncPlatforms",
+    "FileWriteStreamOpen",
+    "FileWriteStreamWriteChunk",
+    "FileWriteStreamClose",
+    "FileWriteStreamCancel",
+    "FileExists",
+    "FilePersisted",
+    "GetFileSize",
+    "GetFileTimestamp",
+    "GetSyncPlatforms",
+    "GetFileCount",
+    "GetFileNameAndSize",
+    "GetQuota",
+};
+// SteamFriends013, as far as a call site confirms.
+constexpr std::array<std::string_view, 39> kFriendsSlots{
+    "GetPersonaName",
+    "SetPersonaName",
+    "GetPersonaState",
+    "GetFriendCount",
+    "GetFriendByIndex",
+    "GetFriendRelationship",
+    "GetFriendPersonaState",
+    "GetFriendPersonaName",
+    "GetFriendGamePlayed",
+    "GetFriendPersonaNameHistory",
+    "HasFriend",
+    "GetClanCount",
+    "GetClanByIndex",
+    "GetClanName",
+    "GetClanTag",
+    "GetClanActivityCounts",
+    "DownloadClanActivityCounts",
+    "GetFriendCountFromSource",
+    "GetFriendFromSourceByIndex",
+    "IsUserInSource",
+    "SetInGameVoiceSpeaking",
+    "ActivateGameOverlay",
+    "ActivateGameOverlayToUser",
+    "ActivateGameOverlayToWebPage",
+    "ActivateGameOverlayToStore",
+    "SetPlayedWith",
+    "ActivateGameOverlayInviteDialog",
+    "GetSmallFriendAvatar",
+    "GetMediumFriendAvatar",
+    "GetLargeFriendAvatar",
+    "RequestUserInformation",
+    "RequestClanOfficerList",
+    "GetClanOwner",
+    "GetClanOfficerCount",
+    "GetClanOfficerByIndex",
+    "GetUserRestrictions",
+    "SetRichPresence",
+    "ClearRichPresence",
+    "GetFriendRichPresence",
+};
+// The rest stop by slot index until a call site names them.
 constexpr std::array<Layout, kInterfaceCount> kLayouts{{
     {"ISteamUtils", kUtilsSlots},
     {"ISteamApps", kAppsSlots},
+    {"ISteamUser", kUserSlots},
+    {"ISteamFriends", kFriendsSlots},
+    {"ISteamRemoteStorage", kRemoteStorageSlots},
+    {"ISteamUserStats", {}},
+    {"ISteamScreenshots", {}},
+    {"ISteamNetworking", {}},
+    {"ISteamMatchmaking", {}},
 }};
+
+// The address after the terminated string written at `address`.
+std::uint32_t write_string(win32guest::memory::AddressSpace &space, std::uint32_t address, std::string_view text) {
+  std::vector<std::uint8_t> bytes(text.begin(), text.end());
+  bytes.push_back(0);
+  if (!space.write(address, bytes)) {
+    throw std::runtime_error("cannot write a Steam string");
+  }
+  return address + static_cast<std::uint32_t>(bytes.size());
+}
 
 } // namespace
 
@@ -83,6 +193,17 @@ bool SteamHost::owns(std::uint32_t app) const {
     return false;
   }
   return app == app_id_ || manifest_->dlc.contains(app);
+}
+
+std::uint32_t SteamHost::dlc_count() const {
+  return initialised_ && manifest_ ? static_cast<std::uint32_t>(manifest_->dlc.size()) : 0;
+}
+
+std::optional<std::uint32_t> SteamHost::dlc_at(std::uint32_t index) const {
+  if (!manifest_ || index >= dlc_count()) {
+    return std::nullopt;
+  }
+  return *std::next(manifest_->dlc.begin(), index);
 }
 
 std::uint32_t SteamHost::object(win32guest::process::Process &process, Interface which) {
@@ -118,15 +239,14 @@ void SteamHost::build_objects(win32guest::process::Process &process) {
       throw std::runtime_error("cannot write a Steam interface object");
     }
   }
-  // The language string after the objects.
-  language_ = object_base + static_cast<std::uint32_t>(kInterfaceCount) * 4;
+  // The strings after the objects.
   const std::string language =
       !manifest_ || manifest_->language.empty() ? std::string(kDefaultLanguage) : manifest_->language;
-  std::vector<std::uint8_t> bytes(language.begin(), language.end());
-  bytes.push_back(0);
-  if (!space.write(language_, bytes)) {
-    throw std::runtime_error("cannot write the Steam language string");
-  }
+  language_ = object_base + static_cast<std::uint32_t>(kInterfaceCount) * 4;
+  persona_ = write_string(space, language_, language);
+  empty_ = write_string(space, persona_, win32guest::files::kUserName);
+  country_ = write_string(space, empty_, "");
+  write_string(space, country_, kCountry);
 }
 
 } // namespace bl2::steam

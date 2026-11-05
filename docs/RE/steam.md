@@ -37,6 +37,13 @@ every offset above.
   default.
 - Every vtable slot is a thunk named `ISteamApps::<method>` (or `::slot<n>` past the named ones), so
   a method not yet answered stops the boot by name.
+- With no client the user is logged off: `BLoggedOn` is false, which skips the stats and SHiFT paths,
+  `GetSteamID` is the fixed `kLocalSteamId` through the caller's hidden return slot, and the persona
+  is the guest profile's `Player`. `GetQuota` fails (no cloud), and the friends list and clans are
+  empty.
+- `SteamAPI_RegisterCallback` marks the `CCallbackBase` as the real DLL does: flag bit 0 at `+4`, the
+  ID at `+8`; the game's unregister paths test that bit. `SteamAPI_RunCallbacks` delivers nothing.
+- `GetDLCCount` and `BGetDLCDataByIndex` answer from the manifest with no IPC behind them.
 
 ## Language (`FUN_004db1c0`)
 
