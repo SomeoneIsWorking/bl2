@@ -12,15 +12,19 @@
 
 #include <lucent/log.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <span>
 #include <string>
 #include <utility>
 
-int main(int argc, char **argv) {
+namespace {
+
+int run(std::span<char *const> arguments) {
   try {
-    const bl2::config::RunConfig config = bl2::config::load_run_config(std::span<char *const>(argv, argc));
+    const bl2::config::RunConfig config = bl2::config::load_run_config(arguments);
     const win32guest::image::ImageFile executable(config.executable);
     bl2::title::require_retail_build(executable);
 
@@ -57,4 +61,13 @@ int main(int argc, char **argv) {
     lucent::error("bl2native", "{}", failure.what());
     return 1;
   }
+}
+
+} // namespace
+
+// Ends like ExitProcess: DXVK's compile threads still run, so library destructors must not.
+int main(int argc, char **argv) {
+  const int code = run(std::span<char *const>(argv, argc));
+  std::fflush(nullptr);
+  std::_Exit(code);
 }

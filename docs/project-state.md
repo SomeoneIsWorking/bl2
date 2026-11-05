@@ -16,10 +16,12 @@ own PhysX 2.8.4 (PhysXLoader finds no system PhysX in the registry and takes the
 PhysXCooking and PhysXCore), creates its UDP socket and resolves its own host name, creates its game window over SDL3, loads its
 config and localization (3 min 45 s of guest CPU under the JIT: S007), creates its DirectInput mouse,
 installs its low-level keyboard hook, restores its window to 640x480, creates its D3D9 device
-through DXVK on the game window, maps its `MMOverlay` theme images, and stops at
-`GDI32.dll!AddFontResourceExA` (`0x00f05a0f`), the first call of `FUN_00f059a0`, which registers the
-`MMOverlay` fonts and makes eight `D3DXCreateFontW` calls. Next: GDI fonts under D3DX, then audio
-(XAudio2 over FAudio).
+through DXVK on the game window, maps its `MMOverlay` theme images, registers the `MMOverlay` fonts
+and draws D3DX's glyphs over GDI, starts its renderer, and calls `bifrost_start` (`0x00d5f902`).
+bifrost's Concurrency Runtime reads the processor topology, registers its ETW provider and starts its
+resource manager on thread pool waits and timers, and the boot stops at
+`KERNEL32.dll!GetLocaleInfoW` (`0x10599db8`), the CRT's locale query. Next: bifrost's locale start-up,
+then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
@@ -119,3 +121,10 @@ through DXVK on the game window, maps its `MMOverlay` theme images, and stops at
   `MMOverlay\Theme\GBX_Logo_White_256-1.png` (`CreateFileMapping of ...: 5262 bytes, protection
   0x2`), d3dx9 runs its `PUSHAD` at `0x108766b7` under the JIT, and the boot stops at
   `unimplemented import GDI32.dll!AddFontResourceExA called from 0x00f05a0f`.
+- S004: on win32-guest cd38192 and x86port f974e76, msvcr100's `BTS` runs under the JIT, D3DX creates
+  its eight fonts, the renderer's `IDirect3DQuery9::GetData` answers, `bifrost_start` runs, bifrost's
+  Concurrency Runtime starts three pool workers (`thread 0x106c created as a pool worker`) without a
+  `scheduler_resource_allocation_error`, and the boot stops at
+  `unimplemented import KERNEL32.dll!GetLocaleInfoW called from 0x10599db8`. A stop now exits 1 with
+  no core: `main` ends like ExitProcess, where library destructors had emptied dxbc-spirv's
+  instruction layouts under DXVK's compile threads (SIGABRT, `tools/build.py` exit 250).
