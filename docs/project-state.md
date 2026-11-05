@@ -19,9 +19,10 @@ installs its low-level keyboard hook, restores its window to 640x480, creates it
 through DXVK on the game window, maps its `MMOverlay` theme images, registers the `MMOverlay` fonts
 and draws D3DX's glyphs over GDI, starts its renderer, and calls `bifrost_start` (`0x00d5f902`).
 bifrost's Concurrency Runtime reads the processor topology, registers its ETW provider and starts its
-resource manager on thread pool waits and timers, and the boot stops at
-`KERNEL32.dll!GetLocaleInfoW` (`0x10599db8`), the CRT's locale query. Next: bifrost's locale start-up,
-then audio (XAudio2 over FAudio).
+resource manager on thread pool waits and timers; bifrost reads its locale, makes its
+`AppData\Local\bifrost\conf` tree, loads the host's trust roots and returns. The online subsystem
+(`FUN_00ecadf0`) then stops at `steam_api.dll!SteamUser` (`0x00ecae5d`). Next: the rest of the Steam
+interfaces and callbacks, then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
@@ -128,3 +129,6 @@ then audio (XAudio2 over FAudio).
   `unimplemented import KERNEL32.dll!GetLocaleInfoW called from 0x10599db8`. A stop now exits 1 with
   no core: `main` ends like ExitProcess, where library destructors had emptied dxbc-spirv's
   instruction layouts under DXVK's compile threads (SIGABRT, `tools/build.py` exit 250).
+- S004: on win32-guest 64b2397, `bifrost_start` returns: `118 trust roots from
+  /etc/ssl/certs/ca-certificates.crt`, and the boot stops at
+  `unimplemented import steam_api.dll!SteamUser called from 0x00ecae5d`.
