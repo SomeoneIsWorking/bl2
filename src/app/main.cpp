@@ -1,4 +1,5 @@
 #include "config/run_config.hpp"
+#include "control/control_server.hpp"
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
@@ -16,6 +17,7 @@
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -33,7 +35,9 @@ int run(std::span<char *const> arguments) {
     win32guest::d3d9::add_d3d9_services(catalog);
     const std::filesystem::path install = bl2::title::install_root(config.executable);
     win32guest::process::ProcessOptions options;
-    options.extensions.push_back(std::make_unique<win32guest::d3d9::Bridge>());
+    auto bridge = std::make_unique<win32guest::d3d9::Bridge>();
+    win32guest::d3d9::FrameCapture &frames = bridge->frames();
+    options.extensions.push_back(std::move(bridge));
     options.extensions.push_back(std::make_unique<bl2::steam::SteamHost>(
         bl2::title::kSteamAppId,
         bl2::steam::read_app_manifest(bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId))));
@@ -46,6 +50,10 @@ int run(std::span<char *const> arguments) {
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     win32guest::process::Process process(executable, catalog, std::move(options));
+    std::optional<bl2::control::ControlServer> control;
+    if (config.control_port) {
+      control.emplace(*config.control_port, frames);
+    }
     try {
       process.run();
     } catch (const std::exception &failure) {

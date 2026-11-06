@@ -5,6 +5,7 @@
 #include <lucent/config.h>
 #include <lucent/platform.h>
 
+#include <charconv>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -40,6 +41,14 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   }
   config.hidden_windows = lucent::config::flag("BL2_HIDDEN_WINDOW");
   config.profile_blocks = lucent::config::flag("BL2_PROFILE");
+  if (const std::string port = lucent::config::text("BL2_CONTROL_PORT"); !port.empty()) {
+    std::uint16_t value = 0;
+    const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);
+    if (parsed.ec != std::errc() || parsed.ptr != port.data() + port.size()) {
+      throw std::invalid_argument("BL2_CONTROL_PORT is not a port: " + port);
+    }
+    config.control_port = value;
+  }
   const std::optional<std::filesystem::path> user_data = lucent::platform::user_data_directory("bl2");
   if (!user_data) {
     throw std::runtime_error("no user-data directory for bl2 (set HOME or XDG_CONFIG_HOME)");
