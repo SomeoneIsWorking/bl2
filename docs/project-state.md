@@ -21,8 +21,11 @@ and draws D3DX's glyphs over GDI, starts its renderer, and calls `bifrost_start`
 bifrost's Concurrency Runtime reads the processor topology, registers its ETW provider and starts its
 resource manager on thread pool waits and timers; bifrost reads its locale, makes its
 `AppData\Local\bifrost\conf` tree, loads the host's trust roots and returns. The online subsystem
-(`FUN_00ecadf0`) then stops at `steam_api.dll!SteamUser` (`0x00ecae5d`). Next: the rest of the Steam
-interfaces and callbacks, then audio (XAudio2 over FAudio).
+(`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
+host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
+loop runs with no stop for as long as a run has been left going (40 minutes, ended by its timeout).
+Whether that loop reaches the screen is not yet known: S006's `/screenshot` is how to look. Next:
+what the loop is drawing, then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
@@ -132,3 +135,6 @@ interfaces and callbacks, then audio (XAudio2 over FAudio).
 - S004: on win32-guest 64b2397, `bifrost_start` returns: `118 trust roots from
   /etc/ssl/certs/ca-certificates.crt`, and the boot stops at
   `unimplemented import steam_api.dll!SteamUser called from 0x00ecae5d`.
+- S004: pinned on win32-guest f95e93d and x86port 7be6b97, a boot left 15 minutes ends only by its
+  `timeout` (`tools/build.py` exit 124): `[http] GET https://news.services.gearboxsoftware.com/api/v2/articles/willow2/pc/steam/en/ww -> 200 (58 bytes)`
+  and no `bl2native:error`. No frame has been seen yet.

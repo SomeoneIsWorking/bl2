@@ -153,6 +153,10 @@ constexpr std::array<std::string_view, 39> kFriendsSlots{
     "ClearRichPresence",
     "GetFriendRichPresence",
 };
+constexpr std::array<std::string_view, 1> kUserStatsSlots{
+    "RequestCurrentStats",
+};
+
 // The rest stop by slot index until a call site names them.
 constexpr std::array<Layout, kInterfaceCount> kLayouts{{
     {"ISteamUtils", kUtilsSlots},
@@ -160,7 +164,7 @@ constexpr std::array<Layout, kInterfaceCount> kLayouts{{
     {"ISteamUser", kUserSlots},
     {"ISteamFriends", kFriendsSlots},
     {"ISteamRemoteStorage", kRemoteStorageSlots},
-    {"ISteamUserStats", {}},
+    {"ISteamUserStats", kUserStatsSlots},
     {"ISteamScreenshots", {}},
     {"ISteamNetworking", {}},
     {"ISteamMatchmaking", {}},

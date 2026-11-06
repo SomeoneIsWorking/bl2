@@ -69,6 +69,9 @@ Caches every interface once, each null-checked:
 - 16 `SteamAPI_RegisterCallback` calls from one registration function (`0x00ec2827..0x00ec2b27`) and
   the matching 16 unregisters (`0x00eb361c..0x00eb376c`); `SteamAPI_RegisterCallResult` at 4 sites.
 - `SteamAPI_RunCallbacks` at `0x00ec8ea8` (the subsystem tick).
+- `ISteamUserStats::RequestCurrentStats` at `0x00eb9721`: the caller sets its read state to 1 and
+  ignores the result, so a stats read completes only on `UserStatsReceived_t`. The port answers false
+  and delivers no callback; a wait on that read would hang.
 - `SteamGameServer`, `SteamGameServer_Shutdown`, `SteamAPI_Shutdown` only on the two exit paths
   (`0x00480aaf`, `0x004869dc`).
 - `SteamAPI_WriteMiniDump` / `SteamAPI_SetMiniDumpComment` in the crash handler (`0x00f3506e`).

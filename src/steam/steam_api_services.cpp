@@ -167,6 +167,7 @@ constexpr std::array kServices{
     Service{{"steam_api.dll", "ISteamApps::GetDLCCount"}, apps_get_dlc_count, 0},
     Service{{"steam_api.dll", "ISteamApps::BGetDLCDataByIndex"}, apps_get_dlc_data, 5},
     Service{{"steam_api.dll", "ISteamUser::BLoggedOn"}, answer_false, 0},
+    Service{{"steam_api.dll", "ISteamUserStats::RequestCurrentStats"}, answer_false, 0},
     Service{{"steam_api.dll", "ISteamUser::GetSteamID"}, user_get_steam_id, 1},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaName"}, friends_get_persona_name, 0},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaState"}, answer_false, 0}, // offline
