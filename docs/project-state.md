@@ -24,8 +24,9 @@ resource manager on thread pool waits and timers; bifrost reads its locale, make
 (`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
 host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
 loop runs with no stop for as long as a run has been left going (40 minutes, ended by its timeout).
-Whether that loop reaches the screen is not yet known: S006's `/screenshot` is how to look. Next:
-what the loop is drawing, then audio (XAudio2 over FAudio).
+The first thing on screen is the startup movie, drawn from empty planes
+([Bink](issues/bink-planes-empty.md)). A boot does not end on SIGTERM
+([signal](issues/sigterm-does-not-end-the-product.md)). Next: the movie, then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
