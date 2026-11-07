@@ -25,3 +25,5 @@ depot downloads). Copy `.env.example` to `.env` and set `GAME_PC_DIR` to that in
 ```
 
 No game files are part of this repository.
+
+Built with AI assistance (Claude and other LLMs).
