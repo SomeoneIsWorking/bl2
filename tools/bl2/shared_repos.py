@@ -32,7 +32,7 @@ SHARED_REPOS = (
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
                "60137dd38840f7940ab01590b02259df0fc91084", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
-               "5a21e6448e9770ce07e736f5f012d7c86698840f", "src/win32guest/process/process.hpp"),
+               "d72fa0797e6224ce4a0a9c7fc77a7fe9c827a00f", "src/win32guest/process/process.hpp"),
 )
 
 

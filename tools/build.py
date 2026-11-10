@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bl2 import game_install, guest_system, native_build  # noqa: E402
+from bl2.refusal import refuse  # noqa: E402
 
 
 def main() -> int:
@@ -24,6 +25,8 @@ def main() -> int:
     binary = native_build.build(options.tree)
     if not options.run:
         return 0
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        refuse("the hidden window opens on the desktop session: run from a shell with DISPLAY or WAYLAND_DISPLAY set")
     game = game_install.game_dir()
     environment = {**os.environ, "GAME_PC_DIR": str(game),
                    "BL2_GUEST_SYSTEM32": str(guest_system.ensure(game)), "BL2_HIDDEN_WINDOW": "1"}
