@@ -24,7 +24,7 @@ resource manager on thread pool waits and timers; bifrost reads its locale, make
 (`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
 host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
 loop runs with no stop for as long as a run has been left going (20 minutes, ended by its timeout).
-On screen, `/screenshot` shows the Gearbox logo, a startup movie drawn solid green
+On screen, `/screenshot` shows the Gearbox logo, the Bink 2 loading movie decoding but drawn green and blocky
 ([movie](issues/startup-movie-green.md)), then the title screen searching for downloadable
 content. Next: the DLC search and the main menu, the movie, then audio (XAudio2 over FAudio).
 
