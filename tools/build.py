@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +29,7 @@ def main() -> int:
                    "BL2_GUEST_SYSTEM32": str(guest_system.ensure(game)), "BL2_HIDDEN_WINDOW": "1"}
     # STOPGAP: show the splash once win32-guest has GDI and windows off the main thread, because
     # UE3's splash paints a file bitmap through GDI on its own thread and neither exists yet.
-    return subprocess.run([str(binary), "--", "-nosplash"], env=environment).returncode
+    os.execve(binary, [str(binary), "--", "-nosplash"], environment)
 
 
 if __name__ == "__main__":

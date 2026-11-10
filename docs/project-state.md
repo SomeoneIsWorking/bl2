@@ -23,10 +23,10 @@ resource manager on thread pool waits and timers; bifrost reads its locale, make
 `AppData\Local\bifrost\conf` tree, loads the host's trust roots and returns. The online subsystem
 (`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
 host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
-loop runs with no stop for as long as a run has been left going (40 minutes, ended by its timeout).
-The first thing on screen is the startup movie, drawn from empty planes
-([Bink](issues/bink-planes-empty.md)). A boot does not end on SIGTERM
-([signal](issues/sigterm-does-not-end-the-product.md)). Next: the movie, then audio (XAudio2 over FAudio).
+loop runs with no stop for as long as a run has been left going (20 minutes, ended by its timeout).
+On screen, `/screenshot` shows the Gearbox logo, a startup movie drawn solid green
+([movie](issues/startup-movie-green.md)), then the title screen searching for downloadable
+content. Next: the DLC search and the main menu, the movie, then audio (XAudio2 over FAudio).
 
 ## Capability inventory
 
