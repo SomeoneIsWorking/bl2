@@ -12,22 +12,21 @@ working. `docs/project-goals.md` owns the outcomes.
 
 ## Setup
 
-`GAME_PC_DIR` in `.env` (gitignored) names the Windows install. Game files never
-enter git. The Ghidra project of the Windows exe is `build/ghidra/openbl2.gpr`
-(inherited from the retired openbl2 reimplementation; program `Borderlands2.exe`).
+`GAME_PC_DIR` in `.env` (gitignored) names the Windows install. The Ghidra
+project of the Windows exe is `build/ghidra/openbl2.gpr` (program
+`Borderlands2.exe`).
 
 ## Prior work
 
 `https://github.com/SomeoneIsWorking/openbl2` is a retired from-scratch engine
 reimplementation of the same build. Its `docs/` hold reverse-engineering notes
-(boot and front-end flow, UPK and UnrealScript formats, Ghidra natives); read
-them through `gh api` and move what is used into this repo's own docs, recorded
-in `docs/prior-art.md`.
+(boot and front-end flow, UPK and UnrealScript formats, Ghidra natives);
+`docs/prior-art.md` records what this repo takes from it.
 
 ## Build and run
 
-`./run.sh` is the player's path (provision, build `build/player`, launch); agents never run it.
-Maintainers use the same modules headlessly:
+`./run.sh` is the player's path (provision, build `build/player`, launch).
+Maintainer commands:
 
 ```sh
 uv run --frozen python tools/build.py          # build build/agent with Clang + Ninja
@@ -36,8 +35,7 @@ build/agent/bl2native --exe <path>             # direct; refuses any exe but the
 ```
 
 Shared repositories are pinned in `tools/bl2/shared_repos.py` and cloned into `vendor/shared/`.
-To work on one, edit its dev checkout under `~/repo/shared/<name>` and build against it with
-`X86PORT_DIR=~/repo/shared/x86port` (or `SHARED_DIR=~/repo/shared`); land it there, then move the pin.
+Build against a dev checkout with `X86PORT_DIR=~/repo/shared/x86port` (or `SHARED_DIR=~/repo/shared`).
 
 ## Where things are
 
