@@ -2,16 +2,45 @@
 
 #include "control/png_image.hpp"
 
+#include <SDL3/SDL_events.h>
 #include <lucent/log.h>
 
+#include <charconv>
 #include <chrono>
 #include <format>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
 
 namespace bl2::control {
 namespace {
 
 constexpr std::chrono::seconds kFrameWait{30};
+constexpr std::string_view kScancodeField = "scancode=";
+
+// `scancode=<SDL scancode>` from the query, the USB HID usage of the key.
+std::optional<SDL_Scancode> scancode_of(std::string_view query) {
+  if (!query.starts_with(kScancodeField)) {
+    return std::nullopt;
+  }
+  const std::string_view digits = query.substr(kScancodeField.size());
+  int value = 0;
+  const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+  if (error != std::errc{} || end != digits.data() + digits.size() || value <= SDL_SCANCODE_UNKNOWN ||
+      value >= SDL_SCANCODE_COUNT) {
+    return std::nullopt;
+  }
+  return static_cast<SDL_Scancode>(value);
+}
+
+// A press and release in the host's event queue, where the player's keys arrive.
+bool push_key(SDL_Scancode scancode, bool down) {
+  SDL_Event event{};
+  event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+  event.key.scancode = scancode;
+  event.key.down = down;
+  return SDL_PushEvent(&event);
+}
 
 } // namespace
 
@@ -37,7 +66,18 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
     }
     return Response::binary(200, "OK", "image/png", png_from_bgra(frame->bgra, frame->width, frame->height));
   }
-  return Response::text(404, "Not Found", "routes: /status /screenshot\n");
+  if (request.path() == "/key") {
+    const std::optional<SDL_Scancode> scancode = scancode_of(request.query());
+    if (!scancode) {
+      return Response::text(400, "Bad Request", "usage: /key?scancode=<SDL scancode>\n");
+    }
+    if (!push_key(*scancode, true) || !push_key(*scancode, false)) {
+      return Response::text(503, "Service Unavailable", std::format("no host event queue: {}\n", SDL_GetError()));
+    }
+    lucent::info("control", "key {} pressed and released", static_cast<int>(*scancode));
+    return Response::text(200, "OK", "pressed\n");
+  }
+  return Response::text(404, "Not Found", "routes: /status /screenshot /key\n");
 }
 
 } // namespace bl2::control

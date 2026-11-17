@@ -31,7 +31,8 @@ add_executable(bl2native
   src/steam/steam_host.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
-target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9)
+find_package(SDL3 3.2 CONFIG REQUIRED COMPONENTS SDL3-shared)
+target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9 SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

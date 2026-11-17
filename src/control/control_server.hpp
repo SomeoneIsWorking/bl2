@@ -8,7 +8,8 @@
 
 namespace bl2::control {
 
-// The tools' loopback channel: `GET /status` (frames presented), `GET /screenshot` (the next frame as a PNG).
+// The tools' loopback channel: `GET /status` (frames presented), `GET /screenshot` (the next frame as a PNG),
+// `GET /key?scancode=N` (a press and release of SDL scancode N through the host event queue).
 class ControlServer {
 public:
   // Throws std::runtime_error when the port cannot be bound.
