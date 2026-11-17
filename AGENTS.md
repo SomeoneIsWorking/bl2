@@ -47,3 +47,5 @@ Build against a dev checkout with `X86PORT_DIR=~/repo/shared/x86port` (or `SHARE
 analyzeHeadless build/ghidra openbl2 -process Borderlands2.exe -noanalysis -readOnly \
   -scriptPath tools/ghidra -postScript Bl2Query.java scratch/re/out.txt batch scratch/re/queries.txt
 ```
+
+- Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.
