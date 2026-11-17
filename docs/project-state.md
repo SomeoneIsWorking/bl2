@@ -24,9 +24,12 @@ resource manager on thread pool waits and timers; bifrost reads its locale, make
 (`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
 host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
 loop runs with no stop for as long as a run has been left going (20 minutes, ended by its timeout).
-On screen, `/screenshot` shows the 2K logo at 7 min, the title screen's "Press any key" at 7.5 min,
-then the Bink 2 loading movie in full colour ([movie](issues/startup-movie-green.md), resolved)
-while the menu level loads. Next: the DLC search and the main menu, then audio (XAudio2 over
+On screen, `/screenshot` shows the 2K and Gearbox logos, the title screen's "Press any key" at 6 min
+and, after about 30 s without a key, the Bink 2 attract movie `Attract_4K.bik` in full colour
+([movie](issues/startup-movie-green.md), resolved). Enter through `/key` at the title screen starts
+the DLC search ("Searching for downloadable content"), which loads each DLC's `GuidCache` and
+`Startup_SF` packages and has loaded four of 24 `Startup_SF` packages 24 minutes later: the boot
+now waits on S007. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
 FAudio).
 
 ## Capability inventory
@@ -39,7 +42,7 @@ FAudio).
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`), control channel with `/status`, `/screenshot` and `/key` (`BL2_CONTROL_PORT`); no case harness | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC checks not yet reached | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC search reached from the title screen, and slow (evidence: S004, S006, S007 on 91a2554) | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)) | S002 | G1 |
 
@@ -147,3 +150,9 @@ FAudio).
   instruction instead of a helper call. During the attract movie (Debug tree, `perf stat -e
   instructions:u` over 30-60 s windows) a presented frame costs 2.65-2.67 G user instructions, down
   from 25.8 G; the movie reaches the thresher scene at 7.5 min instead of 15 min.
+- S004, S006, S007: on 91a2554, Enter through `/key?scancode=40` at the title screen reaches the
+  window as `WM_KEYDOWN` `VK_RETURN` through UE3's low-level keyboard hook, and the title screen
+  answers with "Searching for downloadable content". Over the next 24 minutes the boot opens every
+  `DLC/*/Compat/Content/GuidCache_*.upk` and `Allium`, `Anemone`, `Anecana` and `Aster`
+  `_Startup_SF.upk`; the process spent 2254 s in the kernel against 2120 s in user code, and the
+  main thread used about a third of a core.
