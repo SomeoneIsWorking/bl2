@@ -11,4 +11,5 @@ to the wrapper never reached the game.
 
 **Fix.** `HostWindows` sets the hint when the process is built, before any SDL start, and
 `tools/build.py` execs the game. Check: a `timeout 1200` boot returns 124 at 1200 s with no
-`bl2native` left.
+`bl2native` left; a `kill -TERM` to `bl2native` after `bifrost_start` (SDL video running) ends it
+with status 143 within half a second.
