@@ -143,3 +143,7 @@ FAudio).
 - S004: pinned on x86port 2e33c0d (128-bit `PUNPCKL/H` interleave the whole register), the Bink 2
   loading movie `Loading_4K.bik` decodes cleanly: `/screenshot` at 8 min shows the Sanctuary billboard
   scene in full colour. Every MMX/SSE2 encoding in bink2w32.dll matches the host CPU.
+- S004, S007: on x86port 3ca6b03 the x64 JIT runs SSE2 packed-integer instructions as the host
+  instruction instead of a helper call. During the loading movie (Debug tree, `perf stat -e
+  instructions:u` over 30-60 s windows) a presented frame costs 2.65-2.67 G user instructions, down
+  from 25.8 G; the movie reaches the thresher scene at 7.5 min instead of 15 min.
