@@ -1,16 +1,19 @@
-# Loading movie draws green and blocky
+# Loading movie draws green and blocky (resolved)
 
-**Observed.** The logos (`2K_logo_4K.bik`, `Gearbox_logo_4K.bik`, Bink 1, `binkw32.dll`) play
-correctly. `Loading_4K.bik` (Bink 2 `KB2j`, 3840x2160, `bink2w32.dll`) shows the picture's edges in
-green, with blocky luma: `/screenshot` about 16 minutes into a loaded boot.
+**Observed.** The logos (`2K_logo_4K.bik`, `Gearbox_logo_4K.bik`, Bink 1, `binkw32.dll`) played
+correctly. `Loading_4K.bik` (Bink 2 `KB2j`, 3840x2160, `bink2w32.dll`) showed the picture's edges in
+green, with blocky luma.
 
-**Fixed.** `x86port` `cpu.c:x86p_cpu_set_eflags` dropped EFLAGS.ID, so the probe in `bink2w32`
-`FUN_1002ed30` (pushfd, flip ID, popfd, pushfd) found no CPUID and set no SSE2 flag; Bink 2 then
-skips video decode for `KB2f`-`KB2m` (`FUN_10006310`, `FUN_1002c360`) and the planes stayed zero.
-x86port 085bce6 keeps AC and ID.
+**Cause.** Two x86port defects, in order:
 
-**Open.** Chroma still reads as zero and luma has block errors on Bink 2's SSE2 path
-(`DAT_100462fc` = MMX|SSE|SSE2; no SSE3 is reported). Copy path: `FUN_00740240` picks the plane set,
-`FUN_00740140` copies rows from the frame buffers into the locked `D3DFMT_L8` textures. Next: the
-SSE2 instructions `bink2w32` executes in its slice decode (`FUN_1002bfd0`), checked against the
-host.
+1. `cpu.c:x86p_cpu_set_eflags` dropped EFLAGS.ID, so bink2w32's CPUID probe (`FUN_1002ed30`) found
+   no SSE2 and Bink 2 skipped video decode (`FUN_10006310`, `FUN_1002c360`). Fixed in x86port 085bce6.
+2. `simd_int.c:unpack` interleaved the 128-bit `PUNPCKL/H{BW,WD,DQ}` forms per quadword; SSE2
+   interleaves the low (or high) half of the whole register. Bink 2's SSE2 slice decode unpacks bytes
+   to words with them, so every block came out scrambled. Fixed in x86port 2e33c0d.
+
+**Check.** `/screenshot` of the loading movie about 8 minutes into a boot shows the Sanctuary
+billboard scene in full colour. To check x86port against a DLL's SIMD code, run each distinct MMX/SSE
+encoding the DLL contains, memory operands rewritten to `[esi]`, on the host CPU and through the
+interpreter, and compare registers and memory: every bink2w32 encoding x86port's CPUID admits
+(SSE2, no SSE3) matches.

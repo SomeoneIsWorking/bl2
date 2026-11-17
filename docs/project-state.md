@@ -24,9 +24,10 @@ resource manager on thread pool waits and timers; bifrost reads its locale, make
 (`FUN_00ecadf0`) takes its Steam interfaces, bifrost's HTTP and cache systems start, it walks the
 host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over WinHTTP, and the main
 loop runs with no stop for as long as a run has been left going (20 minutes, ended by its timeout).
-On screen, `/screenshot` shows the Gearbox logo, the Bink 2 loading movie decoding but drawn green and blocky
-([movie](issues/startup-movie-green.md)), then the title screen searching for downloadable
-content. Next: the DLC search and the main menu, the movie, then audio (XAudio2 over FAudio).
+On screen, `/screenshot` shows the 2K logo at 7 min, the title screen's "Press any key" at 7.5 min,
+then the Bink 2 loading movie in full colour ([movie](issues/startup-movie-green.md), resolved)
+while the menu level loads. Next: the DLC search and the main menu, then audio (XAudio2 over
+FAudio).
 
 ## Capability inventory
 
@@ -139,3 +140,6 @@ content. Next: the DLC search and the main menu, the movie, then audio (XAudio2 
 - S004: pinned on win32-guest f95e93d and x86port 7be6b97, a boot left 15 minutes ends only by its
   `timeout` (`tools/build.py` exit 124): `[http] GET https://news.services.gearboxsoftware.com/api/v2/articles/willow2/pc/steam/en/ww -> 200 (58 bytes)`
   and no `bl2native:error`. No frame has been seen yet.
+- S004: pinned on x86port 2e33c0d (128-bit `PUNPCKL/H` interleave the whole register), the Bink 2
+  loading movie `Loading_4K.bik` decodes cleanly: `/screenshot` at 8 min shows the Sanctuary billboard
+  scene in full colour. Every MMX/SSE2 encoding in bink2w32.dll matches the host CPU.
