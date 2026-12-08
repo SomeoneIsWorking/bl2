@@ -46,7 +46,9 @@ def build(tree_name: str) -> Path:
     configure = [
         "cmake", "-S", str(ROOT), "-B", str(tree), "-G", "Ninja",
         f"-DCMAKE_C_COMPILER={cc}", f"-DCMAKE_CXX_COMPILER={cxx}",
-        "-DCMAKE_BUILD_TYPE=" + ("RelWithDebInfo" if tree_name == "player" else "Debug"),
+        # Both trees are optimised: an unoptimised runtime boots several times slower (issue 0005),
+        # and every run the agent proves a change with must measure what the player gets.
+        "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
         f"-DBL2_X86PORT_DIR={shared['x86port']}",
         f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
         f"-DBL2_LUCENT_DIR={shared['lucent']}",

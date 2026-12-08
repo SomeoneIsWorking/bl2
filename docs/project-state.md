@@ -13,7 +13,8 @@ The user, 2026-12-08 (Fedora): "I want to resume Borderlands 2 work". Work resum
 with S007 as its blocker.
 
 The user, 2026-12-08: "Fix 20 minutes boot first please". The twenty-minute boot
-([0005](issues/0005-boot-takes-twenty-minutes.md)) comes before every other S004 step.
+([0005](issues/0005-boot-takes-twenty-minutes.md)) is resolved: the main menu now follows about
+2 min 40 s after launch. The remaining gap to Windows' under-a-minute boot is the focus.
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
@@ -51,9 +52,9 @@ FAudio).
 | S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and D3DX run as Microsoft's own DLLs; D3D9 is DXVK native behind `win32guest::d3d9` (IDirect3D9 queries so far) | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
-| S005 | Main menu reached and usable | missing | S004 | G1 |
+| S005 | Main menu reached and usable | partial: reached about 2 min 40 s after launch, and Enter starts New Game into the intro cinematic; the rest of the menu is unchecked (evidence: S005 on x86port d56c2eb) | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`), control channel with `/status`, `/screenshot` and `/key` (`BL2_CONTROL_PORT`); no case harness | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC search reaches its Steam stats request in 20 minutes (evidence: S004, S007, S009 on a693bba) | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the DLC search completes and the main menu follows about 2 min 40 s after launch, where Windows takes under a minute ([0005](issues/0005-boot-takes-twenty-minutes.md)) | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on | S002 | G1 |
 
@@ -121,6 +122,11 @@ FAudio).
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
+- S004, S005, S007: on x86port d56c2eb and win32-guest 7975eca, in the optimised build, the first
+  frame comes at 50 s, the DLC search opens its last Startup_SF packages (Mancana) at 150 s, the
+  front end loads `Loader.upk` at 158 s, and Enter presses from the first frame go through the
+  title and main menu into New Game: the intro cinematic plays while `Glacial_P` and its packages
+  load (about 4 minutes after launch).
 - S003, S004, S007: on win32-guest 0d168bb, Wwise registers for device changes on the game window
   (`[windows] device notification 0x10014 for window 0x10010: type 5 flags 0x4`), UE3 reads its
   accessibility shortcut settings, Wwise starts its threads, and the boot stops at `unimplemented
