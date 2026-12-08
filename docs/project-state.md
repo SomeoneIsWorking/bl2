@@ -32,7 +32,9 @@ and, after about 30 s without a key, the Bink 2 attract movie `Attract_4K.bik` i
 ([movie](issues/0003-startup-movie-green.md), resolved). Enter through `/key` at the title screen starts
 the DLC search ("Searching for downloadable content"), which loads each DLC's `GuidCache` and
 `Startup_SF` packages and has loaded four of 24 `Startup_SF` packages 24 minutes later: the boot
-now waits on S007. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
+now waits on S007. Every critical-section call woke every idle guest thread
+([0004](issues/0004-every-lock-change-woke-every-idle-thread.md), resolved): the boot to its
+title spends 2,100 kernel ticks, not 160,000. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
 FAudio).
 
 ## Capability inventory
