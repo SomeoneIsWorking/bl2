@@ -12,6 +12,9 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 The user, 2026-12-08 (Fedora): "I want to resume Borderlands 2 work". Work resumes on S004 below,
 with S007 as its blocker.
 
+The user, 2026-12-08: "Fix 20 minutes boot first please". The twenty-minute boot
+([0005](issues/0005-boot-takes-twenty-minutes.md)) comes before every other S004 step.
+
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
 CPU (MMX, x87 FCOMI), power and battery state, queries Direct3D 9 through DXVK, loads the install's
