@@ -13,7 +13,7 @@ working. `docs/project-goals.md` owns the outcomes.
 ## Setup
 
 `GAME_PC_DIR` in `.env` (gitignored) names the Windows install. The Ghidra
-project of the Windows exe is `build/ghidra/openbl2.gpr` (program
+project of the Windows exe is `env-assets/ghidra/openbl2.gpr` (program
 `Borderlands2.exe`).
 
 ## Prior work
@@ -44,7 +44,7 @@ Build against a dev checkout with `X86PORT_DIR=~/repo/shared/x86port` (or `SHARE
 `tools/ghidra/Bl2Query.java` answers Ghidra questions headlessly:
 
 ```sh
-analyzeHeadless build/ghidra openbl2 -process Borderlands2.exe -noanalysis -readOnly \
+analyzeHeadless env-assets/ghidra openbl2 -process Borderlands2.exe -noanalysis -readOnly \
   -scriptPath tools/ghidra -postScript Bl2Query.java scratch/re/out.txt batch scratch/re/queries.txt
 ```
 

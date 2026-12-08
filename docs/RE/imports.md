@@ -1,7 +1,7 @@
 # Import table of Borderlands2.exe
 
 Build: CL 2863302, SHA-256 `1231b384…6c17`, image base `0x00400000` (see [prior art](../prior-art.md)).
-Source: the Ghidra database `build/ghidra/openbl2.gpr`, read with `tools/ghidra/Bl2Query.java imports`.
+Source: the Ghidra database `env-assets/ghidra/openbl2.gpr`, read with `tools/ghidra/Bl2Query.java imports`.
 
 ## Shape
 

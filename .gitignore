@@ -6,3 +6,4 @@ vendor/
 __pycache__/
 # game files are never committed
 /game/
+env-assets/

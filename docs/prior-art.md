@@ -2,7 +2,7 @@
 
 Target build: Steam `Borderlands2.exe`, changelist 2863302, PE timestamp `0x62e434e5`, 27,452,248
 bytes, SHA-256 `1231b384aea791bc51286664627d03e27d6a77ffd4ec3bb5001186c136504c17`, image base
-`0x00400000`, build tag `MAN-TSFB0-257`. The Ghidra database `build/ghidra/openbl2.gpr` records the same
+`0x00400000`, build tag `MAN-TSFB0-257`. The Ghidra database `env-assets/ghidra/openbl2.gpr` records the same
 SHA-256 (`Bl2Query.java info`). Signature checks scan that database with `Bl2Query.java bytes`;
 nothing here is linked or run.
 

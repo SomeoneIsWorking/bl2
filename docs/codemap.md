@@ -21,7 +21,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `bootstrap.py` | `./run.sh`: build `build/player` and launch | `main` |
-| `tools/ghidra/Bl2Query.java` | read-only Ghidra queries over `build/ghidra/openbl2.gpr` | `analyzeHeadless … -postScript Bl2Query.java <out> <mode> …` |
+| `tools/ghidra/Bl2Query.java` | read-only Ghidra queries over `env-assets/ghidra/openbl2.gpr` | `analyzeHeadless … -postScript Bl2Query.java <out> <mode> …` |
 
 Shared repositories (consumed, never edited in `vendor/`): `win32-guest` (the guest Windows process:
 address space, loader, import thunks, threads, kernel objects, Win32 services), `x86port` (x86-32
