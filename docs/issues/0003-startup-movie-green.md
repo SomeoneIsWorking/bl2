@@ -1,3 +1,14 @@
+---
+id: 0003
+title: Attract movie draws green and blocky
+status: resolved
+symptom: Attract_4K.bik shows green edges and blocky luma
+state_items: [S004]
+tags: []
+created: 2026-11-10
+updated: 2026-12-08
+---
+
 # Attract movie draws green and blocky (resolved)
 
 **Observed.** The logos (`2K_logo_4K.bik`, `Gearbox_logo_4K.bik`, Bink 1, `binkw32.dll`) played

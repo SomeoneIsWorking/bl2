@@ -29,7 +29,7 @@ host's adapters, resolves its STUN hosts and fetches the Gearbox news feed over 
 loop runs with no stop for as long as a run has been left going (20 minutes, ended by its timeout).
 On screen, `/screenshot` shows the 2K and Gearbox logos, the title screen's "Press any key" at 6 min
 and, after about 30 s without a key, the Bink 2 attract movie `Attract_4K.bik` in full colour
-([movie](issues/startup-movie-green.md), resolved). Enter through `/key` at the title screen starts
+([movie](issues/0003-startup-movie-green.md), resolved). Enter through `/key` at the title screen starts
 the DLC search ("Searching for downloadable content"), which loads each DLC's `GuidCache` and
 `Startup_SF` packages and has loaded four of 24 `Startup_SF` packages 24 minutes later: the boot
 now waits on S007. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
@@ -105,7 +105,7 @@ FAudio).
   boot stops at `unimplemented import USER32.dll!LoadIconW called from 0x004dae71`.
 - S003, S004, S006: on x86port with FWAIT, FLDCW and FNSTCW keeping the x87 cache and win32-guest's
   USER32 window system over SDL3, run hidden (`BL2_HIDDEN_WINDOW`, set by `tools/build.py --run`)
-  and with `-nosplash` ([splash](issues/splash-screen.md)), the exe registers
+  and with `-nosplash` ([splash](issues/0001-splash-screen.md)), the exe registers
   `LaunchUnrealUWindowsClient`, logs `[windows] window 0x10010 "Borderlands 2 (32-bit, DX9)" ...
   style 0xcb0000 at 480,270 960x540` (client 954x511), its procedure takes the creation messages,
   and the boot loads its config and localization for 3 min 45 s (about 80,000 `CreateFile` probes

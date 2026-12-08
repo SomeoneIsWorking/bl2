@@ -1,3 +1,14 @@
+---
+id: 0002
+title: SIGTERM did not end bl2native
+status: resolved
+symptom: a timed-out run left the game running
+state_items: [S006]
+tags: []
+created: 2026-11-06
+updated: 2026-12-08
+---
+
 # SIGTERM did not end bl2native (resolved)
 
 **Observed.** `timeout N uv run ... tools/build.py --run` left the game running: orphans held RAM and

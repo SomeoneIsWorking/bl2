@@ -1,3 +1,14 @@
+---
+id: 0001
+title: The UE3 splash screen does not run
+status: open
+symptom: the splash thread stops at LoadImageW from file
+state_items: [S003, S004]
+tags: []
+created: 2026-11-03
+updated: 2026-12-08
+---
+
 # The UE3 splash screen does not run
 
 **Observed.** With the splash on (no `-nosplash`), on win32-guest d72fa07 the boot stops on thread
