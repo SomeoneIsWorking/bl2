@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string_view>
 
 namespace bl2::steam {
@@ -68,6 +69,18 @@ public:
     return country_;
   }
 
+  // A call that needs the Steam network (RequestUserStats): no client is logged on, so it is issued
+  // already completed as failed, and its handle is returned.
+  std::uint64_t issue_failed_call();
+  // Whether `call` is one this host issued whose result has not been taken yet.
+  [[nodiscard]] bool pending(std::uint64_t call) const {
+    return failed_calls_.contains(call);
+  }
+  // GetAPICallResult: the result is taken, and the handle is forgotten.
+  void take_result(std::uint64_t call) {
+    failed_calls_.erase(call);
+  }
+
 private:
   void build_objects(win32guest::process::Process &process);
 
@@ -79,6 +92,9 @@ private:
   std::uint32_t persona_ = 0;
   std::uint32_t empty_ = 0;
   std::uint32_t country_ = 0;
+  // 0 is k_uAPICallInvalid.
+  std::uint64_t next_call_ = 1;
+  std::set<std::uint64_t> failed_calls_;
 };
 
 } // namespace bl2::steam

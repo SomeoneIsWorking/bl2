@@ -34,7 +34,10 @@ the DLC search ("Searching for downloadable content"), which loads each DLC's `G
 `Startup_SF` packages and has loaded four of 24 `Startup_SF` packages 24 minutes later: the boot
 now waits on S007. Every critical-section call woke every idle guest thread
 ([0004](issues/0004-every-lock-change-woke-every-idle-thread.md), resolved): the boot to its
-title spends 2,100 kernel ticks, not 160,000. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
+title spends 2,100 kernel ticks, not 160,000. On a693bba the DLC search opens 21 of 24 `Startup_SF` packages in
+20 minutes and asks Steam for the user's stats (`RequestUserStats`), which the port answers as a
+failed network call; the boot then stops in `msvcr100.dll` at an x87 `FLD m80fp` x86port does not
+translate. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
 FAudio).
 
 ## Capability inventory
@@ -47,9 +50,9 @@ FAudio).
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
 | S005 | Main menu reached and usable | missing | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`), control channel with `/status`, `/screenshot` and `/key` (`BL2_CONTROL_PORT`); no case harness | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC search reached from the title screen, and slow (evidence: S004, S006, S007 on 91a2554) | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the boot profiled with `BL2_PROFILE` (guest CPU, not I/O); DLC search reaches its Steam stats request in 20 minutes (evidence: S004, S007, S009 on a693bba) | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
-| S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)) | S002 | G1 |
+| S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on | S002 | G1 |
 
 ## Evidence
 
@@ -161,3 +164,9 @@ FAudio).
   `DLC/*/Compat/Content/GuidCache_*.upk` and `Allium`, `Anemone`, `Anecana` and `Aster`
   `_Startup_SF.upk`; the process spent 2254 s in the kernel against 2120 s in user code, and the
   main thread used about a third of a core.
+- S004, S007, S009: on win32-guest a693bba (Debug tree, this machine), Enter every 2 s from the first
+  frame lands one inside the title's wait; "Searching for downloadable content" shows at 6 min, and
+  in the next 20 minutes the boot opens every DLC `GuidCache_*.upk` and 21 of 24 `*_Startup_SF.upk`,
+  with 8,400 kernel ticks against 160,000 user ticks summed over its threads. It then calls
+  `ISteamUserStats::RequestUserStats` (`0x00ed0c48`); with that call answered as a failed network
+  call the boot runs on to `unsupported instruction at 78AA488E: FLD` (`DB /5`, msvcr100.dll).

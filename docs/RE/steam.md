@@ -72,6 +72,14 @@ Caches every interface once, each null-checked:
 - `ISteamUserStats::RequestCurrentStats` at `0x00eb9721`: the caller sets its read state to 1 and
   ignores the result, so a stats read completes only on `UserStatsReceived_t`. The port answers false
   and delivers no callback; a wait on that read would hang.
+- `ISteamUserStats::RequestUserStats(CSteamID)` (vtbl `+0x40`) at `0x00ed0c48`, after the DLC search's
+  `Startup_SF` packages: its `SteamAPICall_t` goes to the online subsystem's pending-call list at
+  `[this+0xf8]` (`FUN_00eae310` appends). The subsystem tick (`0x00ec8ea0`, after `SteamAPI_RunCallbacks`)
+  walks that list in `FUN_00ec8910`: `ISteamUtils::IsAPICallCompleted` (`+0x2c`), then
+  `GetAPICallResult` (`+0x34`) for callback `0x44d` (`UserStatsReceived_t`, 0x18 bytes), then
+  `FUN_00eb71c0(result, failed, 0)`, and drops the handle. A handle that never completes is polled
+  every tick. With no client logged on the port issues each such call already completed as failed
+  (`ESteamAPICallFailure` network), so the game takes its own failure path.
 - `SteamGameServer`, `SteamGameServer_Shutdown`, `SteamAPI_Shutdown` only on the two exit paths
   (`0x00480aaf`, `0x004869dc`).
 - `SteamAPI_WriteMiniDump` / `SteamAPI_SetMiniDumpComment` in the crash handler (`0x00f3506e`).

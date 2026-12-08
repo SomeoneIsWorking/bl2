@@ -153,8 +153,26 @@ constexpr std::array<std::string_view, 39> kFriendsSlots{
     "ClearRichPresence",
     "GetFriendRichPresence",
 };
-constexpr std::array<std::string_view, 1> kUserStatsSlots{
+// STEAMUSERSTATS_INTERFACE_VERSION011; MSVC lays an overload set out in reverse. RequestUserStats
+// at +0x40 is confirmed by its call site (0x00ed0c48).
+constexpr std::array<std::string_view, 17> kUserStatsSlots{
     "RequestCurrentStats",
+    "GetStatFloat",
+    "GetStatInt32",
+    "SetStatFloat",
+    "SetStatInt32",
+    "UpdateAvgRateStat",
+    "GetAchievement",
+    "SetAchievement",
+    "ClearAchievement",
+    "GetAchievementAndUnlockTime",
+    "StoreStats",
+    "GetAchievementIcon",
+    "GetAchievementDisplayAttribute",
+    "IndicateAchievementProgress",
+    "GetNumAchievements",
+    "GetAchievementName",
+    "RequestUserStats",
 };
 
 // The rest stop by slot index until a call site names them.
@@ -190,6 +208,12 @@ bool SteamHost::initialise() {
                initialised_ ? "installed by Steam" : "has no Steam app manifest",
                initialised_ ? manifest_->dlc.size() : 0);
   return initialised_;
+}
+
+std::uint64_t SteamHost::issue_failed_call() {
+  const std::uint64_t call = next_call_++;
+  failed_calls_.insert(call);
+  return call;
 }
 
 bool SteamHost::owns(std::uint32_t app) const {

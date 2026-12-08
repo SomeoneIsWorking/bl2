@@ -33,7 +33,7 @@ constexpr std::uint32_t kUniversePublic = 1;
 // CCallbackBase: vtable, flags byte, callback ID.
 constexpr std::uint32_t kCallbackFlags = 4;
 constexpr std::uint32_t kCallbackId = 8;
-constexpr std::uint8_t kCallbackRegistered = 1;
+constexpr unsigned kCallbackRegistered = 1U;
 
 void set_callback_flag(GuestCall &call, std::uint32_t callback, bool registered) {
   std::uint8_t flags = 0;
@@ -41,7 +41,8 @@ void set_callback_flag(GuestCall &call, std::uint32_t callback, bool registered)
   if (!memory.read(callback + kCallbackFlags, {&flags, 1})) {
     throw std::runtime_error("a Steam callback is unmapped");
   }
-  flags = registered ? flags | kCallbackRegistered : flags & ~kCallbackRegistered;
+  const unsigned bits = flags;
+  flags = static_cast<std::uint8_t>(registered ? bits | kCallbackRegistered : bits & ~kCallbackRegistered);
   if (!memory.write(callback + kCallbackFlags, std::span<const std::uint8_t>(&flags, 1))) {
     throw std::runtime_error("a Steam callback is unmapped");
   }
@@ -122,6 +123,48 @@ void apps_get_dlc_data(GuestCall &call, Process &process) {
   call.ret(1);
 }
 
+// ESteamAPICallFailure: no client is logged on to reach the network; an unknown handle is invalid.
+constexpr std::uint32_t kCallFailureNetwork = 1;
+constexpr std::uint32_t kCallFailureInvalidHandle = 2;
+
+std::uint64_t call_handle(GuestCall &call) {
+  return call.arg(0) | (static_cast<std::uint64_t>(call.arg(1)) << 32U);
+}
+
+void store_failed(GuestCall &call, std::uint32_t address) {
+  const std::uint8_t failed = 1;
+  if (!call.memory().write(address, std::span<const std::uint8_t>(&failed, 1))) {
+    throw std::runtime_error("a Steam call's failed flag is unmapped");
+  }
+}
+
+// (CSteamID): the stats live on the Steam network.
+void user_stats_request_user_stats(GuestCall &call, Process &process) {
+  call.ret64(host(process).issue_failed_call());
+}
+
+// (SteamAPICall_t, failed out)
+void utils_is_api_call_completed(GuestCall &call, Process &process) {
+  store_failed(call, call.arg(2));
+  call.ret(host(process).pending(call_handle(call)) ? 1 : 0);
+}
+
+// (SteamAPICall_t)
+void utils_get_api_call_failure_reason(GuestCall &call, Process &process) {
+  call.ret(host(process).pending(call_handle(call)) ? kCallFailureNetwork : kCallFailureInvalidHandle);
+}
+
+// (SteamAPICall_t, callback out, callback bytes, expected callback ID, failed out): a failed call
+// writes no callback.
+void utils_get_api_call_result(GuestCall &call, Process &process) {
+  store_failed(call, call.arg(5));
+  SteamHost &steam = host(process);
+  const std::uint64_t handle = call_handle(call);
+  const bool completed = steam.pending(handle);
+  steam.take_result(handle);
+  call.ret(completed ? 1 : 0);
+}
+
 void empty_string(GuestCall &call, Process &process) {
   call.ret(host(process).empty_string());
 }
@@ -168,6 +211,10 @@ constexpr std::array kServices{
     Service{{"steam_api.dll", "ISteamApps::BGetDLCDataByIndex"}, apps_get_dlc_data, 5},
     Service{{"steam_api.dll", "ISteamUser::BLoggedOn"}, answer_false, 0},
     Service{{"steam_api.dll", "ISteamUserStats::RequestCurrentStats"}, answer_false, 0},
+    Service{{"steam_api.dll", "ISteamUserStats::RequestUserStats"}, user_stats_request_user_stats, 2},
+    Service{{"steam_api.dll", "ISteamUtils::IsAPICallCompleted"}, utils_is_api_call_completed, 3},
+    Service{{"steam_api.dll", "ISteamUtils::GetAPICallFailureReason"}, utils_get_api_call_failure_reason, 2},
+    Service{{"steam_api.dll", "ISteamUtils::GetAPICallResult"}, utils_get_api_call_result, 6},
     Service{{"steam_api.dll", "ISteamUser::GetSteamID"}, user_get_steam_id, 1},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaName"}, friends_get_persona_name, 0},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaState"}, answer_false, 0}, // offline
