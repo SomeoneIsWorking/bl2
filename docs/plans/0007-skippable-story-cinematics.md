@@ -19,9 +19,13 @@ listed in both. The other story movies in `WillowGame/Movies` (`Ep03_VanOwenA..C
 `Ep10_AngelEvent`, `Ep10_JackProjector`, `Ep13_Recap`, `Ep16_Mordecai`, the `TC_*` and `SQ_*`
 movies) are not listed.
 
-1. Make the game's own skip work in the port: Enter every 2 s through the first part of
-   `MegaIntro` did not skip it, so the movie player's skip input does not reach the guest. To find:
-   which input it reads (the exe names `SkipMovie`, `SkipBinkMovieCommand`, `SkipMovieGlyph`).
+1. Make the game's own skip work in the port. The skip input does reach the movie: its InputKey
+   (`FUN_005ab2b0`) skips on a release of Escape, LeftMouseButton or XboxTypeS_Back/A/Start (not
+   Enter). It ignores them because the game plays MegaIntro with mode bit 0x400, which makes
+   GameThreadPlayMovie (`FUN_005b0b30`) leave the skippable flag `[movie+0x64]` clear even for a
+   listed movie (issue 0008). The bit comes from the native at `0x0116deb0`, whose fourth argument
+   sets it. The port has to clear that bit for the story movies: an override at the play call,
+   not an edit of the install.
 2. Make the unlisted story movies skippable the same way, by adding them to the movie list the
    game reads, from the port and without editing the install.
 

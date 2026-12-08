@@ -122,6 +122,9 @@ FAudio).
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
+- S004, S005: on x86port af4ecf5, New Game loads `Glacial_P` to its last package (`Glacial_Tundra`)
+  in about a minute and then waits for `MegaIntro.bik`, which decodes at about 10 of its 30 frames a
+  second and is played unskippable ([0008](issues/0008-new-game-level-load-stalls.md)).
 - S004, S005, S007: on x86port d56c2eb and win32-guest 7975eca, in the optimised build, the first
   frame comes at 50 s, the DLC search opens its last Startup_SF packages (Mancana) at 150 s, the
   front end loads `Loader.upk` at 158 s, and Enter presses from the first frame go through the
