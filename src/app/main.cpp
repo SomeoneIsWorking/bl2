@@ -46,7 +46,10 @@ int run(std::span<char *const> arguments) {
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
     options.hidden_windows = config.hidden_windows;
     options.profile_blocks = config.profile_blocks;
-    options.arguments = config.guest_arguments;
+    options.arguments = std::string(bl2::title::kBootArguments);
+    if (!config.guest_arguments.empty()) {
+      options.arguments += " " + config.guest_arguments;
+    }
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     win32guest::process::Process process(executable, catalog, std::move(options));

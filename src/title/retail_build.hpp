@@ -26,6 +26,10 @@ inline constexpr std::uint32_t kSteamAppId = 49520;
 // port's own diagnostics, and Steam is answered without a Steam client.
 inline constexpr std::array<std::string_view, 2> kHostModules{"dbghelp.dll", "steam_api.dll"};
 
+// The switches the port boots the game with, before any the command line adds: UE3's own
+// `-nostartupmovies` skips the logo movies, because the port boots to the main menu (plan 0006).
+inline constexpr std::string_view kBootArguments = "-nostartupmovies";
+
 // The install directory that holds `executable` at kExeRelativePath.
 std::filesystem::path install_root(const std::filesystem::path &executable);
 

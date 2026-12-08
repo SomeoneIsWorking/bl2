@@ -15,9 +15,16 @@ it.
 ## Design
 
 1. The logo movies: the exe reads UE3's own `-nostartupmovies` switch.
-2. The press-start screen (`WillowGFxMoviePressStart`): to find statically how it hands over to the
-   main menu, and enter that path without a key.
+2. The press-start screen (`WillowGFxMoviePressStart`): no switch skips it. A key makes the movie
+   play its "out" frame, whose `extContinue` calls `BeginStartupProcess()` (DLC search and the other
+   startup steps, then `ContinueToMenu()`). The game's own `ConditionalSkipToMenu()` reads
+   `<Registry:GoStraightToMainMenu>`, set only on return from a game, and skips the startup steps
+   with it, DLC search included. The port is to call `BeginStartupProcess()` itself once the title
+   screen is ready (`extBeginWait`), as the community "Quick Startup" mod does; that needs UE3's
+   script-call entry (`UObject::ProcessEvent`) and the function located in the exe. (openbl2
+   `docs/frontend-flow.md`, `docs/menu-boot-spine.md`.)
 
 ## Progress
 
-Nothing shown yet.
+- Step 1 shown: with `-nostartupmovies` (`title::kBootArguments`), the first frame comes at 50 s
+  and "Press any key" is on screen at 60 s, with no logo movie.
