@@ -13,8 +13,8 @@ The user, 2026-12-08 (Fedora): "I want to resume Borderlands 2 work". Work resum
 with S007 as its blocker.
 
 The user, 2026-12-08: "Fix 20 minutes boot first please". The twenty-minute boot
-([0005](issues/0005-boot-takes-twenty-minutes.md)) is resolved: the main menu now follows about
-2 min 40 s after launch. The remaining gap to Windows' under-a-minute boot is the focus.
+([0005](issues/0005-boot-takes-twenty-minutes.md)) is resolved, and DLC installation is no longer time-sliced: the main menu now follows about 75 s
+after launch. The remaining gap to Windows' under-a-minute boot is the focus.
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
@@ -52,9 +52,9 @@ FAudio).
 | S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and D3DX run as Microsoft's own DLLs; D3D9 is DXVK native behind `win32guest::d3d9` (IDirect3D9 queries so far) | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
-| S005 | Main menu reached and usable | partial: reached about 2 min 40 s after launch, and Enter starts New Game into the intro cinematic; the rest of the menu is unchecked (evidence: S005 on x86port d56c2eb) | S004 | G1 |
+| S005 | Main menu reached and usable | partial: reached about 75 s after launch, and Enter starts New Game; the rest of the menu is unchecked (evidence: S005 and S007 on bl2 with synchronous DLC installation) | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`), control channel with `/status`, `/screenshot` and `/key` (`BL2_CONTROL_PORT`); no case harness | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the DLC search completes and the main menu follows about 2 min 40 s after launch, where Windows takes under a minute ([0005](issues/0005-boot-takes-twenty-minutes.md)) | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: measured ([DLC at boot](RE/dlc-boot.md)): installing the 25 DLC startup packages took 75 s of time-sliced async loading and now takes about 15 s loaded in place (`BL2_RETAIL_DLC_INSTALL` restores the retail mode); the boot reaches the main menu about 75 s after launch, where Windows takes under a minute | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
@@ -123,6 +123,12 @@ FAudio).
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
+- S005, S007: with UDownloadableContentManager set to synchronous installation
+  (`bl2::title::install_dlc_synchronously`, log `[dlc] DLC installs synchronously`) and the machine at
+  load 2, the first frame comes at 40 s, the DLC `GuidCache_*` packages open at 55 s, the 25
+  `*_Startup_SF` packages from 60 s to 75 s, and Enter presses reach New Game (`Glacial_P.upk`) at
+  80 s. The retail asynchronous mode in the same conditions took 80 s to 155 s for them and reached
+  New Game at 170 s. The title screen holds its last frame while they load.
 - S010: on win32-guest af13767, the GameThreadPlayMovie override logs `play mode 0x400 leaves skipping
   to SkippableMovies` when New Game starts MegaIntro, and one Escape through `/key?scancode=41` ends
   it on Class Select. Before it, the same Escape did nothing.

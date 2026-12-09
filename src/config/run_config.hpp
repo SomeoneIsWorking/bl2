@@ -21,6 +21,8 @@ struct RunConfig {
   // The game decides which movies a key skips, without the port's override (`BL2_RETAIL_MOVIES`): the
   // retail behaviour, for comparison.
   bool retail_movies = false;
+  // DLC installs asynchronously, as the retail game does (`BL2_RETAIL_DLC_INSTALL`), for comparison.
+  bool retail_dlc_install = false;
   // The tools' HTTP channel listens here on loopback (`BL2_CONTROL_PORT`); empty keeps it closed.
   std::optional<std::uint16_t> control_port;
   // The game's own command line, after `--`.
@@ -29,9 +31,9 @@ struct RunConfig {
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
-// `BL2_PROFILE`; `BL2_RETAIL_MOVIES`; `BL2_CONTROL_PORT`; the guest profile under the user-data directory, created
-// here. Throws std::invalid_argument with the usage on a bad command line or a missing variable, std::runtime_error
-// when the profile cannot be made.
+// `BL2_PROFILE`; `BL2_RETAIL_MOVIES`; `BL2_RETAIL_DLC_INSTALL`; `BL2_CONTROL_PORT`; the guest profile under the
+// user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
+// variable, std::runtime_error when the profile cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);
 
 } // namespace bl2::config

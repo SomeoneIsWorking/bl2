@@ -29,6 +29,7 @@ add_executable(bl2native
   src/steam/app_manifest.cpp
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
+  src/title/dlc_installation.cpp
   src/title/movie_overrides.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)

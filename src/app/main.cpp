@@ -3,6 +3,7 @@
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
+#include "title/dlc_installation.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
 
@@ -57,6 +58,9 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::skippable_movies_override());
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
+    if (!config.retail_dlc_install) {
+      bl2::title::install_dlc_synchronously(process);
+    }
     std::optional<bl2::control::ControlServer> control;
     if (config.control_port) {
       control.emplace(*config.control_port, frames);

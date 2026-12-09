@@ -1,8 +1,7 @@
 # DLC checks at boot (G2)
 
-What the boot checks for DLC, which code does it, and what it can wait on. Static only so far: the
-waits that cost the player time are measured at run time once the Windows exe is on disk
-(`docs/project-state.md`, S007).
+What the boot checks for DLC, which code does it, and what it can wait on. The run-time cost is
+measured below ([Measured](#measured)).
 
 ## Where it sits
 
@@ -74,9 +73,26 @@ at `0x019bda28..0x019bdb34` (`UDownloadableContentManager`) and `0x019ce1f8..0x0
 - Spark has a `RestartSparkInitialization` path and an `OnSparkInitialized` delegate
   (`FUN_00d63790`); whether a failed request is retried at boot is not yet known.
 
+## Measured
+
+On the port, with the machine at load 2 (`docs/project-state.md`, S005 and S007), the boot opens the
+`GuidCache_*` packages of all DLC at once and then each DLC's `*_Startup_SF` package. No startup
+step waited on the network: the only HTTP request was the Gearbox news feed, answered before the
+DLC step.
+
+- With asynchronous installation (`0x019ba7d0` = 1, the retail default), `FUN_00f86ce0` queues each
+  startup package with LoadPackageAsync (`FUN_00436eb0`, completion `FUN_00f86c80`). UE3 runs async
+  loading from the game tick through `FUN_004ac870`: `ProcessAsyncLoading(TRUE, 0.005)`
+  (`FUN_00439a90`, limit `0x01658664` = 5 ms). At the 25 to 55 frames a second the title screen
+  draws, that is 12 to 25% of wall time, and the process ran at about half a core. The 25 packages
+  took 75 s.
+- With `0x019ba7d0` = 0, `FUN_00f86ce0` loads each package in place (`FUN_004cd190`, then
+  `FUN_00f7a140`): the same packages take about 15 s, with the title screen holding its last frame.
+  The port selects that mode (`bl2::title::install_dlc_synchronously`).
+
 ## Open questions (runtime)
 
-1. Wall time of each startup step from press-start, online and offline.
-2. Which step dominates: DLC package mounting (disk) or the Spark/TMS requests (bounded by `HttpTimeout` per request and by retries).
-3. What a cached answer has to cover: the Steam DLC list, the per-DLC licence/install results, and
+1. The wall time of each startup step after DlcEnumeration, online and offline. Measured above: DLC
+   package installation dominated, and the Spark/TMS steps sent no request in these runs.
+2. What a cached answer has to cover: the Steam DLC list, the per-DLC licence/install results, and
    the mounted package set, keyed on the installed DLC directories.
