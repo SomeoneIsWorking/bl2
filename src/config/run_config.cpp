@@ -41,6 +41,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   }
   config.hidden_windows = lucent::config::flag("BL2_HIDDEN_WINDOW");
   config.profile_blocks = lucent::config::flag("BL2_PROFILE");
+  config.retail_movies = lucent::config::flag("BL2_RETAIL_MOVIES");
   if (const std::string port = lucent::config::text("BL2_CONTROL_PORT"); !port.empty()) {
     std::uint16_t value = 0;
     const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);

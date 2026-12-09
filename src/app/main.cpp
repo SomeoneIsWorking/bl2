@@ -3,6 +3,7 @@
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
+#include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
@@ -52,6 +53,9 @@ int run(std::span<char *const> arguments) {
     }
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
+    if (!config.retail_movies) {
+      options.overrides.push_back(bl2::title::skippable_movies_override());
+    }
     win32guest::process::Process process(executable, catalog, std::move(options));
     std::optional<bl2::control::ControlServer> control;
     if (config.control_port) {
@@ -62,10 +66,12 @@ int run(std::span<char *const> arguments) {
     } catch (const std::exception &failure) {
       lucent::error("bl2native", "{}", failure.what());
       process.thunks().report();
+      process.overrides().report();
       process.code().report();
       return 1;
     }
     process.thunks().report();
+    process.overrides().report();
     process.code().report();
     return 0;
   } catch (const std::exception &failure) {

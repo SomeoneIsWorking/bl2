@@ -1,7 +1,7 @@
 ---
 id: 0007
 title: Story cinematics can be skipped
-status: planned
+status: in-progress
 created: 2026-12-08
 ---
 
@@ -31,4 +31,7 @@ movies) are not listed.
 
 ## Progress
 
-Nothing shown yet.
+- Step 1 shown (win32-guest af13767): `bl2::title::skippable_movies_override` owns
+  GameThreadPlayMovie's skip decision. It clears mode bit 0x400, so `SkippableMovies` alone decides,
+  and Escape ends MegaIntro on Class Select. `BL2_RETAIL_MOVIES=1` runs without it.
+- Step 2 open: add the unlisted story movies.

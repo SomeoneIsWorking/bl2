@@ -57,6 +57,7 @@ FAudio).
 | S007 | DLC checks at boot measured, then made fast or cached | partial: static path documented ([DLC at boot](RE/dlc-boot.md)); the DLC search completes and the main menu follows about 2 min 40 s after launch, where Windows takes under a minute ([0005](issues/0005-boot-takes-twenty-minutes.md)) | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on | S002 | G1 |
+| S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
 
 ## Evidence
 
@@ -122,6 +123,9 @@ FAudio).
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
+- S010: on win32-guest af13767, the GameThreadPlayMovie override logs `play mode 0x400 leaves skipping
+  to SkippableMovies` when New Game starts MegaIntro, and one Escape through `/key?scancode=41` ends
+  it on Class Select. Before it, the same Escape did nothing.
 - S004, S005: on x86port af4ecf5, New Game loads `Glacial_P` to its last package (`Glacial_Tundra`)
   in about a minute and then waits for `MegaIntro.bik`, which decodes at about 10 of its 30 frames a
   second and is played unskippable ([0008](issues/0008-new-game-level-load-stalls.md)).
