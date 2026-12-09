@@ -71,7 +71,9 @@ int run(std::span<char *const> arguments) {
     }
     try {
       process.run();
+      frames.close();
     } catch (const std::exception &failure) {
+      frames.close();
       lucent::error("bl2native", "{}", failure.what());
       process.thunks().report();
       process.overrides().report();
