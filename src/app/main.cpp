@@ -49,6 +49,7 @@ int run(std::span<char *const> arguments) {
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
     options.hidden_windows = config.hidden_windows;
     options.profile_blocks = config.profile_blocks;
+    options.perf_map = config.perf_map;
     options.arguments = std::string(bl2::title::kBootArguments);
     if (!config.guest_arguments.empty()) {
       options.arguments += " " + config.guest_arguments;

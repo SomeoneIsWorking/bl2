@@ -131,6 +131,17 @@ FAudio).
   measured: launch to the first frame took 444 and 457 billion user instructions before and 437 and
   449 billion after, a difference inside the 2.9% run-to-run spread (`perf stat -e instructions:u`
   until `/status` shows a frame; DLC loading and guest threads vary between runs).
+- S004, S005: win32-guest fe0b7c3 (each kernel object holds the waits on it) takes
+  `Dispatcher::wake_satisfied` from 5.3% and 6.1% of user-time samples in a boot to 0.09% and 0.12%;
+  the main menu shows at 65 and 67 s, not 69 and 70 s, and the first frame at 35 s, not 37 s (two
+  runs each, `perf record -e cpu-clock:u` and `/status` polled every second, load about 2).
+  x86port 1bd9ac4 (ADC, SBB and the scalar SSE converts and compares on the host) takes the SIMD
+  slow path from 2.5-2.7% to 1.6-1.7% of samples with the menu unchanged at 64 s. With
+  `BL2_PERF_MAP=1` and `tools/perf_blocks.py`, translated code is 52% of the samples; the largest
+  blocks are the engine's CRC32 (`0x00477a92`, 4.0%) and the memory tracker's size-bucket searches
+  (`FUN_004e18b0` and `FUN_004e14b0`, 3.4% together); every remaining `x86p_alu` call is a 32-bit
+  ROL in an unrolled SHA-1 (`0x0047e8bd`..`0x0047fc65`) whose flags the dead-flag scan cannot prove
+  dead past its memory stores.
 - S005, S009: on win32-guest 82fbe8f, with no key pressed, the boot logs `[title] the title screen is
   ready; BeginStartupProcess runs without a key press` 49 s after launch and `/screenshot` shows the
   main menu at 75 s. Down to OPTIONS and Enter opens Gameplay, Audio, Video and Keyboard/Mouse;

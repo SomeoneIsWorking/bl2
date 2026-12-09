@@ -18,6 +18,8 @@ struct RunConfig {
   bool hidden_windows = false;
   // The JIT counts guest block entries and the run end logs the hottest (`BL2_PROFILE`).
   bool profile_blocks = false;
+  // The JIT writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks (`BL2_PERF_MAP`).
+  bool perf_map = false;
   // The game decides which movies a key skips, without the port's override (`BL2_RETAIL_MOVIES`): the
   // retail behaviour, for comparison.
   bool retail_movies = false;
@@ -34,7 +36,7 @@ struct RunConfig {
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
-// `BL2_PROFILE`; `BL2_RETAIL_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
+// `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
 // `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; the guest profile under the
 // user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
 // variable, std::runtime_error when the profile cannot be made.

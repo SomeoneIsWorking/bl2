@@ -20,6 +20,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (v3.1.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
+| `tools/perf_blocks.py` | a `perf record` of `bl2native` charged to guest blocks through the `BL2_PERF_MAP` map | `uv run --no-project python tools/perf_blocks.py perf.data /tmp/perf-<pid>.map` |
 | `bootstrap.py` | `./run.sh`: build `build/player` and launch | `main` |
 | `tools/ghidra/Bl2Query.java` | read-only Ghidra queries over `env-assets/ghidra/openbl2.gpr` | `analyzeHeadless … -postScript Bl2Query.java <out> <mode> …` |
 
