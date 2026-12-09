@@ -6,6 +6,7 @@
 #include "title/dlc_installation.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
+#include "title/startup_overrides.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
 #include "win32guest/files/known_folders.hpp"
@@ -56,6 +57,9 @@ int run(std::span<char *const> arguments) {
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     if (!config.retail_movies) {
       options.overrides.push_back(bl2::title::skippable_movies_override());
+    }
+    if (!config.retail_press_start) {
+      options.overrides.push_back(bl2::title::startup_without_press_start_override());
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     if (!config.retail_dlc_install) {

@@ -17,3 +17,9 @@ hit from [unrealsdk](../prior-art.md#unrealsdk-signature-check) or a decompile c
 | process exit | `FUN_004ce670(1)` | called on every fatal boot refusal |
 | `GLog` (`FOutputDevice*` variable) | `0x019b8008` | `FUN_00486610(GLog, fmt, ...)` at every boot log line |
 | PhysX init / shutdown | `0x00b1da80` / `0x00b41220` | [PhysX](physx.md) |
+
+UObject and UFunction fields the port reads (`bl2::title::ue3`): `Outer` `+0x28`, `Name` `+0x2c`
+(GNames index, then number), `Class` `+0x34` (from `UObject::GetPathName`); `UField::Next` `+0x3c`,
+`UStruct::SuperField` `+0x48`, `Children` `+0x4c`, `UFunction::ParmsSize` `+0x9e` (from
+`UObject::ProcessEvent`, which ends `ret 0xc`: function, parameters, result). `FNameEntry` text at
+`+0x10`, shown by the title-screen override matching `extBeginWait` at run time.

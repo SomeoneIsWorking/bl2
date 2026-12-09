@@ -1,5 +1,7 @@
 #include "title/movie_overrides.hpp"
 
+#include "title/guest_frame.hpp"
+
 #include "win32guest/process/process.hpp"
 
 #include <lucent/log.h>
@@ -13,8 +15,6 @@ namespace bl2::title {
 namespace {
 
 constexpr std::uint32_t kGameThreadPlayMovie = 0x005b0b30;
-// Past `push ebp` (55) and `mov ebp, esp` (8B EC), the instructions the override does itself.
-constexpr std::uint32_t kAfterPrologue = kGameThreadPlayMovie + 3;
 // The mode bit GameThreadPlayMovie reads as "never skippable" (its `test [ebp+8], 0x400`).
 constexpr std::uint32_t kUnskippable = 0x400;
 
@@ -28,14 +28,7 @@ void play_movie(win32guest::abi::GuestCall &call, win32guest::process::Process &
     }
     lucent::info("movie", "play mode {:#x} leaves skipping to SkippableMovies", mode);
   }
-  const std::uint32_t frame = cpu.reg[kX86pEsp] - 4;
-  if (!memory.write32(frame, cpu.reg[kX86pEbp])) {
-    throw std::runtime_error("the guest stack is unwritable");
-  }
-  cpu.reg[kX86pEsp] = frame;
-  cpu.reg[kX86pEbp] = frame;
-  cpu.eip = kAfterPrologue;
-  call.transfer();
+  continue_past_frame_setup(call, memory, kGameThreadPlayMovie);
 }
 
 } // namespace

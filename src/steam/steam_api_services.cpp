@@ -178,6 +178,16 @@ void answer_false(GuestCall &call, Process & /*process*/) {
   call.ret(0);
 }
 
+// SteamGameServer: the game never calls SteamGameServer_Init (it runs no dedicated server), so
+// steam_api.dll has no game server interface and answers null; the exit path (`0x004869dc`) then
+// skips SteamGameServer_Shutdown.
+void no_game_server(GuestCall &call, Process & /*process*/) {
+  call.ret(0);
+}
+
+// SteamAPI_Shutdown: no client pipe was opened, so nothing is released.
+void api_shutdown(GuestCall & /*call*/, Process & /*process*/) {}
+
 constexpr std::array kServices{
     Service{{"steam_api.dll", "SteamAPI_Init"}, steam_api_init, 0},
     Service{{"steam_api.dll", "SteamUtils"}, steam_interface<Interface::Utils>, 0},
@@ -189,6 +199,8 @@ constexpr std::array kServices{
     Service{{"steam_api.dll", "SteamScreenshots"}, steam_interface<Interface::Screenshots>, 0},
     Service{{"steam_api.dll", "SteamNetworking"}, steam_interface<Interface::Networking>, 0},
     Service{{"steam_api.dll", "SteamMatchmaking"}, steam_interface<Interface::Matchmaking>, 0},
+    Service{{"steam_api.dll", "SteamGameServer"}, no_game_server, 0},
+    Service{{"steam_api.dll", "SteamAPI_Shutdown"}, api_shutdown, 0},
     Service{{"steam_api.dll", "SteamAPI_RegisterCallback"}, register_callback, 0},
     Service{{"steam_api.dll", "SteamAPI_UnregisterCallback"}, unregister_callback, 0},
     Service{{"steam_api.dll", "SteamAPI_RunCallbacks"}, run_callbacks, 0},

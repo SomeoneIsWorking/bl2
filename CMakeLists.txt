@@ -30,7 +30,10 @@ add_executable(bl2native
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
   src/title/dlc_installation.cpp
+  src/title/engine_objects.cpp
+  src/title/guest_frame.cpp
   src/title/movie_overrides.cpp
+  src/title/startup_overrides.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
 find_package(SDL3 3.2 CONFIG REQUIRED COMPONENTS SDL3-shared)

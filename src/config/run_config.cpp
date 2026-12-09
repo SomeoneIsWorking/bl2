@@ -43,6 +43,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.profile_blocks = lucent::config::flag("BL2_PROFILE");
   config.retail_movies = lucent::config::flag("BL2_RETAIL_MOVIES");
   config.retail_dlc_install = lucent::config::flag("BL2_RETAIL_DLC_INSTALL");
+  config.retail_press_start = lucent::config::flag("BL2_RETAIL_PRESS_START");
   if (const std::string port = lucent::config::text("BL2_CONTROL_PORT"); !port.empty()) {
     std::uint16_t value = 0;
     const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);
