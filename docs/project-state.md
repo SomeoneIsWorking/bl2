@@ -123,10 +123,12 @@ FAudio).
   WinInet handle (`InternetCloseHandle(0x0)`), and stops in Wwise at `unimplemented import
   USER32.dll!RegisterDeviceNotificationW called from 0x012ecbca` after `CoCreateInstance` of the
   MMDevice enumerator returns REGDB_E_CLASSNOTREG.
-- S004: x86port 3a437c8 (ROL/ROR with dead flags as the host rotate) and win32-guest c488780 (a
-  change to one kernel object tests only the waits on it) take launch to the first frame from 444
-  and 457 billion user instructions to 437 and 449 billion, and from 37.6 s to 36.6 s, two runs
-  each (`perf stat -e instructions:u` until `/status` shows a frame).
+- S004: x86port 3a437c8 (ROL/ROR with dead flags as the host rotate, which every sampled
+  `x86p_alu` call before the first frame was) and win32-guest c488780 (a change to one kernel object
+  tests only the waits on it) boot to the first frame as before. Their effect on cost is not
+  measured: launch to the first frame took 444 and 457 billion user instructions before and 437 and
+  449 billion after, a difference inside the 2.9% run-to-run spread (`perf stat -e instructions:u`
+  until `/status` shows a frame; DLC loading and guest threads vary between runs).
 - S005, S007: with UDownloadableContentManager set to synchronous installation
   (`bl2::title::install_dlc_synchronously`, log `[dlc] DLC installs synchronously`) and the machine at
   load 2, the first frame comes at 40 s, the DLC `GuidCache_*` packages open at 55 s, the 25
