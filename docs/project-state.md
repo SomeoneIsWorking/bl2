@@ -13,10 +13,11 @@ The user, 2026-12-08 (Fedora): "I want to resume Borderlands 2 work". Work resum
 with S007 as its blocker.
 
 The user, 2026-12-08: "Fix 20 minutes boot first please". The twenty-minute boot
-([0005](issues/0005-boot-takes-twenty-minutes.md)) is resolved, and DLC installation is no longer time-sliced: the main menu now follows about 75 s
+([0005](issues/0005-boot-takes-twenty-minutes.md)) is resolved, and DLC installation is no longer time-sliced: the main menu now follows 58 to 59 s
 after launch, with no key pressed: the port starts the title screen's startup steps itself
-([0006](plans/0006-boot-directly-to-the-main-menu.md)). The remaining gap to Windows' under-a-minute
-boot is the focus.
+([0006](plans/0006-boot-directly-to-the-main-menu.md)), and the boot is inside Windows'
+under-a-minute. Left in the boot: the title frame holds for about 15 s while the DLC startup
+packages load (S007).
 
 **S004 — guest execution from the exe entry point.** The entry point runs the CRT start-up, starts
 the 16-thread pool, reads its ini files, passes the Steam gate, opens its WinHTTP session, probes the
@@ -54,9 +55,9 @@ FAudio).
 | S002 | The retail exe and its shipped DLLs mapped into guest memory, imports bound, unresolved imports reported at run end | verified: the exe and six shipped DLLs map and bind; 1339 imports from 32 system DLLs reported | S001 | G1 |
 | S003 | Host Win32, CRT and DirectX services for the imports S002 reports | partial: the KERNEL32 surface every guest DllMain reaches, in win32-guest; CRT and D3DX run as Microsoft's own DLLs; D3D9 is DXVK native behind `win32guest::d3d9` (IDirect3D9 queries so far) | S002 | G1 |
 | S004 | Guest execution from the exe entry point under the x86port JIT | partial: the entry point runs SSE2 code until the next unimplemented import | S002, S003 | G1 |
-| S005 | Main menu reached and usable | partial: reached about 75 s after launch with no key pressed (`BL2_RETAIL_PRESS_START` restores the title screen's wait); New Game, Options, Extras, Escape back and Quit (process exit 0, 3.4 s after Yes) work; Find Games, Network Options, Select Character and Downloadable Content are unchecked | S004 | G1 |
+| S005 | Main menu reached and usable | partial: reached 58 to 59 s after launch with no key pressed (`BL2_RETAIL_PRESS_START` restores the title screen's wait); New Game, Options, Extras, Escape back and Quit (process exit 0, 3.4 s after Yes) work; Find Games, Network Options, Select Character and Downloadable Content are unchecked | S004 | G1 |
 | S006 | Control channel (`lucent::http`), hidden-window mode, live case harness | partial: hidden-window mode (`BL2_HIDDEN_WINDOW`), control channel with `/status`, `/screenshot` and `/key` (`BL2_CONTROL_PORT`); no case harness | S004 | G1 |
-| S007 | DLC checks at boot measured, then made fast or cached | partial: measured ([DLC at boot](RE/dlc-boot.md)): installing the 25 DLC startup packages took 75 s of time-sliced async loading and now takes about 15 s loaded in place (`BL2_RETAIL_DLC_INSTALL` restores the retail mode); the boot reaches the main menu about 75 s after launch, where Windows takes under a minute | S005 | G2 |
+| S007 | DLC checks at boot measured, then made fast or cached | partial: measured ([DLC at boot](RE/dlc-boot.md)): installing the 25 DLC startup packages took 75 s of time-sliced async loading and now takes about 15 s loaded in place (`BL2_RETAIL_DLC_INSTALL` restores the retail mode); the boot reaches the main menu 58 to 59 s after launch, inside Windows' under a minute, with the title frame held for about 15 s of it while they load | S005 | G2 |
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on; at exit `SteamGameServer` is null (no `SteamGameServer_Init`) and `SteamAPI_Shutdown` releases nothing | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
@@ -142,6 +143,12 @@ FAudio).
   (`FUN_004e18b0` and `FUN_004e14b0`, 3.4% together); every remaining `x86p_alu` call is a 32-bit
   ROL in an unrolled SHA-1 (`0x0047e8bd`..`0x0047fc65`) whose flags the dead-flag scan cannot prove
   dead past its memory stores.
+- S004, S005, S007: on x86port 782a36d (a constant ROL or ROR with live flags recorded inline) and
+  win32-guest fe6f240 (host reads of committed guest memory are direct loads) and 4fdd445 (an import
+  call skips the override lookup), the main menu shows at 59 and 58 s and the first frame at 31 s,
+  against 65 and 65 s and 35 s on x86port 1bd9ac4 and win32-guest 274b194 (two runs each, load
+  1.7-3.5). In the profile `x86p_alu` falls from 2.0% to 0.05%, the host's guest-read chain from
+  7.4-7.9% to 1.2-1.7%, and `GuestOverrides::enter` from 0.5-0.75% to nothing.
 - S005, S009: on win32-guest 82fbe8f, with no key pressed, the boot logs `[title] the title screen is
   ready; BeginStartupProcess runs without a key press` 49 s after launch and `/screenshot` shows the
   main menu at 75 s. Down to OPTIONS and Enter opens Gameplay, Audio, Video and Keyboard/Mouse;
