@@ -29,8 +29,8 @@ it.
 - Step 2 shown: an override of `UObject::ProcessEvent` (`0x00592bd0`) sees the title screen raise
   `extBeginWait` and, once that event returns, calls the movie's own `BeginStartupProcess()` through
   ProcessEvent (`bl2::title::startup_without_press_start_override`; `BL2_RETAIL_PRESS_START` turns it
-  off). With no key pressed the main menu shows about 75 s after launch (58 to 59 s on the later JIT and
-  kernel work) and works (S005). Left: the
+  off). With no key pressed the main menu shows about 75 s after launch (about 53 s on the later JIT,
+  kernel and file-path work) and works (S005). Left: the
   title screen and its loading frame still show from about 45 s until the startup steps finish.
 - Step 1 shown: with `-nostartupmovies` (`title::kBootArguments`), the first frame comes at 50 s
   and "Press any key" is on screen at 60 s, with no logo movie.
