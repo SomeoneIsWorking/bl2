@@ -53,6 +53,11 @@ int run(std::span<char *const> arguments) {
     options.mounts.push_back({std::string(win32guest::files::kSystemFolder), config.guest_system32});
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
     options.hidden_windows = config.hidden_windows;
+    // A hidden run is a tool's: its sound is consumed in real time but heard nowhere.
+    options.silent_audio = config.hidden_windows;
+    if (!config.log_file.empty()) {
+      options.audio_dump_directory = config.log_file.parent_path();
+    }
     options.profile_blocks = config.profile_blocks;
     options.perf_map = config.perf_map;
     options.arguments = std::string(bl2::title::kBootArguments);

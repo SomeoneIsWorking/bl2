@@ -1,12 +1,12 @@
 ---
 id: 0012
 title: Quit can wait minutes for Wwise's mixer to catch up on the time it fell behind
-status: open
+status: resolved
 symptom: after New Game with the intro played to its end, Class Select, Escape back to the menu and Quit, the process stays alive for minutes with its main thread in WaitForSingleObject
-state_items: [S003, S004]
+state_items: [S003, S004, S012]
 tags: [audio, shutdown, performance]
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 ## What happens
@@ -67,11 +67,38 @@ and Windows does not either.
 - The render thread (`0x1060`) is not involved. In runs C and D it exits within 20 ms of the main
   thread's wait for it, which comes after the Wwise requests.
 
+## Root cause
+
+Wwise in this build has two sinks: DirectSound 8 and a dummy ([audio](../RE/audio.md)). It has no
+XAudio2 sink. The `{3901CC3F-…}` class in the log is `CLSID_DirectSound8`. The port answered it
+"class not registered", so Wwise used its dummy sink, which counts buffers by the wall clock
+(`FUN_013142e0`). When the JIT's mixing fell behind real time, every frame rendered the whole
+backlog while holding `g_csMain`, and Quit's requests waited for that lock.
+
 ## Fix
 
-At the owner of audio output: a real XAudio2 device (XAudio2 over FAudio, the next step that
-project-state already names) gives Wwise a sink that counts free device buffers. Its frames are
-then bounded by the device's buffer count, not by the wall-clock time behind. Until then this is
-Wwise's own dummy-sink behaviour on a machine whose mixer is slower than real time. Measure the
-mixer's cost per buffer with the `perf-units` skill (instructions retired on `0x1058`) next to
-[0011](0011-bink-intro-and-level-load-cost.md).
+win32-guest 772d799 implements DirectSound 8 over SDL3 audio, and `CoCreateInstance` makes
+`CLSID_DirectSound8`. Wwise's DirectSound sink counts free buffers in its 16 KiB ring (four
+1024-frame buffers) from the play cursor. The host device moves that cursor as it takes data. A
+frame therefore renders at most four buffers, however far the mixer is behind. Hidden runs play
+through SDL's dummy driver (`ProcessOptions::silent_audio`), which takes data at the device's rate,
+so tool runs are paced the same way and stay silent.
+
+## Proof
+
+Each run was hidden and alone, on bl2 main with win32-guest 772d799 (`audio`) or 6af52c0 (`base`).
+Times run from Quit's Yes to process exit. All runs exited 0.
+
+| Run | Path | Load at Yes | Yes to exit |
+| --- | --- | --- | --- |
+| base 1 | boot, main menu, Quit | 39 | 184.8 s |
+| base 2 | same | 27 | 303.9 s |
+| audio 1 | same | 27 | 5.0 s |
+| audio 2 | same | 14 | 8.8 s |
+| audio, `LUCENT_DEBUG=audio,audio-dump` | same, 60 s at the menu | 69 | 38.3 s |
+| audio, D's path | fresh guest profile (`XDG_CONFIG_HOME`), `BL2_RETAIL_MOVIES=1`, New Game, MegaIntro played to its end (29 min), Class Select, Escape, Quit, SHiFT dialog OK, Quit, Yes | 47 | 37.6 s |
+
+On D's path the sink's buffer played 2016 s of audio in the 2010 s between its creation and the
+Quit. Wwise's threads `0x1054` and `0x1058` exited 22 s after Yes, in the game's own shutdown order
+behind the render thread. At load 47 that order takes about 35 s whatever the sink. The rest of the
+37.6 s was the pool threads and process exit. Before the fix, D took 10 min 35 s on the same path.

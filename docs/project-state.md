@@ -44,8 +44,8 @@ now waits on S007. Every critical-section call woke every idle guest thread
 title spends 2,100 kernel ticks, not 160,000. On a693bba the DLC search opens 21 of 24 `Startup_SF` packages in
 20 minutes and asks Steam for the user's stats (`RequestUserStats`), which the port answers as a
 failed network call; the boot then stops in `msvcr100.dll` at an x87 `FLD m80fp` x86port does not
-translate. Next: the DLC search to its end and the main menu, then audio (XAudio2 over
-FAudio).
+translate. Next: the DLC search to its end and the main menu, then audio. Audio
+now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([audio](RE/audio.md)).
 
 ## Capability inventory
 
@@ -62,6 +62,7 @@ FAudio).
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on; at exit `SteamGameServer` is null (no `SteamGameServer_Init`) and `SteamAPI_Shutdown` releases nothing | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule, which blocks the skip only on a profile's first New Game); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
 | S011 | In-game bug report: a key freezes the game and saves the player's words with a screenshot and the run's facts as a `bug-report/1` folder under `~/.config/bl2/bug-reports/` (delta from the baseline) | partial: F8 (`BL2_BUG_REPORT_KEY`) or `/bug-report` pauses the guest and its counters (no time step across the pause), captures the next frame, both logs, the facts and the reproduction, and commits through Lucent's `Draft`; the form's refusal, discard and commit and the resume work in hidden runs; the visible popup form is not yet seen ([0010](plans/0010-in-game-bug-report.md)) | S005, S006 | none: plan 0010, in the user's words |
+| S012 | Sound output: Wwise's DirectSound 8 sink on win32-guest's DirectSound over SDL3 audio, paced by the device's play cursor (silent and still real-time in hidden runs) | partial: Wwise opens its sink (16-bit stereo, 48 kHz, a 16 KiB ring) and the menu music plays into it ([audio](RE/audio.md)); Quit no longer waits on Wwise's dummy-sink backlog ([0012](issues/0012-quit-waits-for-wwise-backlog.md)); not yet heard on a real device; Bink's movie sound (DirectSoundCreate), 5.1 and focus muting are not written | S003, S004 | G1 |
 
 ## Evidence
 
@@ -252,3 +253,12 @@ FAudio).
   and `resumes at 127937 ms after 16928 ms paused` around the form; frames held at 147 and resumed
   to 183, the menu answered Down, and Quit exited 0. Screenshots are SDL-compressed PNGs, 0.75 to
   1.6 MB at 1280x720 ([0010](plans/0010-in-game-bug-report.md#progress)).
+- S012: on win32-guest 772d799, `LUCENT_DEBUG=audio` logs `IDirectSound8 … plays through SDL's
+  dummy driver` and a `16384 bytes … 48000 Hz, 2 channels` looping sound buffer in place of
+  `CoCreateInstance({3901CC3F-…}): class not registered`. The main menu's music peaks at -8 to
+  -16 dBFS. The `audio-dump` WAV holds 157.7 s with 75 s of music at -27 to -35 dBFS RMS. Through
+  New Game's 29-minute intro the buffer played 2016 s in 2010 s of wall time, and Quit exited 37.6 s
+  after Yes at load 47, not 10 min 35 s ([0012](issues/0012-quit-waits-for-wwise-backlog.md)). Boot,
+  interleaved with win32-guest 6af52c0 (2 runs each): first frame at 91 and 33 s against 96 and 50 s,
+  and the title's startup step at 104 and 46 s against 112 and 63 s, at load 22-36. That is inside
+  the load-driven spread, and no slower.

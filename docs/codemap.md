@@ -10,7 +10,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 
 | Module | Owns | Entry point |
 |---|---|---|
-| `src/app/` | composition of one run: config, identity check, the guest process with its drive mounts (the install and system32 read-only, the profile writable), host-owned modules and the Steam host, the run-end import report | `main` |
+| `src/app/` | composition of one run: config, identity check, the guest process with its drive mounts (the install and system32 read-only, the profile writable), host-owned modules and the Steam host, silent audio in hidden runs and the `audio-dump` WAV files beside `LUCENT_LOG_FILE`, the run-end import report | `main` |
 | `src/config/` | the command line and environment, read once into `RunConfig` (`--exe`, the game's own arguments after `--`, `GAME_PC_DIR`, `BL2_GUEST_SYSTEM32`, `BL2_HIDDEN_WINDOW`, `BL2_CONTROL_PORT`, `BL2_PROFILE`, `BL2_BUG_REPORT_KEY`, `LUCENT_LOG_FILE`) with every variable it read, the bug report root `<user data>/bug-reports`, and the guest profile directory `<user data>/guest-profile` (Lucent's resolver: `~/.config/bl2` on Linux), the guest's `C:\Users\Player` with its saves and settings | `bl2::config::load_run_config` |
 | `src/control/` | the tools' loopback HTTP channel (`BL2_CONTROL_PORT`): `/status`, `/screenshot` (a PNG of the next presented frame), `/key?scancode=N` (a key press and release pushed into the host event queue, the player's input path) and `/bug-report?summary=S&description=D` (the bug report's path with those words) | `bl2::control::ControlServer` |
 | `src/image/` | rows of BGRA bytes as a compressed PNG, through SDL's encoder (`SDL_SavePNG_IO`) | `bl2::image::png_from_bgra` |
