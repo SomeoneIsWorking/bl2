@@ -11,6 +11,7 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -70,7 +71,11 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
     if (!frame) {
       return Response::text(503, "Service Unavailable", "no frame presented\n");
     }
-    return Response::binary(200, "OK", "image/png", image::png_from_bgra(frame->bgra, frame->width, frame->height));
+    try {
+      return Response::binary(200, "OK", "image/png", image::png_from_bgra(frame->bgra, frame->width, frame->height));
+    } catch (const std::runtime_error &failure) {
+      return Response::text(500, "Internal Server Error", std::string(failure.what()) + "\n");
+    }
   }
   if (request.path() == "/key") {
     const std::optional<SDL_Scancode> scancode = scancode_of(request.query());

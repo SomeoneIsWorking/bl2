@@ -61,7 +61,7 @@ FAudio).
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on; at exit `SteamGameServer` is null (no `SteamGameServer_Init`) and `SteamAPI_Shutdown` releases nothing | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
-| S011 | In-game bug report: a key freezes the game and saves the player's words with a screenshot and the run's facts as a `bug-report/1` folder under `~/.config/bl2/bug-reports/` (delta from the baseline) | partial: F8 (`BL2_BUG_REPORT_KEY`) or `/bug-report` pauses the guest, captures the next frame, both logs, the facts and the reproduction, and commits through Lucent's `Draft`; the form's refusal, discard and commit and the resume work in hidden runs; the visible popup form is not yet seen ([0010](plans/0010-in-game-bug-report.md)) | S005, S006 | none: plan 0010, in the user's words |
+| S011 | In-game bug report: a key freezes the game and saves the player's words with a screenshot and the run's facts as a `bug-report/1` folder under `~/.config/bl2/bug-reports/` (delta from the baseline) | partial: F8 (`BL2_BUG_REPORT_KEY`) or `/bug-report` pauses the guest and its counters (no time step across the pause), captures the next frame, both logs, the facts and the reproduction, and commits through Lucent's `Draft`; the form's refusal, discard and commit and the resume work in hidden runs; the visible popup form is not yet seen ([0010](plans/0010-in-game-bug-report.md)) | S005, S006 | none: plan 0010, in the user's words |
 
 ## Evidence
 
@@ -247,3 +247,7 @@ FAudio).
   `Launch.log`, the facts (worlds `Engine, menumap`) and the reproduction; the menu then answered
   Down and Quit ended with exit code 0; `feedback_inbox.py list` listed both
   ([0010](plans/0010-in-game-bug-report.md#progress)).
+- S011: on win32-guest's pausable guest clock, a hidden run logged `guest clock paused at 127937 ms`
+  and `resumes at 127937 ms after 16928 ms paused` around the form; frames held at 147 and resumed
+  to 183, the menu answered Down, and Quit exited 0. Screenshots are SDL-compressed PNGs, 0.75 to
+  1.6 MB at 1280x720 ([0010](plans/0010-in-game-bug-report.md#progress)).

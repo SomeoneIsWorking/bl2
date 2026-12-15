@@ -65,6 +65,16 @@ re-harness `tools/feedback_inbox.py` lists it.
   `Engine, menumap` from GObjects, 197,533 objects, the run's variables) and the reproduction command.
   Afterwards the menu moved on Down, Quit and Yes ended the process with exit code 0, and re-harness
   `feedback_inbox.py list` listed both reports (deleted after).
+- Shown, on win32-guest's pausable guest clock, in one hidden run: the guest's counters stand
+  still while the report holds the game (`GuestClock::Pause`, from after the frame capture to the
+  form's close). `LUCENT_DEBUG=time` logged `guest clock paused at 127937 ms` and `guest clock
+  resumes at 127937 ms after 16928 ms paused`, so the game measured no step across the pause; frames
+  held at 147 while the form was open and went on to 183 after it, the menu answered Down, and Quit
+  exited 0. The wall clock (GetSystemTime, GetLocalTime) stays the host's.
+- PNGs (`/screenshot` and `screen.png`) are now compressed by SDL's own encoder (`SDL_SavePNG_IO`,
+  SDL 3.4, the first release with it): 1280x720 menu frames are 0.75 to 1.6 MB, where the stored
+  blocks were 2.76 MB. No deflate exists in Lucent, win32-guest or x86port; SDL writes RGBA even
+  from an RGB surface.
 - Not shown: the popup form a player sees. Every proof run is hidden, where no popup is made; a run
   on Xvfb (to see it without taking the desktop) ended before the menu when the X server dropped
   after DXVK's mode switch. Left: one visible run that shows the form over the menu, takes typed

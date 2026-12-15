@@ -62,8 +62,11 @@ private:
                win32guest::process::Process &process,
                std::string_view opened_by,
                const std::optional<win32guest::d3d9::CapturedFrame> &frame);
-  // Runs the form until it is saved or discarded; the guest stays paused throughout.
+  // The hotkey's report, then any request that arrived while its form was open.
   void run_form(win32guest::process::Process &process, std::uint32_t window_id);
+  // Captures the next frame, then holds the guest and its clock while the form runs, until the
+  // report is saved or discarded. The form's window closes before it returns.
+  void hold_form(win32guest::process::Process &process, std::uint32_t window_id);
   // Requests the control channel queued, each committed with its own draft.
   void answer_requests(win32guest::process::Process &process);
   std::shared_ptr<Request> next_request();

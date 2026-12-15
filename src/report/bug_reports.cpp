@@ -181,6 +181,7 @@ void BugReports::answer_requests(Process &process) {
   while (const std::shared_ptr<Request> request = next_request()) {
     lucent::info(kChannel, "the control channel asks for a report; the game is paused");
     const std::optional<CapturedFrame> frame = frozen_frame(process);
+    const win32guest::time::GuestClock::Pause paused(process.clock());
     std::optional<Draft> draft = begin(process, "the control channel", frame);
     request->outcome.set_value(draft ? commit(*draft, request->text)
                                      : Outcome{.folder = std::nullopt, .error = "the report could not be opened"});
@@ -289,7 +290,16 @@ Outcome BugReports::commit(Draft &draft, const lucent::bug_report::PlayerText &t
 
 void BugReports::run_form(Process &process, std::uint32_t window_id) {
   lucent::info(kChannel, "the game is paused for a bug report");
+  hold_form(process, window_id);
+  lucent::info(kChannel, "the game resumes");
+  // Requests that arrived after the one the form took.
+  answer_requests(process);
+}
+
+void BugReports::hold_form(Process &process, std::uint32_t window_id) {
   const std::optional<CapturedFrame> frame = frozen_frame(process);
+  // From here the guest is held until the form closes; its counters stand still with it.
+  const win32guest::time::GuestClock::Pause paused(process.clock());
   std::optional<Draft> draft = begin(process, "the hotkey", frame);
   if (!draft) {
     return;
@@ -364,10 +374,6 @@ void BugReports::run_form(Process &process, std::uint32_t window_id) {
       show();
     }
   }
-  window.reset();
-  lucent::info(kChannel, "the game resumes");
-  // Requests that arrived after the one the form took.
-  answer_requests(process);
 }
 
 } // namespace bl2::report
