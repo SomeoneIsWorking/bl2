@@ -1,10 +1,15 @@
 #include "title/engine_objects.hpp"
 
+#include <unordered_map>
+#include <utility>
+
 namespace bl2::title {
 namespace {
 
 // GNames, the TArray<FNameEntry*> (docs/RE/engine-anchors.md); its data pointer comes first.
 constexpr std::uint32_t kNames = 0x01a407f4;
+// GObjects, the TArray<UObject*> (docs/RE/engine-anchors.md): data pointer, then count.
+constexpr std::uint32_t kObjects = 0x01a82bd0;
 // FNameEntry's ANSI text follows its flags, index and hash link.
 constexpr std::uint32_t kNameEntryText = 0x10;
 
@@ -45,6 +50,40 @@ find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t obje
     type = memory.read32(*type + ue3::kStructSuper);
   }
   return 0;
+}
+
+std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpace &memory) {
+  const std::optional<std::uint32_t> data = memory.read32(kObjects);
+  const std::optional<std::uint32_t> count = memory.read32(kObjects + 4);
+  if (!data || !count || *data == 0) {
+    return std::nullopt;
+  }
+  LoadedObjects loaded{.count = *count, .worlds = {}};
+  std::unordered_map<std::uint32_t, bool> class_is_world; // one name lookup per class
+  for (std::uint32_t i = 0; i < *count; ++i) {
+    const std::optional<std::uint32_t> object = memory.read32(*data + i * 4);
+    if (!object || *object == 0) {
+      continue;
+    }
+    const std::optional<std::uint32_t> type = memory.read32(*object + ue3::kObjectClass);
+    if (!type || *type == 0) {
+      continue;
+    }
+    const auto [known, added] = class_is_world.try_emplace(*type, false);
+    if (added) {
+      known->second = object_named(memory, *type, "World");
+    }
+    if (!known->second) {
+      continue;
+    }
+    const std::optional<std::uint32_t> outer = memory.read32(*object + ue3::kObjectOuter);
+    const std::optional<std::uint32_t> name =
+        outer && *outer != 0 ? memory.read32(*outer + ue3::kObjectName) : std::nullopt;
+    if (std::optional<std::string> package = name ? engine_name(memory, *name) : std::nullopt) {
+      loaded.worlds.push_back(std::move(*package));
+    }
+  }
+  return loaded;
 }
 
 } // namespace bl2::title

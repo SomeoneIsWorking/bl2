@@ -30,6 +30,9 @@ inline constexpr std::array<std::string_view, 2> kHostModules{"dbghelp.dll", "st
 // `-nostartupmovies` skips the logo movies, because the port boots to the main menu (plan 0006).
 inline constexpr std::string_view kBootArguments = "-nostartupmovies";
 
+// The game's own log (UE3's Launch.log), inside the user profile the guest sees.
+inline constexpr std::string_view kGameLogRelativePath = "Documents/My Games/Borderlands 2/WillowGame/Logs/Launch.log";
+
 // The install directory that holds `executable` at kExeRelativePath.
 std::filesystem::path install_root(const std::filesystem::path &executable);
 

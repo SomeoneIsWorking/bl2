@@ -1,10 +1,13 @@
 #pragma once
 
+#include <SDL3/SDL_scancode.h>
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace bl2::config {
@@ -15,6 +18,8 @@ struct RunConfig {
   std::filesystem::path guest_system32;
   // The host directory the guest sees as the user profile (Documents, AppData): saves and settings.
   std::filesystem::path guest_profile;
+  // Where bug reports are saved: `<user data>/bug-reports`, beside the guest profile.
+  std::filesystem::path bug_reports;
   // Windows stay unmapped while the guest sees them shown (`BL2_HIDDEN_WINDOW`): how tools run.
   bool hidden_windows = false;
   // The JIT counts guest block entries and the run end logs the hottest (`BL2_PROFILE`).
@@ -36,12 +41,22 @@ struct RunConfig {
   std::vector<std::uint32_t> trace_calls;
   // The game's own command line, after `--`.
   std::string guest_arguments;
+  // The host key that opens a bug report (`BL2_BUG_REPORT_KEY`, an SDL key name such as F8, or `none`);
+  // empty when reports are off. F8 by default: Borderlands 2 binds no F8 and Steam's overlay takes F12.
+  std::optional<SDL_Scancode> bug_report_key = SDL_SCANCODE_F8;
+  // The file Lucent logs to (`LUCENT_LOG_FILE`); empty when the log goes to stderr.
+  std::filesystem::path log_file;
+  // The command line as given, the program first.
+  std::vector<std::string> command;
+  // Every variable this run read that was set, with its value: the run's configuration as the
+  // environment gave it.
+  std::vector<std::pair<std::string, std::string>> environment;
 };
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
 // `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
-// `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; the guest profile under the
+// `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the
 // user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
 // variable, std::runtime_error when the profile cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);

@@ -1,5 +1,6 @@
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
+#include "report/bug_reports.hpp"
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
@@ -42,6 +43,9 @@ int run(std::span<char *const> arguments) {
     auto bridge = std::make_unique<win32guest::d3d9::Bridge>();
     win32guest::d3d9::FrameCapture &frames = bridge->frames();
     options.extensions.push_back(std::move(bridge));
+    auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
+    bl2::report::BugReports &reports = *bug_reports;
+    options.host_event_filters.push_back(std::move(bug_reports));
     options.extensions.push_back(std::make_unique<bl2::steam::SteamHost>(
         bl2::title::kSteamAppId,
         bl2::steam::read_app_manifest(bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId))));
@@ -72,7 +76,7 @@ int run(std::span<char *const> arguments) {
     }
     std::optional<bl2::control::ControlServer> control;
     if (config.control_port) {
-      control.emplace(*config.control_port, frames);
+      control.emplace(*config.control_port, frames, reports);
     }
     try {
       process.run();

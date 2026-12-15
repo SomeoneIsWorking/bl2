@@ -1,11 +1,11 @@
-#include "control/png_image.hpp"
+#include "image/png_image.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string_view>
 
-namespace bl2::control {
+namespace bl2::image {
 namespace {
 
 constexpr std::uint32_t kCrcPolynomial = 0xedb88320;
@@ -100,4 +100,4 @@ std::string png_from_bgra(std::span<const std::uint8_t> bgra, std::uint32_t widt
   return out;
 }
 
-} // namespace bl2::control
+} // namespace bl2::image

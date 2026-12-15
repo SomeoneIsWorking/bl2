@@ -4,6 +4,9 @@
 
 #include <lucent/config.h>
 #include <lucent/platform.h>
+#include <lucent/text.h>
+
+#include <SDL3/SDL_keyboard.h>
 
 #include <algorithm>
 #include <charconv>
@@ -13,9 +16,43 @@
 #include <string_view>
 
 namespace bl2::config {
+namespace {
+
+// The environment's value of `name`, recorded in the configuration when it is set.
+const std::string &read_text(RunConfig &config, const std::string &name) {
+  const std::string &value = lucent::config::text(name);
+  if (!value.empty()) {
+    config.environment.emplace_back(name, value);
+  }
+  return value;
+}
+
+bool read_flag(RunConfig &config, const std::string &name) {
+  static_cast<void>(read_text(config, name));
+  return lucent::config::flag(name);
+}
+
+// BL2_BUG_REPORT_KEY: an SDL key name, or `none`; F8 when unset.
+std::optional<SDL_Scancode> read_bug_report_key(RunConfig &config) {
+  const std::string &name = read_text(config, "BL2_BUG_REPORT_KEY");
+  if (name.empty()) {
+    return config.bug_report_key;
+  }
+  if (lucent::text::ascii_iequals(name, "none")) {
+    return std::nullopt;
+  }
+  const SDL_Scancode key = SDL_GetScancodeFromName(name.c_str());
+  if (key == SDL_SCANCODE_UNKNOWN) {
+    throw std::invalid_argument("BL2_BUG_REPORT_KEY is not an SDL key name (F8, Pause, ...) or none: " + name);
+  }
+  return key;
+}
+
+} // namespace
 
 RunConfig load_run_config(std::span<char *const> arguments) {
   RunConfig config;
+  config.command.assign(arguments.begin(), arguments.end());
   for (std::size_t i = 1; i < arguments.size(); ++i) {
     const std::string_view argument = arguments[i];
     if (argument == "--exe" && i + 1 < arguments.size()) {
@@ -30,23 +67,23 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     }
   }
   if (config.executable.empty()) {
-    const std::string game = lucent::config::text("GAME_PC_DIR");
+    const std::string game = read_text(config, "GAME_PC_DIR");
     if (game.empty()) {
       throw std::invalid_argument("set GAME_PC_DIR to the Windows install or pass --exe PATH");
     }
     config.executable = std::filesystem::path(game) / title::kExeRelativePath;
   }
-  config.guest_system32 = lucent::config::text("BL2_GUEST_SYSTEM32");
+  config.guest_system32 = read_text(config, "BL2_GUEST_SYSTEM32");
   if (config.guest_system32.empty()) {
     throw std::invalid_argument("set BL2_GUEST_SYSTEM32; `uv run --frozen python tools/build.py --run` prepares it");
   }
-  config.hidden_windows = lucent::config::flag("BL2_HIDDEN_WINDOW");
-  config.profile_blocks = lucent::config::flag("BL2_PROFILE");
-  config.perf_map = lucent::config::flag("BL2_PERF_MAP");
-  config.retail_movies = lucent::config::flag("BL2_RETAIL_MOVIES");
-  config.retail_dlc_install = lucent::config::flag("BL2_RETAIL_DLC_INSTALL");
-  config.retail_press_start = lucent::config::flag("BL2_RETAIL_PRESS_START");
-  if (const std::string port = lucent::config::text("BL2_CONTROL_PORT"); !port.empty()) {
+  config.hidden_windows = read_flag(config, "BL2_HIDDEN_WINDOW");
+  config.profile_blocks = read_flag(config, "BL2_PROFILE");
+  config.perf_map = read_flag(config, "BL2_PERF_MAP");
+  config.retail_movies = read_flag(config, "BL2_RETAIL_MOVIES");
+  config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");
+  config.retail_press_start = read_flag(config, "BL2_RETAIL_PRESS_START");
+  if (const std::string port = read_text(config, "BL2_CONTROL_PORT"); !port.empty()) {
     std::uint16_t value = 0;
     const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);
     if (parsed.ec != std::errc() || parsed.ptr != port.data() + port.size()) {
@@ -54,7 +91,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     }
     config.control_port = value;
   }
-  const std::string traced = lucent::config::text("BL2_TRACE_CALLS");
+  const std::string traced = read_text(config, "BL2_TRACE_CALLS");
   for (std::size_t start = 0; start < traced.size();) {
     const std::size_t end = std::min(traced.find(',', start), traced.size());
     std::string_view item(traced.data() + start, end - start);
@@ -69,11 +106,15 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     config.trace_calls.push_back(address);
     start = end + 1;
   }
+  config.bug_report_key = read_bug_report_key(config);
+  static_cast<void>(read_text(config, lucent::config::channel_env()));
+  config.log_file = read_text(config, lucent::config::log_file_env());
   const std::optional<std::filesystem::path> user_data = lucent::platform::user_data_directory("bl2");
   if (!user_data) {
     throw std::runtime_error("no user-data directory for bl2 (set HOME or XDG_CONFIG_HOME)");
   }
   config.guest_profile = *user_data / "guest-profile";
+  config.bug_reports = *user_data / "bug-reports";
   if (std::string error; !lucent::platform::ensure_user_data_directory(config.guest_profile, error)) {
     throw std::runtime_error("cannot create the guest profile " + config.guest_profile.string() + ": " + error);
   }

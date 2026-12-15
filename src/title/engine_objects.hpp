@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace bl2::title {
 
@@ -30,5 +31,14 @@ bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t 
 // The function `name` that `object`'s class or one of its superclasses declares; 0 when none does.
 std::uint32_t
 find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
+
+// What GObjects holds now: how many object slots, and the package of each World object, which is
+// the loaded map's name (a persistent level and its streamed sublevels).
+struct LoadedObjects {
+  std::uint32_t count = 0;
+  std::vector<std::string> worlds;
+};
+// Empty when GObjects is unreadable; a walk of every object, so for a frozen guest, not per frame.
+std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpace &memory);
 
 } // namespace bl2::title

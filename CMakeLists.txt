@@ -25,7 +25,10 @@ add_executable(bl2native
   src/app/main.cpp
   src/config/run_config.cpp
   src/control/control_server.cpp
-  src/control/png_image.cpp
+  src/image/png_image.cpp
+  src/report/bug_report_form.cpp
+  src/report/bug_reports.cpp
+  src/report/form_window.cpp
   src/steam/app_manifest.cpp
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
