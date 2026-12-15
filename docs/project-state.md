@@ -145,6 +145,7 @@ FAudio).
   ROL in an unrolled SHA-1 (`0x0047e8bd`..`0x0047fc65`) whose flags the dead-flag scan cannot prove
   dead past its memory stores.
 - S005: on bl2 fa8cbb1, Options > Audio > Music Volume set to 7 in one run (saved to `profile.bin`) reads 7 after Quit and relaunch ([0009](issues/0009-nothing-written-to-my-documents.md)).
+- S005: the "Searching..." dialog for original Borderlands saves is the game's own first-launch step, not a port defect: `FrontendGFxMovie.ConditionalLookForCrossTitleSaveGames` (WillowGame.upk script) starts the search only while profile setting 150 (`WPS_CheckedForPreviousGame`; Music Volume is 107) is 0, and `WillowPlayerController.EndGetNumCrossTitleSaveGames` sets it and asks for a profile write. The native list (`FUN_011c0430`, `GetCrossTitleSaveGameList`) only finds `Save*.sav` under `../../SaveData` and `../../Binaries/SaveData` through GFileManager, with no registry or Steam query. It ran on every launch before 0009 because no `profile.bin` was kept; the `profile.bin` written since holds 150 = 1, so later launches skip it.
 - S005: on bl2 a770cca, screenshots every second show the main menu at 55-57 s after launch
   (two runs); the frame hold ends at 53 s, and the 53 s figures below are that hold. In other
   runs the "Searching... save data from the original Borderlands" dialog shows from about 52 s
