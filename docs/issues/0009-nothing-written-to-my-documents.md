@@ -1,7 +1,7 @@
 ---
 id: 0009
 title: The game writes nothing under My Documents, so settings and the profile never persist
-status: investigating
+status: resolved
 symptom: the guest profile's Documents folder stays empty after a run, even after Quit with exit 0; no Willow*.ini, profile.bin or Launch.log
 state_items: [S005]
 tags: [files, config, saves]
@@ -54,12 +54,14 @@ mount (`C:\Users\Player`). win32-guest's path map held no such directory, so it 
 could not be created; the walk failed there (346 lookups of `C:\Users`, nothing deeper), and the
 writer returned before any `CreateFileW`.
 
-## Fix (pending a full run)
+## Fix
 
-win32-guest presents the directories above a mount's root (`C:\`, `C:\Users`) as existing and
-read-only, as Windows has them: `GetFileAttributes` answers a read-only directory and
-`CreateDirectory` `ERROR_ALREADY_EXISTS` (`files::PathMap::above_mount`). With it, a run creates
-`Documents\My Games\Borderlands 2\{Binaries\Win32,WillowGame\Config,WillowGame\Logs}`, the
-layout Proton's prefix has, writes the nine `Willow*.ini` files and opens `Launch.log`. That run was
-stopped by the machine's memory pressure before the menu, so the menu, Quit and `profile.bin` are
-not yet shown with it, and it is not committed.
+win32-guest b36c04f presents the directories above a mount's root (`C:\`, `C:\Users`) as existing
+and read-only, as Windows has them: `GetFileAttributes` answers a read-only directory and
+`CreateDirectory` `ERROR_ALREADY_EXISTS` (`files::PathMap::above_mount`). A run to the main menu
+and Quit (process exit 0, the menu and the Quit dialog shown in screenshots) creates
+`Documents\My Games\Borderlands 2\{Binaries\Win32,WillowGame\Config,WillowGame\Logs,WillowGame\SaveData}`,
+the layout Proton's prefix has; writes the nine `Willow*.ini` files (`WillowEngine.ini` and
+`WillowUI.ini` rewritten during the run); writes `Launch.log` from "Log file open" through
+"Log file closed" on exit (5.7 KB); and writes `SaveData\76561197960265729\profile.bin` (362 bytes)
+while the menu is up.
