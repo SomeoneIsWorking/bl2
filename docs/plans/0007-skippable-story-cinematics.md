@@ -35,3 +35,11 @@ movies) are not listed.
   GameThreadPlayMovie's skip decision. It clears mode bit 0x400, so `SkippableMovies` alone decides,
   and Escape ends MegaIntro on Class Select. `BL2_RETAIL_MOVIES=1` runs without it.
 - Step 2 open: add the unlisted story movies.
+- The game's own rule (issue 0008): `ClientPlayIntroMovie` plays MegaIntro unskippable only while
+  profile setting 106 (`WPS_IntroMovieViewed`) is 0, and then sets it to 1. Since the profile is kept
+  (issue 0009), a second New Game with `BL2_RETAIL_MOVIES=1` gets play mode `0x0`. Escape then skips
+  MegaIntro through `SkippableMovies` and `ConfirmSkipMovies` ("Press Escape to skip", then a second
+  press) once the level has loaded. Windows does the same. For MegaIntro, the override is therefore
+  needed only for a profile's first New Game, which is the one place where the port's rule (S010)
+  still differs from Windows. Step 2 is unaffected: the unlisted story movies are not in
+  `SkippableMovies`, so they need the port whatever the profile holds.

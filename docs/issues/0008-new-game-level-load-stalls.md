@@ -1,7 +1,7 @@
 ---
 id: 0008
 title: New Game's intro movie plays at a third of real time, and the game waits for it
-status: investigating
+status: resolved
 symptom: after New Game, MegaIntro.bik plays for many minutes and the level never appears; no key skips it
 state_items: [S004]
 tags: [loading, movie, performance]
@@ -67,3 +67,33 @@ Read from WillowGame.upk with `tools/upk.py` and from the exe with Ghidra; no ru
   vtable `+0x20`) whether the named movie is playing. The game therefore waits for the Bink decode on
   the render thread to reach the movie's last frame, not for anything in the level load. The
   movie's decode speed is the whole wait.
+
+## Shown in runs (2026-12-15)
+
+Both runs used `BL2_RETAIL_MOVIES=1`, so the game's own skip rule applied, and
+`BL2_TRACE_CALLS=116deb0,5b0b30`. The bl2native was built at 17:51 from main 9f001c0 plus the
+bug-report agent's uncommitted work, with win32-guest b36c04f. The load average was 20 to 95 on a
+shared machine, so the times are rough.
+
+- Run A started with `WPS_IntroMovieViewed` (106) = 0. New Game called `0x0116deb0` with
+  `bForceNoSkip` = 1, and GameThreadPlayMovie got mode `0x400`. Escape, pressed three times at the
+  start and once 44 min in, did nothing. MegaIntro played to its end, and Class Select showed about
+  60 min after New Game. The profile on disk kept 106 = 0 while the movie played. The game wrote 106 = 1
+  to `profile.bin` when Class Select's Quit took the game back to the main menu, about 4 min after
+  Class Select. A Quit from the menu then hung after "Exiting.": the guest main thread sat in
+  WaitForSingleObject until the process was stopped. That is not part of this issue.
+- Run B was a relaunch that read 106 = 1. New Game called `0x0116deb0` with `bForceNoSkip` = 0, and
+  the play mode was `0x0`. While `Glacial_P` loaded, Escape showed "Loading..." and the movie went on.
+  The game refuses the skip until the level has loaded, which took 3.5 to 4 min. After that, Escape
+  showed "Press Escape to skip" (`ConfirmSkipMovies`), a second Escape ended MegaIntro, and Class
+  Select followed at once, about 5.5 min after New Game. Quit exited with 0.
+
+## Fix
+
+The game waits for MegaIntro's last frame because it plays the movie unskippable on the first New
+Game of a profile, as Windows does. The port made every New Game the first one: before 0009 no
+`profile.bin` was kept, so `WPS_IntroMovieViewed` was always 0. Since win32-guest b36c04f (issue
+0009) the profile keeps 106 = 1 after the first viewing. From then on the game's own
+`SkippableMovies` path skips MegaIntro once the level has loaded. On the first New Game, the port's
+default `skippable_movies_override` (plan 0007) still lets Escape end it. Bink decoding is still
+slow (S004 performance): an intro that is not skipped takes about 10 times its 316 s under this load.
