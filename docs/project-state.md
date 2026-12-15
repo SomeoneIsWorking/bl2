@@ -61,6 +61,7 @@ FAudio).
 | S008 | Physics replacement behind the PhysX 2.8.4 API | partial: surface documented and engine chosen: Jolt, on the CPU ([PhysX](RE/physx.md)); not started | S004 | G3 |
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on; at exit `SteamGameServer` is null (no `SteamGameServer_Init`) and `SteamAPI_Shutdown` releases nothing | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
+| S011 | In-game bug report: a key freezes the game and saves the player's words with a screenshot and the run's facts as a `bug-report/1` folder under `~/.config/bl2/bug-reports/` (delta from the baseline) | missing: [0010](plans/0010-in-game-bug-report.md) | S005, S006 | none: plan 0010, in the user's words |
 
 ## Evidence
 
