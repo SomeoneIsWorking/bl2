@@ -5,6 +5,7 @@
 #include <lucent/config.h>
 #include <lucent/platform.h>
 
+#include <algorithm>
 #include <charconv>
 #include <optional>
 #include <stdexcept>
@@ -52,6 +53,21 @@ RunConfig load_run_config(std::span<char *const> arguments) {
       throw std::invalid_argument("BL2_CONTROL_PORT is not a port: " + port);
     }
     config.control_port = value;
+  }
+  const std::string traced = lucent::config::text("BL2_TRACE_CALLS");
+  for (std::size_t start = 0; start < traced.size();) {
+    const std::size_t end = std::min(traced.find(',', start), traced.size());
+    std::string_view item(traced.data() + start, end - start);
+    if (item.starts_with("0x") || item.starts_with("0X")) {
+      item.remove_prefix(2);
+    }
+    std::uint32_t address = 0;
+    const auto parsed = std::from_chars(item.data(), item.data() + item.size(), address, 16);
+    if (item.empty() || parsed.ec != std::errc() || parsed.ptr != item.data() + item.size()) {
+      throw std::invalid_argument("BL2_TRACE_CALLS is not a list of hexadecimal addresses: " + traced);
+    }
+    config.trace_calls.push_back(address);
+    start = end + 1;
   }
   const std::optional<std::filesystem::path> user_data = lucent::platform::user_data_directory("bl2");
   if (!user_data) {

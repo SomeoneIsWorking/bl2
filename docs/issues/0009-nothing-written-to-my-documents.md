@@ -40,7 +40,26 @@ as 66 s after launch.
   returns 0. On the port no path under `Documents\My Games\Borderlands 2\WillowGame\Logs`
   is ever resolved, so the open never reaches a CreateFile or a CreateDirectory.
 
-## Next
+## Root cause
 
-Find whether `FUN_00463430` suppresses the log, or `GFileManager`'s writer refuses before
-touching the disk, by observing those calls in a run.
+`BL2_TRACE_CALLS=4b2380,40e210,463430,40a4b0,4b20e0` shows the game does try:
+`CreateFileWriter` (`FUN_0040e210`, `GFileManager` vtable `0x017d9f00 + 0xc`) is called for every
+`..\..\WillowGame\Config\Willow*.ini` and for `Launch.log`, and passes each to the writer
+`FUN_0040a4b0` as `C:\Users\Player\Documents\My Games\Borderlands 2\Binaries\Win32\..\..\WillowGame\...`.
+The writer first calls `MakeDirectory(folder, tree)` (vtable `+0x2c`, `FUN_00409aa0`), which walks
+the folder one component at a time (`FUN_00401cc0`): `GetFileAttributesW`, then `CreateDirectoryW`
+when the component is not a directory, failing unless that succeeds or answers
+`ERROR_ALREADY_EXISTS`. The first component is `C:\Users`, which lies above the guest profile
+mount (`C:\Users\Player`). win32-guest's path map held no such directory, so it was missing and
+could not be created; the walk failed there (346 lookups of `C:\Users`, nothing deeper), and the
+writer returned before any `CreateFileW`.
+
+## Fix (pending a full run)
+
+win32-guest presents the directories above a mount's root (`C:\`, `C:\Users`) as existing and
+read-only, as Windows has them: `GetFileAttributes` answers a read-only directory and
+`CreateDirectory` `ERROR_ALREADY_EXISTS` (`files::PathMap::above_mount`). With it, a run creates
+`Documents\My Games\Borderlands 2\{Binaries\Win32,WillowGame\Config,WillowGame\Logs}`, the
+layout Proton's prefix has, writes the nine `Willow*.ini` files and opens `Launch.log`. That run was
+stopped by the machine's memory pressure before the menu, so the menu, Quit and `profile.bin` are
+not yet shown with it, and it is not committed.

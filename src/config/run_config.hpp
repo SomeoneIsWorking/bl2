@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 namespace bl2::config {
 
@@ -30,6 +31,9 @@ struct RunConfig {
   bool retail_press_start = false;
   // The tools' HTTP channel listens here on loopback (`BL2_CONTROL_PORT`); empty keeps it closed.
   std::optional<std::uint16_t> control_port;
+  // BL2_TRACE_CALLS: Borderlands2.exe functions whose calls are logged (title::call_trace_override),
+  // as comma-separated hexadecimal addresses.
+  std::vector<std::uint32_t> trace_calls;
   // The game's own command line, after `--`.
   std::string guest_arguments;
 };

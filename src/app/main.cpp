@@ -3,6 +3,7 @@
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
+#include "title/call_trace.hpp"
 #include "title/dlc_installation.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
@@ -61,6 +62,9 @@ int run(std::span<char *const> arguments) {
     }
     if (!config.retail_press_start) {
       options.overrides.push_back(bl2::title::startup_without_press_start_override());
+    }
+    for (const std::uint32_t address : config.trace_calls) {
+      options.overrides.push_back(bl2::title::call_trace_override(address));
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     if (!config.retail_dlc_install) {

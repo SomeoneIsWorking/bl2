@@ -29,6 +29,7 @@ add_executable(bl2native
   src/steam/app_manifest.cpp
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
+  src/title/call_trace.cpp
   src/title/dlc_installation.cpp
   src/title/engine_objects.cpp
   src/title/guest_frame.cpp
