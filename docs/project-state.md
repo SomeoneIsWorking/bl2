@@ -144,6 +144,7 @@ FAudio).
   (`FUN_004e18b0` and `FUN_004e14b0`, 3.4% together); every remaining `x86p_alu` call is a 32-bit
   ROL in an unrolled SHA-1 (`0x0047e8bd`..`0x0047fc65`) whose flags the dead-flag scan cannot prove
   dead past its memory stores.
+- S005: on bl2 fa8cbb1, Options > Audio > Music Volume set to 7 in one run (saved to `profile.bin`) reads 7 after Quit and relaunch ([0009](issues/0009-nothing-written-to-my-documents.md)).
 - S005: on bl2 a770cca, screenshots every second show the main menu at 55-57 s after launch
   (two runs); the frame hold ends at 53 s, and the 53 s figures below are that hold. In other
   runs the "Searching... save data from the original Borderlands" dialog shows from about 52 s
