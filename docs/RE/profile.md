@@ -19,6 +19,7 @@ WillowProfileSettings`). Confirmed against the game's behaviour:
 
 | ID | Constant | Meaning | Evidence |
 |---|---|---|---|
+| 106 | `WPS_IntroMovieViewed` | New Game's intro movie has been shown; while 0 it plays unskippable | read and set to 1 by `WillowPlayerController.ClientPlayIntroMovie` (issue 0008); not yet seen change in a run |
 | 107 | `WPS_MusicVolume` | Options > Audio > Music Volume, 0-10 | set to 7 in the menu, `profile.bin` holds 107 = 7 and the menu shows 7 after relaunch |
 | 150 | `WPS_CheckedForPreviousGame` | the search for original Borderlands saves has run | `FrontendGFxMovie.ConditionalLookForCrossTitleSaveGames` starts the search only while it is 0; `WillowPlayerController.EndGetNumCrossTitleSaveGames` sets it and asks for a profile write |
 | 161 | `WPS_RewardedForPlayingPreviousGame` | original Borderlands saves were found | read by the same two functions; when 1, the front end calls `UnlockLoyalCustomerCustomizations` |

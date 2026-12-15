@@ -6,7 +6,7 @@ symptom: after New Game, MegaIntro.bik plays for many minutes and the level neve
 state_items: [S004]
 tags: [loading, movie, performance]
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 
 ## What happens
@@ -39,3 +39,31 @@ XboxTypeS_Back/A/Start it skips only while `[movie+0x64]` is set. GameThreadPlay
 lacks bit 0x400. MegaIntro is in the list, but the live mode is 0x400. That bit comes from the
 native at `0x0116deb0` (vtable `0x018749b0`), whose fourth argument sets 0x400: the game plays
 this movie as unskippable on purpose. Plan 0007 owns making it skippable.
+
+## What the game waits on (static)
+
+Read from WillowGame.upk with `tools/upk.py` and from the exe with Ghidra; no run.
+
+- New Game is `WillowGameInfo.StartNewGame`. It calls `ClientPlayIntroMovie` on each player
+  controller and then opens the level, so the level loads while the movie plays.
+- `WillowPlayerController.ClientPlayIntroMovie` calls `SetLoadingMovieSkipEnabled(false)` and reads
+  profile setting 106 (`WPS_IntroMovieViewed`, [RE/profile.md](../RE/profile.md)). It sets 106 to 1 and
+  asks for a profile write. Then it starts the movie as a loading movie (`WillowShowLoadingMovie`) and
+  calls `ClientPlayBinkMovie(IntroMovieName, bStreamed, bLooping, bForceNoSkip)`. `bForceNoSkip` is a
+  local set from the setting being 0 (the token scan shows `local = (setting == 0)`). Under it are
+  checks for the primary player, a single player and a non-developer name.
+- The native `execClientPlayBinkMovie` (`FUN_01299d00`) calls vtable `+0x6d8`, which is `0x0116deb0`.
+  `0x0116deb0` turns `bForceNoSkip` into mode bit 0x400 for `GFullScreenMovie` (vtable `+0x10`). So
+  the intro is unskippable only while `WPS_IntroMovieViewed` is 0, that is, on the first New Game.
+  Before 0009 no `profile.bin` was kept, so every New Game on the port was a first one. The profile
+  kept since then still holds 106 = 0 because no New Game has run with it. The next New Game should
+  write 1, and the one after it should play MegaIntro as skippable through `SkippableMovies`. This
+  has not been run yet.
+- What holds the game afterwards is `CharacterSelectionReduxGFxMovie.Start`. It calls
+  `CheckIntroMovieComplete`, which re-arms itself on a 0.1 s timer while
+  `IsBinkMoviePlaying(IntroMovieName)` is true. Only after that does it go on to
+  `ServerPlayerOpenedCharacterSelect` and the loading notification. The native
+  `execIsBinkMoviePlaying` (`FUN_01298dd0` -> `FUN_01167560`) asks `GFullScreenMovie` (`0x01acafb0`,
+  vtable `+0x20`) whether the named movie is playing. The game therefore waits for the Bink decode on
+  the render thread to reach the movie's last frame, not for anything in the level load. The
+  movie's decode speed is the whole wait.
