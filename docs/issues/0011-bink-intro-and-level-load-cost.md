@@ -265,12 +265,61 @@ The shares are of a thread that is 8.5% smaller, so a cause that was not touched
 The GPR stores left are mostly the write-back before an instruction that does not defer: a SETcc,
 a shift, a carry form or a helper.
 
+### Flag records across memory moves, and more deferring forms (2026-12-16)
+
+Both follow-ups use the same fault-precision rule as deferred write-back, and both were measured on
+their own, over frames 50 to 300 with `BL2_SILENT_MOVIES=1`.
+
+**Fixed: flag records overwritten with only memory accesses between them** (x86port ae7d4d4). The
+dead-flag scan stopped at any memory operand. In the guarded whole-space mapping it now passes
+data-only forms with any operands: MOV, MOVZX, MOVSX, XCHG, PUSH, POP, and SIMD forms that touch no
+flags. It also takes an ALU, shift or NEG killer with a memory operand. The gain is larger than the
+4.7% of record stores, because a dead record also skips its helpers. `x86p_flag_cf` fell from 1.9%
+of the thread to 0.3%, `x86p_flag_of` from 1.6% to 0.3%, and `x86p_alu_imul` from 1.4% to 0.5%.
+
+| Thread | Before (x86port 8d8e5e6) | After (ae7d4d4) | Change |
+| --- | --- | --- | --- |
+| movie thread (`guest-1060`) | 121.08, 119.28, 120.66 G (spread 1.5%) | 104.30, 103.80, 104.90 G (spread 1.1%) | -13.3%, 481 to 417 M a frame |
+
+**Added, gain not shown: constant shifts, and SETcc and CMOVcc on a proven flag kind, defer their
+writes** (x86port c351f16). Six runs of each build, interleaved, gave a movie-thread change of
+-1.0% (6 against 5) against spreads of 0.7% and 2.3%. Three of those pairs alone gave -1.4%. That
+is inside the noise, so the change is kept for correctness and coverage, not as a measured win.
+
+One of the seven c351f16 runs, counting the profile, retired 188.1 G on the movie thread instead of
+about 104 G. Its frames came at a steady 0.113 s, not in bursts, and the per-frame call's arguments
+matched the other runs. The three repeat runs that followed were normal. The cause is not known.
+It looks like extra work a frame rather than a stall, for example a guest spin while waiting on
+another thread. No run of any other build has shown it.
+
+### Wall time after these fixes (2026-12-16)
+
+This is wall time, not a perf-units result. It was one run of the c351f16 build with movie sound
+on, as shipped, on this 16-thread machine at load 7.0 to 9.2. MegaIntro decoded frames 50 to 2000
+at **18.6 fps** on average. The running average rose from 13.9 fps at frame 150 to 18.6 fps at
+frame 2000, as the load fell from 9.2 to 7.0. The movie is 29.97 fps. The earlier figures, also wall time, were about 12 fps
+(the coordinator's reading before this work) and about 10 fps (issue 0008, at load 20 to 95).
+
+### The ranking after these fixes (2026-12-16)
+
+This profile was taken silent on the c351f16 build. It holds 209039 samples. Translated code is
+94.2% and helpers are 5.8%. The top 500 blocks cover 90.4% of the thread:
+
+| Rank | Cause | Share | On 8d8e5e6 |
+| --- | --- | --- | --- |
+| 1 | Guest GPRs in `X86pCpu`: stores 6.5% (2.9% more than one per register in a block), loads the rest | 17.7% | 14.7% |
+| 2 | The SSE forms themselves, and vector guest memory accesses | 12.6% | 10.7% |
+| 3 | Register copies, mostly ALU operands marshalled into ESI and EDX | 11.5% | 10.4% |
+| 4 | Lazy flag records: 5.5% are the last in their block, 0.8% still dead with memory between | 9.0% | 13.4% |
+| 5 | x86port helpers: BSR/BSF 1.6%, `x86p_eflags` 1.1%, `x86p_alu_imul` 0.5% | 5.8% | 10.7% |
+| 6 | Guest XMM loads and stores in `X86pCpu.xmm` | 3.1% | 2.7% |
+| 7 | The guest memory base: R10 reloads after a call or join | 1.3% | 1.3% |
+|   | Integer ALU, branches, address `lea`s and the rest | 35.0% | 31.7% |
+
 ## To do
 
-The next causes in the ranking above are the lazy flag records (cause 2), of which the 4.7%
-overwritten with only memory accesses between is now allowed under the same fault-precision rule,
-and the GPR loads from `X86pCpu` (cause 1), which more cache registers, or deferring more
-instruction kinds, would reduce. Measure the rest with the `perf-units`
+The next causes in the ranking above are the GPR traffic through `X86pCpu` (cause 1), where loads
+now outweigh stores, and the register copies that marshal ALU operands (cause 3). Measure the rest with the `perf-units`
 skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
