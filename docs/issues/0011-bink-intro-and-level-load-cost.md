@@ -287,10 +287,82 @@ writes** (x86port c351f16). Six runs of each build, interleaved, gave a movie-th
 is inside the noise, so the change is kept for correctness and coverage, not as a measured win.
 
 One of the seven c351f16 runs, counting the profile, retired 188.1 G on the movie thread instead of
-about 104 G. Its frames came at a steady 0.113 s, not in bursts, and the per-frame call's arguments
-matched the other runs. The three repeat runs that followed were normal. The cause is not known.
-It looks like extra work a frame rather than a stall, for example a guest spin while waiting on
-another thread. No run of any other build has shown it.
+about 104 G. Its frames came at a steady 0.113 s, not in bursts. The next section finds the cause:
+the game's own GPU wait.
+
+### The outlier: the game's own GPU wait (2026-12-16)
+
+The c351f16 build was run again with per-thread counts and with `perf record -e instructions:u
+-c 2000000` on the movie thread. Samples were kept only for a high run. Each run also sampled every
+guest thread's state and blocking futex from `/proc` every 2 ms, read `schedstat` at both ends, and
+took one gdb backtrace of every thread afterwards. The script is `run_hunt.py` in the job's tmp. Of
+the six runs planned, three finished. The tool stopped the series during the fourth because the
+machine was low on memory, and it was not restarted.
+
+| Run | Movie thread | Window | Load |
+| --- | --- | --- | --- |
+| 1 | 103.8 G | 15.4 s | 6.7 to 7.2 |
+| 2 | 106.1 G | 27.1 s | 7.0 to 8.4 |
+| 3 | **1102.5 G** (10.6 times) | 120.2 s | 13.0 to 14.7 |
+
+Run 3 is the outlier again, larger this time. Its samples show the extra work. 76% of the movie
+thread's samples are in host code, led by `engine_run`, the service path, `dxvk::D3D9Query::GetData`,
+`dxvk::DxvkEvent::test` and win32-guest's `query_get_data`. 17.6% are in three guest blocks at
+`0x00EF7CF1` to `0x00EF7D37` in `Borderlands2.exe`. That code is a polling loop with a
+timeout:
+
+- It calls `IDirect3DQuery9::GetData(query, &result, 4, D3DGETDATA_FLUSH)` and
+  `QueryPerformanceCounter`.
+- It stops on success, or after 0.5 s (the constant at `0x0166BF08`).
+- It loops while the result is `S_FALSE`.
+
+So the game busy-waits on an event query until the GPU finishes. The same loop spins on Windows.
+win32-guest passes `GetData` straight to DXVK with the guest's flags, including the flush.
+
+The GPU finished late in that run. The unnamed host threads, which are the driver's, retired
+113.2 G. DXVK's shader threads retired 5.5 G. In normal runs those figures are about 11 G and
+almost nothing. So pipelines were being compiled during the movie. Run 2 also compiled (91.1 G and
+5.1 G) but stayed normal, and the earlier 188 G outlier compiled little (12.7 G and 0.25 G). Other
+programs were using this machine's GPU in the same period.
+
+Mesa's shader cache (`~/.cache/mesa_shader_cache`) is at 1.1 G, past Mesa's 1 G default, and it is
+shared with every other program here. So it evicts this game's pipelines from time to time.
+
+**Verdict:** this is the game's own GPU wait, stretched by GPU latency that comes from outside the
+translated code: driver shader compiles and a shared GPU. It is not a codegen defect. It is not a
+win32-guest timing or wake-up defect either, because the spinning thread waits on the GPU, not on
+another guest thread. It is not Bink's code: the loop is in the game's renderer, which plays Bink
+on the same thread. No issue was opened. Movie-thread instruction counts on this machine can
+therefore jump whenever the GPU is slow. A comparison should check the driver threads' total and
+drop runs where they compiled.
+
+### Bink's threads and the one-guest-thread rule (2026-12-16)
+
+Bink decodes MegaIntro on the movie thread (`guest-1060`) alone:
+
+- `bink2w32.dll` creates one thread of its own (`0x1098`, at `0x10AAC730`). It retires about 66 K
+  instructions a frame, 0.016% of the movie thread's 415 M.
+- Every other guest thread together retires under 1.3% of it.
+
+So there is no decode parallelism for the one-thread rule to serialise.
+
+What the rule costs is the movie thread's turns. win32-guest's `GuestLock` is a ticket lock. The
+movie thread yields it every 65536-step run budget whenever another thread is queued, and then
+waits for its next turn. From the `/proc` samples, with the futex words named as
+`GuestLock::turn_` (`Process` + 0xE18, from gdb):
+
+| Run | Movie thread on-CPU | Waiting for its lock turn | Other waits | Other guest threads on-CPU |
+| --- | --- | --- | --- | --- |
+| 1 (normal) | 79.3% | 9.1% | 10.7% | about 2% together |
+| 2 (compiling) | 52.1% | 29.0% | 17.3% | 4.1% (`guest-1058`) and about 2% |
+| 3 (outlier) | 77.7% | 18.2% | 2.1% | 4.3% (`guest-1058`) and about 1% |
+
+The movie thread waits for its turn far longer than the other guest threads run. Most of that
+wait is the hand-off itself: one thread is woken, runs briefly, yields, and the movie thread is
+woken again. That is 9% of the movie thread's wall time in a clean run, and up to 29% when the
+host is busy. Codegen still sets most of the limit: the thread is on a CPU 79% of the time in a
+clean run. The lock hand-off is the next limit, ahead of everything in the codegen ranking but
+its first two causes.
 
 ### Wall time after these fixes (2026-12-16)
 
