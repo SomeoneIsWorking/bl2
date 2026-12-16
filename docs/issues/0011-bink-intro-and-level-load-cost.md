@@ -146,10 +146,66 @@ The shares are of a thread that is now 13% smaller, so a cause that was not touc
 share. The remaining base cost is one instruction per access. Folding `[r10 + offset]` into each
 access emitter would remove it (see x86port's `jit_x64_internal.h`).
 
+### Which change for causes 1 and 2 (2026-12-16)
+
+The hot blocks of the 408e86e profile were split by host-instruction pattern. Each share below is
+of the thread, over the top 500 blocks:
+
+| Pattern | Share |
+| --- | --- |
+| Forming an address: a copy of the base register into EAX 3.5%, an add of the displacement 3.9%, an uncached base loaded 1.1%, `lea r11, [r10 + rax]` 6.2%, R10 reloads 0.9% | 15.5% |
+| Copies that marshal ALU operands into ESI and EDX and the result back into a cache register | 9.4% |
+| Lazy flag record stores | 9.0% |
+| Guest GPR loads from `X86pCpu` | 6.1% |
+| Guest GPR stores to `X86pCpu` (write-through) | 6.1% |
+
+Calls were rare: blocks containing a call hold 10.1% of the samples, and calls are 0.1% of the
+instructions.
+
+- (a) Caching more guest GPRs in volatile host registers could remove at most the 6.1% of loads,
+  because the stores are write-through. Every volatile host register is already scratch to some
+  emitter, so it would also mean reworking those emitters and spilling around calls.
+- (b) Forming the address directly and folding `[r10 + offset]` into each access removes the copy,
+  the lea and most of the adds, about 10% of the thread. It changes no guest-visible semantics.
+- (c) The profile also shows lazy flag records overwritten by the next record with only memory
+  accesses between them (4.1%). Removing them would need the flags to be stale at an access that
+  faults. That is a change to fault precision, so it was not taken.
+
+**Fixed: (b)** (x86port f803513). A guest address is now one 32-bit `lea` from the registers where
+they are, which wraps as the guest's does. The access addresses `[r10 + offset]` itself. In a
+guarded whole-space mapping, an address that is one cached register alone is the offset as it
+stands, with nothing copied. A read-modify-write still forms the host pointer, because it computes
+into EAX before writing back. Over frames 50 to 300 with `BL2_SILENT_MOVIES=1`, in three
+interleaved runs each:
+
+| Thread | Before (x86port 408e86e) | After (f803513) | Change |
+| --- | --- | --- | --- |
+| movie thread (`guest-1060`) | 148.50, 148.56, 148.06 G (spread 0.34%) | 131.78, 131.66, 130.46 G (spread 1.0%) | -11.5%, 594 to 525 M a frame |
+| whole process | spread 2.8% | spread 6.4% | -7.6% |
+
+The runs were at load 8 to 20. The same 408e86e binary measured 146.70 G in the previous
+iteration's runs. That puts the drift between sessions at about 1%, well under this change.
+
+### The ranking after causes 1, 4 and the address forming (2026-12-16)
+
+This profile was taken silent on the f803513 build. It holds 263619 samples. Translated code is
+91.1% and helpers are 8.9%. The top 500 blocks cover 87.7% of the thread:
+
+| Rank | Cause | Share |
+| --- | --- | --- |
+| 1 | Guest GPRs in `X86pCpu`: loads 7.8%, write-through stores 6.9% | 15.8% |
+| 2 | Lazy flag records; 4.7% are overwritten with only memory accesses between, 4.5% are the last in their block | 12.1% |
+| 3 | The SSE forms themselves, and vector guest memory accesses | 10.8% |
+| 4 | Guest XMM write-through stores to `X86pCpu.xmm` | 9.9% |
+| 5 | Register copies, now mostly ALU operands marshalled into ESI and EDX | 9.2% |
+| 6 | x86port helpers: `x86p_eflags` 1.6%, `x86p_flag_cf` 1.6%, `x86p_alu_imul` 1.5%, BSR/BSF 1.1%, `x86p_flag_of` 0.8% | 8.9% |
+| 7 | The guest memory base: R10 reloads after a call or join | 1.2% |
+|   | Integer ALU, branches, address `lea`s and the rest | 28.6% |
+
 ## To do
 
-The next causes in the ranking above are the guest GPRs that have no host register (cause 1),
-the register copies that form addresses (cause 2) and the lazy flag records (cause 3). Measure the rest with the `perf-units`
+The next causes in the ranking above are the GPR traffic through `X86pCpu` (cause 1), whose stores
+are write-through, and the lazy flag records (cause 2). Measure the rest with the `perf-units`
 skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
