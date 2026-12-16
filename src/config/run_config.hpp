@@ -29,6 +29,9 @@ struct RunConfig {
   // The game decides which movies a key skips, without the port's override (`BL2_RETAIL_MOVIES`): the
   // retail behaviour, for comparison.
   bool retail_movies = false;
+  // Bink's DirectSoundCreate fails as on a host without a sound device, so movies play silent while
+  // the game's own sound plays (`BL2_SILENT_MOVIES`): the cost of movie sound is measured against it.
+  bool silent_movies = false;
   // DLC installs asynchronously, as the retail game does (`BL2_RETAIL_DLC_INSTALL`), for comparison.
   bool retail_dlc_install = false;
   // The title screen waits for a key before the startup steps, as the retail game does
@@ -55,7 +58,7 @@ struct RunConfig {
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
-// `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
+// `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
 // `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the
 // user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
 // variable, std::runtime_error when the profile cannot be made.

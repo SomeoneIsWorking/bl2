@@ -81,6 +81,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.profile_blocks = read_flag(config, "BL2_PROFILE");
   config.perf_map = read_flag(config, "BL2_PERF_MAP");
   config.retail_movies = read_flag(config, "BL2_RETAIL_MOVIES");
+  config.silent_movies = read_flag(config, "BL2_SILENT_MOVIES");
   config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");
   config.retail_press_start = read_flag(config, "BL2_RETAIL_PRESS_START");
   if (const std::string port = read_text(config, "BL2_CONTROL_PORT"); !port.empty()) {

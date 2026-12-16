@@ -55,6 +55,7 @@ int run(std::span<char *const> arguments) {
     options.hidden_windows = config.hidden_windows;
     // A hidden run is a tool's: its sound is consumed in real time but heard nowhere.
     options.silent_audio = config.hidden_windows;
+    options.refuse_direct_sound_create = config.silent_movies;
     if (!config.log_file.empty()) {
       options.audio_dump_directory = config.log_file.parent_path();
     }

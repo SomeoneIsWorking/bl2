@@ -74,8 +74,24 @@ and bind, but nothing calls them on these paths.
 
 `bink2w32.dll` (`0x10009b3c`) loads `DSOUND.DLL` and takes `DirectSoundCreate` when the exe calls
 `BinkOpenDirectSound` (imported as `_BinkOpenDirectSound@4`, with `_BinkSetSoundSystem@8`). If
-either is missing it returns 0 and movies play without sound. This is the boot's
-`LoadLibrary(DSOUND.DLL) found nothing`.
+either is missing it returns 0 and movies play without sound. Before win32-guest exported it, this
+was the boot's `LoadLibrary(DSOUND.DLL) found nothing`.
+
+With the export, Bink opens its own device, apart from Wwise's:
+
+- `0x10009680` calls `DirectSoundCreate(NULL, …)` at boot. It then calls `SetCooperativeLevel` with
+  `DSSCL_PRIORITY` and its process's top-level window. `0x10008c40` finds that window: it walks
+  `GetTopWindow(NULL)` and `GetWindow(…, GW_HWNDNEXT)`, matching `GetWindowThreadProcessId`,
+  `GetWindowLongA(GWL_HINSTANCE)` and no `WS_CHILD`. If it finds none, it falls back to
+  `GetActiveWindow` and then `GetDesktopWindow`, and sets a flag to search again.
+- It calls `IDirectSound8::GetCaps` and keeps only `DSCAPS_EMULDRIVER` (bit 5), which picks a
+  longer latency for waveOut emulation. win32-guest reports a software mixer with the bit clear.
+- For each movie it makes one secondary buffer per audio track. MegaIntro has two tracks, each
+  44.1 kHz 16-bit stereo, with 106496 bytes and flags `0x180e0`
+  (GETCURRENTPOSITION2, GLOBALFOCUS, CTRLVOLUME, CTRLPAN, CTRLFREQUENCY). Both buffers loop.
+- `0x10008ee4` sets each track's frequency, pan and volume (slots `0x44`, `0x40` and `0x3c`).
+- When decoding falls behind the movie's rate it stops and restarts both buffers to resynchronise.
+  At 12 decoded frames a second against the movie's 29.97, that happened 24 times in 25 s.
 
 ## The port's answer
 
@@ -84,7 +100,9 @@ win32-guest implements DirectSound 8 over SDL3 audio (`dsound/`, `services/dsoun
 memory. Its play cursor moves as SDL's audio thread takes data for the device, so Wwise's
 IsDataNeeded counts real free buffers. Hidden runs use SDL's dummy driver
 (`ProcessOptions::silent_audio`), which takes data at the device's real-time rate.
-`dsound.dll` exports no `DirectSoundCreate` yet, so Bink's movies stay silent, as before.
+`dsound.dll` also exports `DirectSoundCreate` and `DirectSoundCreate8` over the same objects, so
+Bink's movies play with sound. `BL2_SILENT_MOVIES=1` makes it fail with `DSERR_NODRIVER`, as on a
+host with no sound device, which is how the movie sound's cost was measured (issue 0011).
 
 SDL's dummy driver sleeps one device period between requests and does not catch up. At load 40 to
 70 it took 155 s of audio in 190 s of wall time. At load 15 to 45 it took 2016 s in 2010 s. A slow

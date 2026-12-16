@@ -62,7 +62,7 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
 | S009 | Steam API answered so pre-init passes its gate | verified: steam_api.dll is host-owned; `SteamAPI_Init` succeeds from Steam's app manifest with no Steam client, and the gate's `GetAppID` (`0x004ab8eb`) and `BIsSubscribedApp` (`0x004ab906`) pass; `GetCurrentGameLanguage` answers the manifest's language ([Steam](RE/steam.md)); network calls (`RequestUserStats`) complete as failed with no client logged on; at exit `SteamGameServer` is null (no `SteamGameServer_Init`) and `SteamAPI_Shutdown` releases nothing | S002 | G1 |
 | S010 | Story cinematics end on a key, where Windows plays some through (delta from the baseline) | partial: New Game's MegaIntro ends on Escape and Class Select follows (`BL2_RETAIL_MOVIES` restores the game's rule, which blocks the skip only on a profile's first New Game); the story movies not in `SkippableMovies` are not covered yet ([0007](plans/0007-skippable-story-cinematics.md)) | S004, S005 | none: plan 0007, in the user's words |
 | S011 | In-game bug report: a key freezes the game and saves the player's words with a screenshot and the run's facts as a `bug-report/1` folder under `~/.config/bl2/bug-reports/` (delta from the baseline) | partial: F8 (`BL2_BUG_REPORT_KEY`) or `/bug-report` pauses the guest and its counters (no time step across the pause), captures the next frame, both logs, the facts and the reproduction, and commits through Lucent's `Draft`; the form's refusal, discard and commit and the resume work in hidden runs; the visible popup form is not yet seen ([0010](plans/0010-in-game-bug-report.md)) | S005, S006 | none: plan 0010, in the user's words |
-| S012 | Sound output: Wwise's DirectSound 8 sink on win32-guest's DirectSound over SDL3 audio, paced by the device's play cursor (silent and still real-time in hidden runs) | partial: Wwise opens its sink (16-bit stereo, 48 kHz, a 16 KiB ring) and the menu music plays into it ([audio](RE/audio.md)); Quit no longer waits on Wwise's dummy-sink backlog ([0012](issues/0012-quit-waits-for-wwise-backlog.md)); not yet heard on a real device; Bink's movie sound (DirectSoundCreate), 5.1 and focus muting are not written | S003, S004 | G1 |
+| S012 | Sound output: Wwise's DirectSound 8 sink on win32-guest's DirectSound over SDL3 audio, paced by the device's play cursor (silent and still real-time in hidden runs) | partial: Wwise opens its sink (16-bit stereo, 48 kHz, a 16 KiB ring) and the menu music plays into it ([audio](RE/audio.md)); Quit no longer waits on Wwise's dummy-sink backlog ([0012](issues/0012-quit-waits-for-wwise-backlog.md)); Bink's movies play with sound through its own DirectSoundCreate device, at no measurable instruction cost ([0011](issues/0011-bink-intro-and-level-load-cost.md#movie-sounds-cost-2026-12-16)); not yet heard on a real device; 5.1 and focus muting are not written | S003, S004 | G1 |
 
 ## Evidence
 
@@ -262,3 +262,11 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
   interleaved with win32-guest 6af52c0 (2 runs each): first frame at 91 and 33 s against 96 and 50 s,
   and the title's startup step at 104 and 46 s against 112 and 63 s, at load 22-36. That is inside
   the load-driven spread, and no slower.
+- S012, movie sound: on win32-guest d4a76f2, a hidden run with `BL2_RETAIL_MOVIES=1` on a fresh
+  profile logs `DirectSoundCreate from 0x10a896c5: 0x00000000` and two looping 44100 Hz stereo
+  buffers of 106496 bytes when MegaIntro starts. Their `audio` lines report peaks of -10.4 and 0.0
+  dBFS over the first 20 s. The `audio-dump` WAVs hold 24.3 s each, with 17 and 22 s above -60
+  dBFS and an RMS of -35.5 and -24.3 dBFS. In three interleaved runs of each, `perf stat
+  --per-thread` over frames 50 to 300 put the movie thread at 163.8 to 165.3 G instructions with
+  sound and 168.5 to 168.7 G with `BL2_SILENT_MOVIES=1`. Bink's sound threads add 0.1 to 0.2 G
+  ([0011](issues/0011-bink-intro-and-level-load-cost.md#movie-sounds-cost-2026-12-16)).
