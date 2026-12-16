@@ -270,3 +270,10 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
   --per-thread` over frames 50 to 300 put the movie thread at 163.8 to 165.3 G instructions with
   sound and 168.5 to 168.7 G with `BL2_SILENT_MOVIES=1`. Bink's sound threads add 0.1 to 0.2 G
   ([0011](issues/0011-bink-intro-and-level-load-cost.md#movie-sounds-cost-2026-12-16)).
+- S004, the guest lock: on win32-guest f099605 (`LUCENT_DEBUG=sched`), three clean silent runs over
+  MegaIntro's frames 50 to 300 put the render thread at 76 to 79% of wall time holding the lock, 12
+  to 14% queued for its turn and 9 to 11% in its own waits for the game thread. Of the queued time,
+  0.5 to 0.8 points is the hand-off. The rest is the game thread's turns, which hold the lock 12.8 to
+  13.3% of the time. So the lock was not changed: the limit after codegen is the one-thread rule,
+  not the hand-off
+  ([0011](issues/0011-bink-intro-and-level-load-cost.md#who-takes-the-guest-locks-turns-during-the-movie-2026-12-16)).

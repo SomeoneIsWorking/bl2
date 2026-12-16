@@ -364,6 +364,80 @@ host is busy. Codegen still sets most of the limit: the thread is on a CPU 79% o
 clean run. The lock hand-off is the next limit, ahead of everything in the codegen ranking but
 its first two causes.
 
+The next section corrects this. The "about 2%" missed the game thread, which runs on the host's main
+thread and is named after the binary rather than `guest-1004`. Most of the turn wait is that
+thread's own work, not the hand-off.
+
+### Who takes the guest lock's turns during the movie (2026-12-16)
+
+win32-guest f099605 adds `LUCENT_DEBUG=sched`, which reports the guest lock's turns once a second.
+For each thread it gives the turns and the held share. For each reason a thread gave the lock up
+it gives the rate, the time in the wait, the time queued for the next turn, the time the lock lay
+free before the turn, and the turns that followed. A reason is a run budget, Sleep(0), or the
+service it blocked in, with its guest caller and whether the wait was signalled or timed out.
+
+The runs covered frames 50 to 300, silent, on a fresh profile, on x86port c351f16. Each run read
+every thread's `schedstat` and context switches at both ends, sampled the guest threads' states
+every 2 ms, and ran `perf stat --per-thread`. Ten runs were taken:
+
+- Four were GPU-bound. Other programs held the GPU at 99%, and the movie thread retired 207 to 724 G
+  in the game's `GetData` spin (see the outlier above).
+- Three compiled pipelines, so their driver or DXVK shader threads retired far more than usual.
+- Three were clean: they had the usual movie-thread count (104 G), little driver work, and the GPU
+  mostly idle. Their numbers follow.
+
+| | Run A | Run B | Run C |
+| --- | --- | --- | --- |
+| load, fps (frames 50 to 300) | 7.4 to 8.0, 12.8 fps | 15.7 to 16.1, 16.2 fps | 16.0 to 16.5, 12.1 fps |
+| movie thread (`0x1060`): holds the lock (on a CPU) | 76.8% (77.3%) | 78.6% (78.7%) | 76.0% (75.5%) |
+| movie thread: queued for its turn | 12.1% | 12.7% | 13.6% |
+| of that, the lock free before its turn | 0.5% | 0.5% | 0.8% |
+| movie thread: in its own guest waits | 11.1% | 8.7% | 10.4% |
+| game thread (`0x1004`, main): holds the lock (on a CPU) | 12.8% (11.2%) | 13.3% (9.5%) | 12.8% (11.9%) |
+| every other guest thread: holds the lock | 2.3% | 2.5% | 4.1% |
+| lock free with a thread queued, any thread | 1.2% | 1.3% | 2.3% |
+| lock free before a thread returning from a wait asked | not measured | 4.3% | 4.8% |
+| hand-offs a second | 1039 | 1133 | 967 |
+| movie thread's voluntary context switches a second | 562 | 639 | 527 |
+
+These are the threads that take turns, at Run B's rates, and why each one wakes:
+
+- **The movie and render thread (`0x1060`)** gives the lock up at about 400 run budgets a second,
+  each after about 1.9 ms. It also waits about 13 times a second in `0x004ce441`, a
+  WaitForSingleObject wrapper with a timeout. That is the render thread waiting for the game thread's
+  next commands, and it is the movie thread's "other waits" (8.7 to 11.1%).
+- **The game thread (`0x1004`)**:
+  - It runs 156 to 186 run budgets a second, of about 0.6 ms each.
+  - It waits 15 to 23 times a second in `0x004ce441`, signalled, for the render thread.
+  - It calls Sleep about 30 times a second, through `0x004ce8c1`, the `appSleep(seconds)` wrapper.
+    Sleep(0) makes up most of those calls, and a few Sleep(n) calls time out.
+  - A `perf record` of it over the same frames found 8.9 G instructions spread over the game's code,
+    with the hottest block at 2.7%. That is game work, not a poll.
+- **Wwise (`0x1058`)** wakes on a 10 ms WaitForSingleObject timeout at `0x01315d4c`, 92 to 93 times
+  a second. Each time it waits about 0.65 ms for a turn and then runs 25 to 45 us.
+- **Bink's thread (`0x1098`)** and the pool threads (`0x10b0`, `0x10bc`, `0x10c0`, `0x1024`, `0x1048`)
+  each wake 6 to 20 times a second on signalled events and run under 0.3 ms.
+- No message-queue poll, DirectSound poll or DXVK callback takes a turn.
+
+What the lock costs the movie thread is therefore the game thread's turns: 10 to 13% of wall time
+that Windows would run on another core. The hand-off itself is the lock lying free while a woken
+thread gets back to a CPU, 11 to 20 us a turn. That comes to 0.5 to 0.8 points of the movie thread's
+wait in clean runs. It grows with host load. At load 12 it was 3.1 points. At load 27 it was 4.3
+points, plus 5.1 points at the budget yield itself, because the woken thread preempts the yielding
+one. The lock lies idle with no thread queued 4.3 to 4.8% of the time, while every thread waits on a
+timer.
+
+**Verdict: no change to the lock.** A spin before the futex sleep or a direct hand-off to the next
+ticket could remove at most the 0.5 to 0.8 points. That is well inside the run-to-run spread of the
+clean runs (12.1 to 16.2 fps), and it is not the player's limit on an unloaded machine. Sleep(0),
+SwitchToThread and the arrival order stay as they are. Parallel guest execution would help: the game
+thread running beside the render thread. That is recorded in win32-guest's `docs/ideas.md`.
+
+The channel's own cost is small. With it on, the movie thread retired 104.1 to 105.3 G in the clean
+runs, against 103.8 to 106.1 G on the same x86port without it. Off, each hook is one cached branch.
+On the pinned build with the channel on, the boot reached the main menu, Options and Extras opened
+and closed (the walk ended 117 s after launch), and Quit exited 0.
+
 ### Wall time after these fixes (2026-12-16)
 
 This is wall time, not a perf-units result. It was one run of the c351f16 build with movie sound
@@ -391,7 +465,9 @@ This profile was taken silent on the c351f16 build. It holds 209039 samples. Tra
 ## To do
 
 The next causes in the ranking above are the GPR traffic through `X86pCpu` (cause 1), where loads
-now outweigh stores, and the register copies that marshal ALU operands (cause 3). Measure the rest with the `perf-units`
+now outweigh stores, and the register copies that marshal ALU operands (cause 3). After codegen, the
+movie thread's next limit is the game thread's 10 to 13% of turns under the one-thread rule. The
+hand-off is not that limit. Measure the rest with the `perf-units`
 skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
