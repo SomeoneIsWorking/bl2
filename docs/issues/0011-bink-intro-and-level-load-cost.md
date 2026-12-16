@@ -202,10 +202,75 @@ This profile was taken silent on the f803513 build. It holds 263619 samples. Tra
 | 7 | The guest memory base: R10 reloads after a call or join | 1.2% |
 |   | Integer ALU, branches, address `lea`s and the rest | 28.6% |
 
+### Which change for causes 1, 2 and 4: fault precision (2026-12-16)
+
+Both remaining candidates make guest state stale somewhere inside a block, so the decision came first.
+Where a host fault cannot reach the guest, guest state only has to be exact where something can
+observe it. Where a fault is delivered to the guest, today's exact behaviour stays. The observation
+points were audited in win32-guest and this port:
+
+- Preemption: one guest thread runs at a time, under the guest lock. The scheduler yields only when a
+  run returns on its step budget, so between blocks.
+- SuspendThread only changes a count. The target stops at its next budget return or service call,
+  both block exits. GetThreadContext and SetThreadContext are not implemented. No APC is ever queued
+  to a guest thread.
+- This port reads `call.cpu()` only inside services and intercepts, which are block exits.
+- No SIGSEGV handler exists in x86port, win32-guest or bl2, so a host fault in the guarded mapping is
+  fatal.
+
+Nothing stops a thread inside a block. The observation points are block exits, helper calls and
+faults delivered to the guest. The audit is written in x86port's `jit_x64_internal.h` (DEFERRED
+WRITE-BACK) and `cpu.h`.
+
+- (1) Dropping flag records overwritten with only memory accesses between them would remove 4.7%.
+- (2) Leaving GPR and XMM writes in their host registers until an observation point would remove
+  up to 7.7% (XMM stores less distinct targets) plus 4.0% (GPR), on the f803513 profile.
+
+**Fixed: (2)** (x86port 8d8e5e6). The mapping-kind condition is explicit in code
+(`plan_defers_writes`: lo 0, size UINT32_MAX, guard_above at least 16). win32-guest's mapping
+meets it with its 0x10000-byte guard. A block's dword GPR and whole XMM writes stay in the cache
+registers and are stored before any instruction that is not on the deferring list, and before the
+block's exit. The deferring list is moves, inline ALU forms, PUSH and POP, and the SSE forms emitted
+inline. A narrow GPR write, and an SSE form that reads one register's slot directly, store that
+register first. If a deferring instruction ever calls or joins with a register unstored, the block
+is translated again with every write stored. x86port's checked build traps unless `X86pCpu` is exact
+after every write-back. Its new differential `test_jit_x64_deferred` runs 4000 random programs
+against the interpreter across every kind of observation point, and catches ten mutations. Over
+frames 50 to 300 with `BL2_SILENT_MOVIES=1`, in three interleaved runs each:
+
+| Thread | Before (x86port f803513) | After (8d8e5e6) | Change |
+| --- | --- | --- | --- |
+| movie thread (`guest-1060`) | 132.07, 131.74, 131.89 G (spread 0.25%) | 120.06, 120.76, 121.09 G (spread 0.85%) | -8.5%, 528 to 483 M a frame |
+| whole process | spread 2.7% | spread 6.3% | -4.9%, inside the spread |
+
+The runs were at load 6 to 20. DXVK's shader threads moved with pace, as before.
+
+### The ranking after deferred write-back (2026-12-16)
+
+This profile was taken silent on the 8d8e5e6 build. It holds 241359 samples. Translated code is
+89.3% and helpers are 10.7%. The top 500 blocks cover 85.1% of the thread:
+
+| Rank | Cause | Share | On f803513 |
+| --- | --- | --- | --- |
+| 1 | Guest GPRs in `X86pCpu`: loads about 9%, stores 5.7% (2.5% still more than one per register in a block) | 14.7% | 15.8% |
+| 2 | Lazy flag records; 4.7% are overwritten with only memory accesses between, 5.3% are the last in their block | 13.4% | 12.1% |
+| 3 | The SSE forms themselves, and vector guest memory accesses | 10.7% | 10.8% |
+| 4 | Register copies, mostly ALU operands marshalled into ESI and EDX | 10.4% | 9.2% |
+| 5 | x86port helpers: `x86p_eflags` 2.1%, `x86p_flag_cf` 1.9%, `x86p_flag_of` 1.6%, `x86p_alu_imul` 1.4%, BSR/BSF 1.1% | 10.7% | 8.9% |
+| 6 | Guest XMM loads and stores in `X86pCpu.xmm`: stores 1.9% | 2.7% | 9.9% |
+| 7 | The guest memory base: R10 reloads after a call or join | 1.3% | 1.2% |
+|   | Integer ALU, branches, address `lea`s and the rest | 31.7% | 28.6% |
+
+The shares are of a thread that is 8.5% smaller, so a cause that was not touched grows in share.
+The GPR stores left are mostly the write-back before an instruction that does not defer: a SETcc,
+a shift, a carry form or a helper.
+
 ## To do
 
-The next causes in the ranking above are the GPR traffic through `X86pCpu` (cause 1), whose stores
-are write-through, and the lazy flag records (cause 2). Measure the rest with the `perf-units`
+The next causes in the ranking above are the lazy flag records (cause 2), of which the 4.7%
+overwritten with only memory accesses between is now allowed under the same fault-precision rule,
+and the GPR loads from `X86pCpu` (cause 1), which more cache registers, or deferring more
+instruction kinds, would reduce. Measure the rest with the `perf-units`
 skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
