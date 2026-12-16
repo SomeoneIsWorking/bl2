@@ -41,19 +41,79 @@ with DSERR_NODRIVER). There were three runs of each, interleaved.
 | SDL's audio thread (dummy driver, paced by wall time) | 231, 575, 242 M | 205, 446, 340 M | inside the spread |
 | whole process | 181.30, 181.93, 176.43 G (spread 3.1%) | 185.49, 185.78, 189.43 G (spread 2.1%) | -3.9% |
 
-- Movie sound costs nothing measurable. Bink's sound threads add under 0.15% of the process, and
-  the movie thread retires 2.3% fewer instructions over the same frames with sound. That drop is
-  beyond both spreads, but its cause is not investigated. Bink may pace its decode to the audio
-  clock, and it stops and restarts its buffers when decoding falls behind.
+- Movie sound costs nothing measurable. Bink's sound threads add under 0.15% of the process.
+- With sound, the movie thread's count over the same frames follows the pace, so it is not a
+  load-independent number. Bink keeps time by the audio clock, and it stops and restarts its buffers
+  when decoding falls behind. Two later runs of the same build with sound, at load 43 to 55, put the
+  movie thread at 233.3 G and 116.8 G, against 164.7 to 165.1 G in the quieter runs; the thread started in Wwise's code at `0x01315cf0`
+  (`guest-1058`) retired 47.8 G and 44.7 G in those two, against under 1 G otherwise. The 2.3% drop
+  in the table is therefore not a saving. Silent runs repeat to 0.15%, so builds are compared silent
+  (`BL2_SILENT_MOVIES=1`).
 - The movie thread retires about 660 M instructions per movie frame with sound and 674 M without.
 - The process totals include threads paced by wall time, such as DXVK's and SDL's. Those threads
   count more in the slower spans, so their deltas are not a result. Wall time for the span was 27.8,
   69.5 and 29.2 s with sound (load 6 to 28) and 42.2, 91.7 and 70.1 s silent (load 22 to 45).
 - At load 7, the 250 frames took 24.6 s: 12 decoded frames a second against the movie's 29.97.
 
+## Where the movie thread's instructions go (2026-12-16)
+
+These are samples of `perf record -e instructions:u -c 500000 -t <guest-1060>` over the same frames
+50 to 300, with sound, on bl2 a20346a (x86port a5a83d8). That is 329018 samples, one per 500000
+instructions retired. `BL2_PERF_MAP=1` names translated code by guest block, so samples were
+charged to blocks through `/tmp/perf-<pid>.map`. The translated code lives in deleted memfd
+mappings, so perf cannot read it afterwards; each block's host code was copied from
+`/proc/<pid>/mem` before the kill and disassembled.
+
+- 92.4% of the instructions are translated guest code, and 7.6% are x86port helpers. The helpers
+  are `x86p_eflags` 1.6%, `x86p_flag_cf` 1.4%, `x86p_alu_imul` 1.1%, `x86p_cpu_bit_scan` 0.8%,
+  `x86p_flag_of` 0.8%, `x86p_imul_to_register` 0.6% and `x86p_reg_write` 0.3%. Nothing went to the
+  interpreter.
+- Almost all of it is `bink2w32.dll`, loaded at `0x10a80000`. Only 0.8% of the top 600 blocks lie
+  outside it. These are the hottest functions (RVA, share of the thread, and what they are):
+  - `0x11f30`: 11.1%, a 6-tap SSE2 interpolation filter (100 of its 137 instructions are XMM).
+  - `0x121a0`: 9.1%, integer code (9 XMM forms in 333 instructions).
+  - `0x0e3e0`: 7.7%, SSE2 (81 of 116).
+  - `0x11dc0` 4.8%, `0x12a30` 4.6% and `0x11c40` 4.5%, more of the same filter family.
+  - `0x12b10`: 4.3%, SSE2 (993 of 1342).
+  - `0x145b0` 4.2% and `0x15630` 4.1%, integer bitstream code (no XMM).
+  - `0x22c10`: 3.9%, mixed (25 IMUL).
+  - `0x0edf0`: 3.6%, SSE2.
+  - `0x1dce0` 3.4% and `0x1e210` 2.8%, integer.
+- The hottest block, `0x10011fa2` (6.4%), is that filter's loop body. It has 64 guest instructions
+  and runs 328 host instructions per iteration.
+
+The causes, ranked by their share of the thread's instructions. Each block's host-instruction mix
+is weighted by its samples, over the top 500 blocks, which cover 89.2% of the thread:
+
+| Rank | Cause | Share |
+| --- | --- | --- |
+| 1 | Guest XMM registers loaded from and stored to `X86pCpu.xmm` around every SSE form | 17.0% |
+| 2 | Guest GPRs read and written in `X86pCpu`: only three have a host register (R12, R13, RBP) | 10.8% |
+| 3 | Register copies, mostly into EAX to form an address | 10.6% |
+| 4 | The guest memory base, a 64-bit immediate load and an add per access (the mapping is above 2 GB) | 9.9% |
+| 5 | Lazy flag records (operands and kind word) | 8.5% |
+| 6 | x86port helpers: EFLAGS and CF/OF materialisation 3.8%, IMUL 1.7%, BSR/BSF 1.0% | 7.6% |
+| 7 | The SSE forms themselves, and vector guest memory accesses | 7.4% |
+|   | Integer ALU, branches and the rest | 25.0% |
+
+**Fixed: cause 1** (x86port 806abbd). The guest register cache now keeps guest XMM registers in
+host XMM registers across a block, write-through. Over frames 50 to 300 with `BL2_SILENT_MOVIES=1`,
+in three interleaved runs each:
+
+| Thread | Before (x86port a5a83d8) | After (806abbd) | Change |
+| --- | --- | --- | --- |
+| movie thread (`guest-1060`) | 168.76, 169.02, 168.76 G (spread 0.15%) | 155.58, 154.71, 155.72 G (spread 0.65%) | -8.0%, 675 to 621 M a frame |
+| whole process | 185.18, 197.39, 185.24 G (spread 6.4%) | 171.76, 175.74, 173.17 G (spread 2.3%) | -8.3% |
+
+The runs were at load 5 to 37. Three interleaved runs of each with sound gave the same direction:
+the movie thread fell from 165.10 and 164.70 G to 151.96, 151.30, 150.83 and 150.77 G. The other two
+runs with sound are pace-dependent, as described above.
+
 ## To do
 
-Measure the rest with the `perf-units` skill before any change: instructions retired per guest thread
+The next causes in the ranking above are the guest GPRs that have no host register (cause 2),
+and the address forming and memory base (causes 3 and 4). Measure the rest with the `perf-units`
+skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
 projects' load. Not investigated yet.
