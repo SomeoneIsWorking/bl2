@@ -96,7 +96,7 @@ is weighted by its samples, over the top 500 blocks, which cover 89.2% of the th
 | 7 | The SSE forms themselves, and vector guest memory accesses | 7.4% |
 |   | Integer ALU, branches and the rest | 25.0% |
 
-**Fixed: cause 1** (x86port 806abbd). The guest register cache now keeps guest XMM registers in
+**Fixed: cause 1** (x86port 806abbd, 8805c7b since x86port's history was rewritten). The guest register cache now keeps guest XMM registers in
 host XMM registers across a block, write-through. Over frames 50 to 300 with `BL2_SILENT_MOVIES=1`,
 in three interleaved runs each:
 
@@ -109,10 +109,47 @@ The runs were at load 5 to 37. Three interleaved runs of each with sound gave th
 the movie thread fell from 165.10 and 164.70 G to 151.96, 151.30, 150.83 and 150.77 G. The other two
 runs with sound are pace-dependent, as described above.
 
+**Fixed: cause 4** (x86port 408e86e). The block keeps the mapping's base in R10 from its first
+access to its next call or join, so each access forms its host address with one
+`lea r11, [r10 + offset]`. Before, every access loaded the base as a 64-bit immediate and added the
+offset. No guest register lost its host register, because R10 is volatile and is an argument
+register under neither host ABI. Over frames 50 to 300 with `BL2_SILENT_MOVIES=1`, in three
+interleaved runs each:
+
+| Thread | Before (x86port 806abbd) | After (408e86e) | Change |
+| --- | --- | --- | --- |
+| movie thread (`guest-1060`) | 155.48, 155.55, 155.93 G (spread 0.29%) | 146.70, 146.04, 147.35 G (spread 0.89%) | -5.8%, 622 to 587 M a frame |
+| whole process | 168.52, 177.44, 169.70 G (spread 5.2%) | 180.77, 161.61, 163.41 G (spread 11.4%) | -1.9%, inside the spread |
+
+The whole-process total moved inside its spread because pace-dependent threads swing between runs.
+Those threads are DXVK's shader compilers, the loading threads and the unnamed host threads. The
+runs were at load 12 to 54.
+
+### The ranking after causes 1 and 4 (2026-12-16)
+
+This profile was taken like the first one, but silent, on the 408e86e build. It holds 295174
+samples. Translated code is 91.2% and helpers are 8.8%. The top 500 blocks cover 87.7% of the
+thread:
+
+| Rank | Cause | Share | Before the fixes |
+| --- | --- | --- | --- |
+| 1 | Guest GPRs read and written in `X86pCpu` (only R12, R13 and RBP hold guest registers) | 13.8% | 10.8% |
+| 2 | Register copies, mostly into EAX to form an address | 12.9% | 10.6% |
+| 3 | Lazy flag records (operands and kind word) | 10.6% | 8.5% |
+| 4 | The SSE forms themselves, and vector guest memory accesses | 9.2% | 7.4% |
+| 5 | x86port helpers: `x86p_flag_cf` 1.5%, `x86p_eflags` 1.5%, `x86p_alu_imul` 1.4%, BSR/BSF 1.1%, `x86p_flag_of` 0.8% | 8.8% | 7.6% |
+| 6 | Guest XMM write-through stores to `X86pCpu.xmm` | 8.5% | 17.0% (loads and stores) |
+| 7 | The guest memory base: the `lea` per access 6.2%, and reloading R10 after a call or join 0.9% | 7.1% | 9.9% |
+|   | Integer ALU, branches and the rest | 25.7% | 25.0% |
+
+The shares are of a thread that is now 13% smaller, so a cause that was not touched grows in
+share. The remaining base cost is one instruction per access. Folding `[r10 + offset]` into each
+access emitter would remove it (see x86port's `jit_x64_internal.h`).
+
 ## To do
 
-The next causes in the ranking above are the guest GPRs that have no host register (cause 2),
-and the address forming and memory base (causes 3 and 4). Measure the rest with the `perf-units`
+The next causes in the ranking above are the guest GPRs that have no host register (cause 1),
+the register copies that form addresses (cause 2) and the lazy flag records (cause 3). Measure the rest with the `perf-units`
 skill before any change: instructions retired per guest thread
 (render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
 between builds against their run-to-run spread. Wall time on this machine moves with other
