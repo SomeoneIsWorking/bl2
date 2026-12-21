@@ -15,13 +15,15 @@ working on real hardware before those emulation fixes continue.
 
 ## Design
 
-- The retail `Borderlands2.exe` runs as it ships, under Proton or Wine on the host CPU, with the
-  mods loaded into it as a DLL (built with llvm-mingw), the way the community's UE3 mod loaders
-  hook the game.
+- The retail `Borderlands2.exe` runs on the host CPU directly instead of on x86port's emulation,
+  over the same layer the emulated build uses: the exe and its DLLs mapped and bound as S002 does,
+  its imports answered by win32-guest's Win32, CRT and DirectX services (S003), Steam answered as
+  S009 does. Only execution changes: guest code runs as host instructions, not through the JIT.
+  No Proton or Wine.
 - Each mod has one implementation, shared by both hosts: the same code that x86port's overrides
   call (`bl2::title::startup_without_press_start_override` on `UObject::ProcessEvent`
   `0x00592bd0`, the DLC install mode, the PhysX replacement on Jolt) is reached here through hooks
-  on the same addresses. No second copy for the host route.
+  on the same addresses in the natively running exe. No second copy for the host route.
 - Boot to menu: `-nostartupmovies` and `BeginStartupProcess()` called once the title screen raises
   `extBeginWait`, as on x86port.
 - Physics: the game's PhysX 2.8.4 (`PhysXCore`, `PhysXCooking` loaded through `PhysXLoader`) is
