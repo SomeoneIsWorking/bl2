@@ -9,6 +9,11 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 
 ## Current focus
 
+2026-12-21 (Fedora PC): the mods come first on host hardware, without emulation
+([0013](plans/0013-mods-on-host-hardware-first.md)): boot to the main menu and the PhysX
+replacement (S008) in the retail game under Proton or Wine on the host CPU. x86port work (S004
+and the movie playback problems) resumes after they are shown working there.
+
 The user, 2026-12-08 (Fedora): "I want to resume Borderlands 2 work". Work resumes on S004 below,
 with S007 as its blocker.
 
