@@ -243,6 +243,18 @@ JPH::RefConst<JPH::Shape> NxGeometry::make(const NxCall &call, const NxShape &sh
   return result.Get();
 }
 
+void NxGeometry::next_frame() {
+  constexpr double kWorthNaming = 0.004;
+  if (seconds_ - seconds_before_ > kWorthNaming) {
+    lucent::debug("physics",
+                  "{} shapes built in a frame, in {:.1f} ms",
+                  made_ - made_before_,
+                  1000.0 * (seconds_ - seconds_before_));
+  }
+  seconds_before_ = seconds_;
+  made_before_ = made_;
+}
+
 void NxGeometry::hold(const GuestValues &guest, std::uint32_t mesh) {
   ++meshes_[mesh].holders;
   guest.put_word(mesh + kReferences, guest.word(mesh + kReferences) + 1);

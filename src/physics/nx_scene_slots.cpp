@@ -218,6 +218,7 @@ void get_timing(NxCall &call) {
 
 void simulate(NxCall &call) {
   auto &world = call.self<NxWorld>();
+  call.module.next_frame();
   world.simulate(call.real(0));
   if (world.gpu != nullptr) {
     world.gpu->step(call.real(0));

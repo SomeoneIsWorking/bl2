@@ -77,6 +77,9 @@ public:
 
   // Run end: the scenes' steps and their cost.
   void report() const;
+  void next_frame() {
+    geometry_.next_frame();
+  }
 
   struct Interfaces;
   Interfaces &interfaces() {

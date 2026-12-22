@@ -609,6 +609,7 @@ void NxWorld::simulate(float seconds) {
   if (added_since_step_ > kRebuildAfter) {
     system_.OptimizeBroadPhase();
   }
+  const auto changed = added_since_step_;
   added_since_step_ = 0;
   const float span = static_cast<float>(count) * timing.max_step;
   step_ = timing.max_step;
@@ -630,6 +631,15 @@ void NxWorld::simulate(float seconds) {
   const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
   tally_.seconds += took;
   tally_.longest = std::max(tally_.longest, took);
+  constexpr double kSlow = 0.02;
+  if (took > kSlow) {
+    lucent::debug("physics",
+                  "a slow frame: {} steps in {:.1f} ms, {} bodies awake, {} actors new since the last",
+                  count,
+                  1000.0 * took,
+                  system_.GetNumActiveBodies(JPH::EBodyType::RigidBody),
+                  changed);
+  }
   tally_.steps += count;
   tally_.most_awake = std::max(tally_.most_awake, system_.GetNumActiveBodies(JPH::EBodyType::RigidBody));
   for (NxActor *actor : actors) {

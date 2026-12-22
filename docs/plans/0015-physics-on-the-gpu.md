@@ -57,7 +57,10 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
 
 ## Open
 
-- What the one 421 ms frame in a fight was; it did not come back in a second run.
+- What the one 421 ms frame in a fight was. A later fight's longest was 125 ms, a walk to the same place 2.3 ms.
+  `LUCENT_DEBUG=physics` now names every frame over 20 ms, and every frame that spends over 4 ms building shapes.
+  The machine's paging is the likely cause: a level load's 933 shapes took 76 to 113 ms with memory free and 0.7 to
+  1.7 s with 12 GB in swap, where most of the slow ones were under 1 ms of CPU and the rest major page faults.
 - The GPU's share of a frame beside the renderer, to be measured from step 2 on.
 
 ## Done when

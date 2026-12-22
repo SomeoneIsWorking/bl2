@@ -25,6 +25,9 @@ public:
   void hold(const GuestValues &guest, std::uint32_t mesh);
   void let_go(const GuestValues &guest, std::uint32_t mesh);
 
+  // Names in the log a frame the game spent on building shapes, as it does when a part of the level comes in.
+  void next_frame();
+
   [[nodiscard]] double seconds() const {
     return seconds_;
   }
@@ -40,6 +43,8 @@ private:
 
   std::unordered_map<std::uint32_t, Mesh> meshes_; // by guest address
   double seconds_ = 0;
+  double seconds_before_ = 0; // seconds_ and made_ at the last next_frame()
+  std::uint32_t made_before_ = 0;
   std::uint32_t made_ = 0;
 };
 
