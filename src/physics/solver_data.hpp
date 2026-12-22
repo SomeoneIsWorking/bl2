@@ -59,6 +59,39 @@ struct MovingShapes {
   std::vector<MovingPlane> planes;
 };
 
+// --- force fields
+
+// The push a field gives at a place, in the field's own frame: `constant`, plus what `position_by` and `velocity_by`
+// make of how far the place and the speed there are from their targets, less with the distance to the target.
+struct ForceLaw {
+  Real3 constant{};
+  float radius = 0; // it ends this far from the field's centre; 0 when only the shapes end it
+  Real3 position_target{};
+  float fade = 0; // what a metre from the centre takes off, of 1
+  Real3 velocity_target{};
+  std::uint32_t radial = 0; // x is the way out from the centre, and there is no y or z
+  std::array<std::array<float, 4>, 3> position_by{};
+  std::array<std::array<float, 4>, 3> velocity_by{};
+  std::array<float, 4> falloff{};
+  std::array<float, 4> falloff_squared{};
+};
+
+struct ForceField {
+  Real3 centre{};
+  std::uint32_t levels = 0; // a bit for each level whose particles and cloths it moves
+  std::array<std::array<float, 4>, 3> axes{};
+  std::uint32_t first_shape = 0;
+  std::uint32_t shapes = 0; // it acts inside any of them
+  std::uint32_t on_fluid = 0;
+  std::uint32_t on_cloth = 0;
+  ForceLaw law;
+};
+
+struct ForceFields {
+  std::vector<ForceField> fields;
+  MovingShapes within; // the fields' shapes
+};
+
 // --- fluids
 
 enum class ParticleState : std::uint32_t { // NOLINT(performance-enum-size): a GLSL uint
@@ -122,7 +155,7 @@ struct ClothSettings {
   std::uint32_t slots = 0;
   std::uint32_t first_run = 0; // of its edges
   std::uint32_t runs = 0;
-  std::uint32_t pad = 0;
+  float lightness = 1; // what a force field's push is multiplied by: one over its density
 };
 
 struct ClothCommand {
@@ -174,6 +207,7 @@ struct SolverStep {
   float seconds = 0;
   std::optional<LevelPiece> level; // the bricks known, when they changed
   MovingShapes moving;
+  ForceFields fields;
   FluidStep fluid;
   ClothStep cloth;
 };

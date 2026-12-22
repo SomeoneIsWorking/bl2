@@ -79,13 +79,21 @@ std::uint32_t LevelBricks::level_for(std::uint16_t group, const GroupsMask &mask
 
 bool LevelBricks::meets(const NxShape &shape, const Surfaces &wanted) const {
   return (shape.flags & (nx::kShapeNoCollision | nx::kShapeTrigger)) == 0 &&
-         world_.group_collision(shape.group, wanted.group) && world_.mask_filter.passes(shape.mask, wanted.mask);
+         meets(Surfaces{.group = shape.group, .mask = shape.mask}, wanted);
+}
+
+bool LevelBricks::meets(const Surfaces &theirs, const Surfaces &wanted) const {
+  return world_.group_collision(theirs.group, wanted.group) && world_.mask_filter.passes(theirs.mask, wanted.mask);
 }
 
 std::uint32_t LevelBricks::levels_meeting(const NxShape &shape) const {
+  return (shape.flags & (nx::kShapeNoCollision | nx::kShapeTrigger)) != 0 ? 0 : levels_meeting(shape.group, shape.mask);
+}
+
+std::uint32_t LevelBricks::levels_meeting(std::uint16_t group, const GroupsMask &mask) const {
   std::uint32_t bits = 0;
   for (std::size_t i = 0; i < std::min<std::size_t>(surfaces_.size(), 32); ++i) {
-    bits |= meets(shape, surfaces_[i]) ? 1u << i : 0u;
+    bits |= meets(Surfaces{.group = group, .mask = mask}, surfaces_[i]) ? 1u << i : 0u;
   }
   return bits;
 }

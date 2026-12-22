@@ -13,6 +13,7 @@ static_assert(sizeof(ParticleCommand) == 64);
 static_assert(sizeof(LevelBrick) == 32);
 static_assert(sizeof(LevelTriangle) == 48);
 static_assert(sizeof(MovingShape) == 64);
+static_assert(sizeof(ForceField) == 256);
 static_assert(sizeof(ClothVertex) == 48);
 static_assert(sizeof(ClothSettings) == 48);
 static_assert(sizeof(EdgeRun) == 8);
@@ -84,8 +85,22 @@ void GpuContext::put_surroundings(const SolverStep &step) {
     upload(triangles_, std::span(step.level->triangles));
   }
   moving_ = static_cast<std::uint32_t>(step.moving.shapes.size());
-  upload(shapes_, std::span(step.moving.shapes));
-  upload(planes_, std::span(step.moving.planes));
+  field_count_ = static_cast<std::uint32_t>(step.fields.fields.size());
+  // The fields' shapes follow those that move, in the same lists.
+  MovingShapes shapes = step.moving;
+  const auto first_plane = static_cast<std::uint32_t>(shapes.planes.size());
+  for (MovingShape shape : step.fields.within.shapes) {
+    shape.first_plane += first_plane;
+    shapes.shapes.push_back(shape);
+  }
+  shapes.planes.insert(shapes.planes.end(), step.fields.within.planes.begin(), step.fields.within.planes.end());
+  std::vector<ForceField> fields = step.fields.fields;
+  for (ForceField &field : fields) {
+    field.first_shape += moving_;
+  }
+  upload(shapes_, std::span<const MovingShape>(shapes.shapes));
+  upload(planes_, std::span<const MovingPlane>(shapes.planes));
+  upload(fields_, std::span<const ForceField>(fields));
 }
 
 void GpuContext::use(const GpuShader &shader, StepConstants constants) {
@@ -95,6 +110,7 @@ void GpuContext::use(const GpuShader &shader, StepConstants constants) {
   const GpuBuffer &buffer = constants_[used_++];
   constants.brick_slots = brick_slots_;
   constants.moving = moving_;
+  constants.fields = field_count_;
   *buffer->Map<StepConstants>(JPH::ComputeBuffer::EMode::Write) = constants;
   buffer->Unmap();
   queue_->SetShader(shader);
@@ -106,6 +122,7 @@ void GpuContext::use_surroundings() {
   queue_->SetBuffer("gTriangles", triangles_);
   queue_->SetBuffer("gShapes", shapes_);
   queue_->SetBuffer("gPlanes", planes_);
+  queue_->SetBuffer("gFields", fields_);
 }
 
 void GpuContext::run() {

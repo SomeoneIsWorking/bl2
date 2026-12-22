@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "particles.glsl"
 #include "surroundings.glsl"
+#include "fields.glsl"
 // One step of every particle: its neighbours' push, the forces on it, then its path against the level.
 layout(local_size_x = 64) in;
 layout(std430) readonly buffer FluidList { Fluid list[]; } gFluids;
@@ -100,7 +101,7 @@ void main() {
     p.density = gDensity.list[i].x / kRestDensity;
     p.velocity += neighbours(i, p, fluid);
   }
-  p.velocity += fluid.acceleration * gStep.seconds;
+  p.velocity += (fluid.acceleration + fields_push(p.position, p.velocity, fluid.level, false)) * gStep.seconds;
   p.velocity *= max(0.0, 1.0 - fluid.damping * gStep.seconds);
   p.state = kFree;
 

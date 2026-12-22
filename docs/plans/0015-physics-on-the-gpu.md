@@ -16,7 +16,7 @@ not wanted: others have already done that with good performance.
 `BL2_JOLT_PHYSICS=1` runs the game's rigid bodies and ragdolls over Jolt on the CPU
 ([how](../RE/physx.md#the-jolt-replacement)). Fluid particles run
 [on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's, and so does
-[cloth](../RE/physx.md#cloth-on-the-gpu). Soft bodies and force fields are not simulated.
+[cloth](../RE/physx.md#cloth-on-the-gpu). Soft bodies are not simulated.
 
 Rigid bodies and ragdolls stay in Jolt on the CPU, decided 2026-12-22 (the user left the choice open).
 The original divides the work the same way: its GPU gets the particles and cloth. In a quiet level with at
@@ -39,15 +39,18 @@ fight's step time is not measured; if one is slow, this is looked at again.
 1. Find what the game asks for with PhysX effects on High. Done for fluids, 2026-12-22
    ([interface](../RE/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
    burst of chips, so a test scene is one shot away. Cloth is read too
-   ([interface](../RE/physx.md#the-cloth-interface)); force fields are counted, not read.
+   ([interface](../RE/physx.md#the-cloth-interface)); force fields as well
+   ([interface](../RE/physx.md#force-fields)).
 2. Fluid particles on the GPU, colliding with the level, drawn by the game. Shown 2026-12-22 with the ice
    chips in Claptrap's Place, beside the original's, on an RX 6700 XT: an eighth of the original's CPU
    work. Moving bodies push particles, shown by the solver's test only. Left: that seen in the game,
-   force fields, and a fluid whose particles act on each other.
+   and a fluid whose particles act on each other.
 3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
    in the wind and take bullets, at a sixth of the original's CPU work. Left: tearing and a body
    walking into cloth seen in the game (the solver's test shows both), and a run on the JIT engine.
-4. Force fields pushing particles and cloth.
+4. Force fields pushing particles and cloth. Shown for particles 2026-12-22: the fields at a character's feet kick
+   the ice chips it walks through. Left: a field pushing cloth seen in the game; the original's fields also push
+   rigid bodies, ours do not.
 
 ## Open
 

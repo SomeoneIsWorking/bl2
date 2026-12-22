@@ -38,7 +38,8 @@ struct StepConstants {
   float after = 0;          // seconds from the piece's end to the step's
   std::uint32_t moving = 0; // shapes that move
   std::uint32_t cuts = 0;   // pieces a cloth's shader cuts the step into
-  std::array<std::uint32_t, 3> pad{};
+  std::uint32_t fields = 0; // force fields
+  std::array<std::uint32_t, 2> pad{};
 };
 
 inline std::uint32_t groups(std::uint32_t items) {
@@ -74,7 +75,7 @@ public:
     }
   }
 
-  // What the step collides with, and how many shapes of it move.
+  // What the step collides with and is pushed by.
   void put_surroundings(const SolverStep &step);
 
   // The next dispatch's shader and constants; what they collide with is filled in here.
@@ -103,8 +104,10 @@ private:
   GpuBuffer triangles_;
   GpuBuffer shapes_;
   GpuBuffer planes_;
+  GpuBuffer fields_;
   std::uint32_t brick_slots_ = 0;
   std::uint32_t moving_ = 0;
+  std::uint32_t field_count_ = 0;
 };
 
 } // namespace bl2::physics

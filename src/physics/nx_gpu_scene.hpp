@@ -52,6 +52,7 @@ private:
   bool with_particles_ = false; // the step under way
   bool with_cloths_ = false;
   std::size_t most_shapes_ = 0;
+  std::size_t most_fields_ = 0;
   bool failed_ = false;
 };
 

@@ -142,9 +142,37 @@ inline constexpr std::uint32_t kEnd = 0xa8;
 } // namespace pulley_desc
 
 namespace force_field_desc {
+inline constexpr std::uint32_t kPose = 0x00;
+inline constexpr std::uint32_t kActor = 0x30;
+inline constexpr std::uint32_t kCoordinates = 0x34;
+inline constexpr std::uint32_t kGroup = 0x50;
+inline constexpr std::uint32_t kGroupsMask = 0x54;
 inline constexpr std::uint32_t kKernel = 0x64;
+inline constexpr std::uint32_t kFluidType = 0x6c;
+inline constexpr std::uint32_t kClothType = 0x70;
 inline constexpr std::uint32_t kUserData = 0x84;
 } // namespace force_field_desc
+
+// NxForceFieldCoordinates, those the game's fields use.
+inline constexpr std::uint32_t kFieldCartesian = 0;
+inline constexpr std::uint32_t kFieldSpherical = 1;
+// NxForceFieldType: the kind of thing is left alone.
+inline constexpr std::uint32_t kFieldNoInteraction = 4;
+
+namespace force_field_shape_desc {
+inline constexpr std::uint32_t kType = 0x04; // a ShapeType
+inline constexpr std::uint32_t kPose = 0x08; // in the field's frame
+inline constexpr std::uint32_t kOwn = 0x40;
+} // namespace force_field_shape_desc
+
+// The game's own kernel for its radial fields: a push outwards inside a radius.
+namespace radial_kernel {
+inline constexpr std::uint32_t kVtable = 0x017442e4;
+inline constexpr std::uint32_t kStrength = 0x0c;
+inline constexpr std::uint32_t kRadius = 0x10;
+inline constexpr std::uint32_t kFade = 0x18; // one over the radius
+inline constexpr std::uint32_t kFades = 0x1c; // whether it weakens towards the radius
+} // namespace radial_kernel
 
 namespace fluid_desc {
 inline constexpr std::uint32_t kMaxParticles = 0x40;

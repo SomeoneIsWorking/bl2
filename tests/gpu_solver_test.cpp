@@ -71,6 +71,7 @@ struct Pour {
   std::vector<FluidSettings> fluids;
   std::optional<LevelPiece> level;
   MovingShapes moving;
+  ForceFields fields;
 };
 
 void report(std::uint32_t slots, const SolverTiming &timing) {
@@ -81,7 +82,7 @@ std::vector<Particle> run(const Pour &pour, int steps) {
   GpuSolver solver;
   SolverResults results;
   for (int i = 0; i < steps; ++i) {
-    SolverStep step{.seconds = kStep, .moving = pour.moving};
+    SolverStep step{.seconds = kStep, .moving = pour.moving, .fields = pour.fields};
     step.fluid = {.slots = pour.slots, .fluids = pour.fluids};
     if (i == 0) {
       step.fluid.commands = pour.commands;
@@ -198,6 +199,39 @@ void is_pushed_by_a_body() {
   pour.moving.shapes = {{.centre = {-0.05f, 0.1f, 0}, .radius = 0.1f, .velocity = {1, 0, 0}, .levels = 1}};
   const auto pushed = run(pour, 30);
   check(pushed[0].position[0] > 0.02f, "a moving ball pushes a chip away", pushed[0].position[0]);
+}
+
+// A field inside a ball of 1 m at height 5, turned so that its own x is the world's y.
+ForceFields field_of(const ForceLaw &law) {
+  return {.fields = {{.centre = {0, 5, 0},
+                      .levels = 1,
+                      .axes = {{{0, 1, 0, 0}, {-1, 0, 0, 0}, {0, 0, 1, 0}}},
+                      .first_shape = 0,
+                      .shapes = 1,
+                      .on_fluid = 1,
+                      .on_cloth = 1,
+                      .law = law}},
+          .within = {.shapes = {{.centre = {0, 5, 0}, .radius = 1}}, .planes = {}}};
+}
+
+void is_pushed_by_a_field() {
+  FluidSettings light = chips();
+  light.acceleration = {};
+  Pour pour{
+      .slots = 2, .commands = {at(0, {0, 4.5f, 0}, {}), at(1, {0, 3, 0}, {})}, .fluids = {light}, .level = floor_of(0)};
+  for (LevelBrick &brick : pour.level->bricks) { // up where the field is
+    brick.cell[1] += 4;
+  }
+  pour.fields = field_of({.constant = {-10, 0, 0}});
+  auto moved = run(pour, 6);
+  check(std::abs(moved[0].velocity[1] + 1) < 1.0e-3f, "a field pushes along its own axis", moved[0].velocity[1]);
+  check(moved[1].velocity[1] == 0, "and nothing outside it", moved[1].velocity[1]);
+  pour.fields = field_of({.constant = {20, 0, 0}, .radius = 0.6f, .fade = 1 / 0.6f, .radial = 1});
+  moved = run(pour, 1);
+  // Half a metre out, a sixth of the push is left.
+  check(std::abs(moved[0].velocity[1] + (20 * kStep / 6)) < 1.0e-3f,
+        "a radial one pushes outwards, less far out",
+        moved[0].velocity[1]);
 }
 
 // --- cloth
@@ -363,6 +397,7 @@ int main() {
     waits_for_the_level();
     pours_a_puddle();
     is_pushed_by_a_body();
+    is_pushed_by_a_field();
     tears_where_told();
     hangs_from_its_top_row();
     falls_on_the_floor();

@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "cloth.glsl"
 #include "surroundings.glsl"
+#include "fields.glsl"
 // A whole step of one cloth by one group: the step is cut small, and in each cut every vertex moves freely, every edge
 // is brought back towards its length, run by run, and every vertex is cleared of what it touches. The group's
 // invocations share out the work and wait for each other in between, which the GPU does far faster than it goes from
@@ -41,7 +42,8 @@ void move_freely(uint i, Cloth cloth, uint cut) {
     if (cut == 0) {
       v.velocity += given.value;
     }
-    v.velocity += cloth.acceleration * gStep.seconds;
+    vec3 pushed = fields_push(v.position, v.velocity, cloth.level, true) * cloth.lightness;
+    v.velocity += (cloth.acceleration + pushed) * gStep.seconds;
     v.velocity *= max(0.0, 1.0 - cloth.damping * gStep.seconds);
     v.position += v.velocity * gStep.seconds;
   }

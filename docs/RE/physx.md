@@ -199,6 +199,34 @@ exe deletes a particle with flag 1 (`0x00c3d5a0`).
 The exe does not check what createForceField returns, so with effects on High the force field, its
 include shape group (`0x29e04c`) and the linear kernel (`0x29da50`) must exist.
 
+### Force fields
+
+Read 2026-12-22 from the 13 fields of Windshear Waste, the exe and PhysXCore.
+
+| `NxForceFieldDesc` | Field |
+|---|---|
+| +0x00, +0x30 | pose, actor it follows (null in all 13) |
+| +0x34 | coordinates: 0 cartesian, 1 spherical, 2 cylindrical, 3 toroidal |
+| +0x50, +0x54 | collision group, groups mask |
+| +0x64 | kernel |
+| +0x6c, +0x70, +0x74, +0x78 | how it acts on fluids, cloth, soft bodies, rigid bodies: 4 is not at all. The game always gives 2, 3, 3, 3 |
+| +0x7c | flags, always `0x1e0` |
+
+A shape for createShape (+0x04 of the group) has its type at +0x04 (the `NxShapeType` numbers), its pose in the
+field's frame at +0x08 and its sizes at +0x40. The exe accepts null for the shape.
+
+- **Linear kernel** (`0x10132700` evaluates it): the constant, plus the position matrix times (target minus
+  position), plus the velocity matrix times (target minus velocity), plus noise, over 1 + the sum over the axes of
+  (linear + quadratic · r) · r, with r the distance to the position target. The game's boxes use the constant only.
+- **The game's own kernels** are guest objects whose third slot evaluates them. The radial one (vtable
+  `0x017442e4`, `FUN_00b1ebb0`) pushes outwards by +0x0c inside the radius +0x10, less by +0x18 for each metre when
+  the byte at +0x1c is set. Three more (`0x00b1ead0`, `0x00b1ecc0`, `0x00b1fce0`) are not read.
+- **Units**: with the types and flags above the result is an acceleration on fluids, and is divided by the
+  density on cloth (`FUN_101362d0`).
+
+Each character carries two spheres of 0.4 m that push outwards with 200 m/s2 and are moved every frame: they kick
+the ice chips lying about.
+
 ### The cloth interface
 
 Read 2026-12-22 from the exe and PhysXCore. The game makes a cloth only once it comes into view
@@ -261,7 +289,10 @@ waits for the GPU.
 - **Rest**: when every particle lies still, no step is run.
 - **Interacting fluids** (methods 1 and 4) push each other by their crowding, not by PhysX's own formula.
   No scene in the game has shown one yet.
-- **Not done**: force fields do not push particles, and forces given to updateParticles are ignored.
+- **Force fields** near a particle or a cloth are uploaded each step with their shapes (`fields.glsl`): linear ones,
+  and the game's radial ones. Walking through settled ice chips kicks them apart, as in the original. A field
+  pushing cloth has not been seen in the game.
+- **Not done**: forces given to updateParticles are ignored.
 - `gpu_solver_test` runs the solver against scenes with known answers.
 
 The same nine shots, one run each on a machine shared with other work: all physics, rigid bodies included,
@@ -321,8 +352,8 @@ and the offset.
   and collides when any bit is left, so one side listing the other's channel is enough.
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
   returns one goes through a few bytes of guest code that load it from EAX.
-- **Not simulated**, logged once when asked for: wheel shapes, soft bodies, force
-  fields. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+- **Not simulated**, logged once when asked for: wheel shapes, soft bodies, and
+  force fields on rigid bodies. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 

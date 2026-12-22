@@ -15,6 +15,7 @@ layout(std140) uniform Step {
   float after; // seconds from the piece's end to the step's
   uint moving; // shapes that move
   uint cuts;   // pieces a cloth's shader cuts the step into
+  uint fields; // force fields
 } gStep;
 
 uint mixed(ivec3 cell, uint salt) {

@@ -18,15 +18,12 @@ namespace {
 // The shaders look at no more.
 constexpr std::size_t kMostShapes = 256;
 
-Real3 real3(JPH::Vec3Arg v) {
-  return {v.GetX(), v.GetY(), v.GetZ()};
-}
-
 void add_plane(std::vector<MovingPlane> &planes, JPH::Vec3Arg normal, float distance) {
   planes.push_back({normal.GetX(), normal.GetY(), normal.GetZ(), distance});
 }
 
-// `shape` at `pose`; nothing when it is no line, box or hull.
+} // namespace
+
 std::optional<MovingShape> solid_of(const NxShape &shape, const Pose &pose, std::vector<MovingPlane> &planes) {
   MovingShape solid{.centre = real3(pose.position), .first_plane = static_cast<std::uint32_t>(planes.size())};
   switch (shape.type) {
@@ -61,8 +58,6 @@ std::optional<MovingShape> solid_of(const NxShape &shape, const Pose &pose, std:
   solid.planes = static_cast<std::uint32_t>(planes.size()) - solid.first_plane;
   return solid;
 }
-
-} // namespace
 
 MovingShapes moving_shapes(NxWorld &world, const LevelBricks &levels, const std::vector<JPH::AABox> &places) {
   MovingShapes found;

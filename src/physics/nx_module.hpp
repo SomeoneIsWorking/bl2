@@ -41,6 +41,10 @@ public:
     }
     return *found;
   }
+  // The same, or null when it is another interface's or the game's own.
+  template <class T> [[nodiscard]] T *try_object(std::uint32_t address) const {
+    return dynamic_cast<T *>(find(address));
+  }
   // The same for an address the game may leave null.
   template <class T> T *object_or_null(std::uint32_t address) {
     return address == 0 ? nullptr : &object<T>(address);

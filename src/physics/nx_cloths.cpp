@@ -1,4 +1,5 @@
 #include "physics/nx_cloths.hpp"
+#include "physics/moving_shapes.hpp"
 
 #include "physics/level_bricks.hpp"
 #include "physics/nx_world.hpp"
@@ -19,10 +20,6 @@ constexpr float kStillBeforeSleep = 0.5f;
 // Places a step may tear one cloth at by its stretch.
 constexpr std::size_t kMostTears = 4;
 constexpr float kLeastThickness = 0.005f;
-
-Real3 real3(JPH::Vec3Arg v) {
-  return {v.GetX(), v.GetY(), v.GetZ()};
-}
 
 JPH::Vec3 vec3(const Real3 &v) {
   return {v[0], v[1], v[2]};
@@ -242,7 +239,8 @@ ClothSettings NxCloths::settings_of(const NxCloth &cloth) {
           .first_slot = cloth.first_slot,
           .slots = static_cast<std::uint32_t>(cloth.vertices.size()),
           .first_run = cloth.first_run,
-          .runs = cloth.runs};
+          .runs = cloth.runs,
+          .lightness = cloth.traits.density > 0 ? 1 / cloth.traits.density : 1};
 }
 
 ClothEdges NxCloths::all_edges() {

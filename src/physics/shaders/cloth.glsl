@@ -20,7 +20,7 @@ struct Cloth {
   uint slots;
   uint first_run; // of its edges
   uint runs;
-  uint pad;
+  float lightness; // what a force field's push is multiplied by
 };
 
 struct Command {

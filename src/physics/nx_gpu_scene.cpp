@@ -1,5 +1,6 @@
 #include "physics/nx_gpu_scene.hpp"
 
+#include "physics/force_fields.hpp"
 #include "physics/moving_shapes.hpp"
 #include "physics/nx_world.hpp"
 
@@ -67,9 +68,11 @@ void NxGpuScene::step(float seconds) {
   cloths_.add_places(places);
   MovingShapes moving = moving_shapes(world_, level_, places);
   most_shapes_ = std::max(most_shapes_, moving.shapes.size());
-  const bool disturbed = std::ranges::any_of(moving.shapes, [](const MovingShape &shape) {
-    return shape.velocity != Real3{} || shape.spin != Real3{};
-  });
+  FieldsNear pushing = fields_near(world_, level_, places);
+  most_fields_ = std::max(most_fields_, pushing.fields.fields.size());
+  const bool disturbed = pushing.stirred || std::ranges::any_of(moving.shapes, [](const MovingShape &shape) {
+                           return shape.velocity != Real3{} || shape.spin != Real3{};
+                         });
   if (disturbed) {
     cloths_.wake_all();
   }
@@ -82,6 +85,7 @@ void NxGpuScene::step(float seconds) {
   SolverStep step;
   step.seconds = std::exchange(waiting_, 0.0f);
   step.moving = std::move(moving);
+  step.fields = std::move(pushing.fields);
   // What lies still is woken by the ground changing under it.
   with_particles_ = with_particles_ || (level_.changed() && particles_.any());
   if (with_particles_) {
@@ -97,12 +101,13 @@ void NxGpuScene::step(float seconds) {
 void NxGpuScene::report() const {
   const SolverTiming timing = solver_.timing();
   lucent::info("physics",
-               "{} steps on the GPU, back after {:.3f} ms each; at most {} particles, {} moving shapes near them or "
-               "cloth; cloth torn {} times",
+               "{} steps on the GPU, back after {:.3f} ms each; at most {} particles, {} moving shapes and {} force "
+               "fields near them or cloth; cloth torn {} times",
                timing.steps,
                timing.steps == 0 ? 0.0 : 1000.0 * timing.seconds / static_cast<double>(timing.steps),
                particles_.most(),
                most_shapes_,
+               most_fields_,
                cloths_.tears());
 }
 

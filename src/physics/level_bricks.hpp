@@ -25,6 +25,8 @@ public:
 
   // A bit for each of the first 32 levels whose fluids and cloths `shape` meets.
   [[nodiscard]] std::uint32_t levels_meeting(const NxShape &shape) const;
+  // The same for something of this collision group and mask.
+  [[nodiscard]] std::uint32_t levels_meeting(std::uint16_t group, const GroupsMask &mask) const;
 
   // The cube at `position` is wanted; at most kMostNew are made between two take_changes().
   void want(std::uint32_t level, const Real3 &position);
@@ -45,6 +47,7 @@ private:
   using Key = std::array<std::int32_t, 4>; // the cube, then the level
 
   [[nodiscard]] bool meets(const NxShape &shape, const Surfaces &wanted) const;
+  [[nodiscard]] bool meets(const Surfaces &theirs, const Surfaces &wanted) const;
   [[nodiscard]] static JPH::AABox bounds(const LevelBrick &brick);
   void make(const Key &key);
 
