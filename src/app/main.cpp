@@ -1,5 +1,6 @@
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
+#include "physics/nx_census.hpp"
 #include "report/bug_reports.hpp"
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
@@ -75,6 +76,13 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_press_start) {
       options.overrides.push_back(bl2::title::startup_without_press_start_override());
     }
+    const bl2::physics::NxCensus *census = nullptr;
+    if (config.nx_census) {
+      auto counting = std::make_unique<bl2::physics::NxCensus>(catalog);
+      census = counting.get();
+      options.extensions.push_back(std::move(counting));
+      options.overrides.push_back(bl2::physics::NxCensus::install_override());
+    }
     for (const std::uint32_t address : config.trace_calls) {
       options.overrides.push_back(bl2::title::call_trace_override(address));
     }
@@ -86,20 +94,24 @@ int run(std::span<char *const> arguments) {
     if (config.control_port) {
       control.emplace(*config.control_port, frames, reports);
     }
+    const auto report = [&] {
+      process.thunks().report();
+      process.overrides().report();
+      process.code().report();
+      if (census != nullptr) {
+        census->report();
+      }
+    };
     try {
       process.run();
       frames.close();
     } catch (const std::exception &failure) {
       frames.close();
       lucent::error("bl2native", "{}", failure.what());
-      process.thunks().report();
-      process.overrides().report();
-      process.code().report();
+      report();
       return 1;
     }
-    process.thunks().report();
-    process.overrides().report();
-    process.code().report();
+    report();
     return 0;
   } catch (const std::exception &failure) {
     lucent::error("bl2native", "{}", failure.what());

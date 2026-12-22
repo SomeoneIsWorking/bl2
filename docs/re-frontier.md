@@ -64,11 +64,11 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - notes: 
 
 ### physics.nx-census — Run-time census of every Nx interface slot the exe calls
-- status: todo
+- status: re-partial
 - deps: boot.physx-init
-- evidence: 
-- where: 
-- gap: needs guest execution through PhysX init
+- evidence: BL2_NX_CENSUS run 2026-12-22: 73 of 10,358 slots called from boot to Windshear Waste (docs/RE/physx.md)
+- where: src/physics/nx_census.cpp
+- gap: no run with fights, ragdolls, vehicles, cloth or fluids; slots not yet matched to interface names
 - notes: 
 
 ### physics.cooked-format — PhysX 2.8.4 cooked mesh stream format read by createConvexMesh/createTriangleMesh

@@ -29,6 +29,7 @@ add_executable(bl2native
   src/config/run_config.cpp
   src/control/control_server.cpp
   src/image/png_image.cpp
+  src/physics/nx_census.cpp
   src/report/bug_report_form.cpp
   src/report/bug_reports.cpp
   src/report/form_window.cpp

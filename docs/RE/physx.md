@@ -1,8 +1,7 @@
 # PhysX (G3)
 
 What the game needs from PhysX, and how to replace it. Static evidence from `Borderlands2.exe`
-(Ghidra, `tools/ghidra/Bl2Query.java`) and the Linux build's RTTI; the PhysX DLLs themselves are not
-on disk yet.
+(Ghidra, `tools/ghidra/Bl2Query.java`) and the Linux build's RTTI; and, below, a run-time census.
 
 ## SDK version: 2.8.4
 
@@ -110,6 +109,36 @@ vehicles (wheel shapes), PhysX particle systems (`UPhysXParticleSystem`, `FPhysX
 `FParticleMeshPhysXEmitterInstance` over `NxFluid`), cloth props (`Prop_Tarps_Px`, `Prop_Flags_Px`
 meshes), and the `PhysXLevel` setting (0/1/2, `WillowEngine.ini`; read by `FUN_006949b0`,
 `FUN_006954a0`, `FUN_006a4c00`).
+
+## Run-time census
+
+`BL2_NX_CENSUS=1` (`physics::NxCensus`) points every slot of every vtable PhysXCore, PhysXCooking and
+PhysXExtensions construct (10,358 slots) at a counting thunk and logs the ones Borderlands2.exe
+itself calls. Counting starts at the first scene creation, so `FUN_00b1da80`'s SDK and cooking calls
+come before it.
+
+2026-12-22, on the host CPU: boot, main menu, Continue into Windshear Waste's opening with Claptrap,
+twice, Save and Quit each time. The exe called 73 slots. No fight, ragdoll, vehicle, cloth or fluid
+was in the run, so the set grows with those scenes. Names are not assigned yet: these are offsets
+in PhysXCore's own vtables, to be matched to interfaces from each caller's use (the log line gives the
+return addresses and the first call's arguments).
+
+| Module, vtable RVA | Slots called (byte offset: calls) |
+|---|---|
+| PhysXCore `0x29b0b0` | +0x4: 1,932, +0x24: 15,840, +0x28: 7,840, +0x30: 7,840, +0x34: 8,000, +0x54: 32, +0x74: 24,684, +0xb4: 98, +0xb8: 98, +0xbc: 98, +0xc0: 98, +0xcc: 98, +0xe8: 15,680, +0xec: 15,680, +0x140: 7,840, +0x160: 98, +0x164: 98, +0x16c: 32,008 |
+| PhysXCore `0x2a2ee8` | +0x14: 3,827, +0x1c: 960, +0x20: 955, +0x24: 12, +0x28: 12, +0x90: 32, +0x98: 14, +0xa4: 12, +0xa8: 12, +0xcc: 63, +0xdc: 7, +0xe0: 7, +0xe4: 7, +0xe8: 7, +0x140: 32, +0x148: 3,827, +0x230: 7, +0x234: 3,827, +0x23c: 3,827 |
+| PhysXCore `0x29bde4` | +0x8: 1,178, +0xc: 589, +0x10: 1,178, +0x14: 1,178, +0x1c: 3,894 |
+| PhysXCore `0x290708` | +0x38: 7,840 |
+| PhysXCore `0x2a4ed4` | +0x4: 41, +0x18: 7,654 |
+| PhysXExtensions `0x1a778` | +0x14: 16, +0x18: 1,305, +0x1c: 1,304 |
+| PhysXCore `0x296678` | +0x4: 1,932 |
+| PhysXCore `0x29f9d0` | +0x8: 20, +0x10: 7, +0x14: 7, +0x20: 39, +0x24: 38, +0x2c: 188, +0x30: 136 |
+| PhysXCore `0x29ee30` | +0x4: 32, +0x14: 32, +0x1c: 32, +0x24: 32, +0x2c: 32, +0x34: 32, +0x3c: 32, +0x44: 32, +0x48: 32, +0x4c: 32, +0x54: 32 |
+| PhysXCore `0x2a3f08` | +0x40: 114 |
+| PhysXCore `0x292c40` | +0x40: 32 |
+| PhysXCore `0x29ccb8` | +0x20: 12, +0x60: 12 |
+| PhysXCore `0x2918a8` | +0x4c: 12 |
+| PhysXCooking `0x511a8` | +0x58: 1 |
 
 ## Why it is slow today
 

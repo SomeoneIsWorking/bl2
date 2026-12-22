@@ -37,9 +37,13 @@ working on real hardware before those emulation fixes continue.
   the main menu, Options and the Quit dialog draw, and Quit ends with the run-end report:
   `UObject::ProcessEvent`'s override, the same code the JIT calls, ran 64,364 times. The menu
   presented 231 frames in 5.0 s with the machine at load 35. The JIT boot on the same build still
-  reaches the menu and quits. Not yet judged on screen by the user, and no level has been loaded this way.
-- Physics: not started. First the census of the Nx calls (docs/RE/physx.md, `physics.nx-census`),
-  then the Jolt-backed replacement.
+  reaches the menu and quits. Not yet judged on screen by the user.
+- 2026-12-22, a level: New Game plays its intro movie at speed, two Escapes a second apart end it,
+  Class Select opens, and Windshear Waste runs (270 frames in 8.0 s at load 25). Save and Quit
+  writes the save and Continue returns to the level.
+- Physics: the census of the exe's PhysX calls runs ([PhysX](../RE/physx.md#run-time-census)): 73
+  slots from boot to the first level. Next: a run with a fight and ragdolls, each slot matched to its
+  interface, the cooked mesh format, then the Jolt-backed replacement.
 
 ## Done when
 
