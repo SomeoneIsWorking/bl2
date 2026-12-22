@@ -102,6 +102,7 @@ add_executable(bl2native
   src/physics/guest_values.cpp
   src/physics/jolt_runtime.cpp
   src/physics/level_bricks.cpp
+  src/physics/force_fields.cpp
   src/physics/moving_shapes.cpp
   src/physics/nx_actor_slots.cpp
   src/physics/nx_body_slots.cpp
