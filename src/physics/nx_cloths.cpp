@@ -4,6 +4,8 @@
 #include "physics/level_bricks.hpp"
 #include "physics/nx_world.hpp"
 
+#include <lucent/log.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -129,6 +131,8 @@ void NxCloths::forget(const NxActor &actor) {
 // Tearing gave the surface vertices past `from`: each starts where the one it was torn from is.
 void NxCloths::grown(NxCloth &cloth, std::uint32_t from) {
   for (std::uint32_t i = from; i < cloth.surface.rest.size(); ++i) {
+    const auto &place = cloth.vertices[i].position;
+    lucent::debug("physics", "cloth {:#x} torn at {:.2f} {:.2f} {:.2f}", cloth.address, place[0], place[1], place[2]);
     command(cloth, i);
   }
   cloth.edges_changed = true;

@@ -42,15 +42,14 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
    burst of chips, so a test scene is one shot away. Cloth is read too
    ([interface](../RE/physx.md#the-cloth-interface)); force fields as well
    ([interface](../RE/physx.md#force-fields)).
-2. Fluid particles on the GPU, colliding with the level, drawn by the game. Shown 2026-12-22 with the ice
-   chips in Claptrap's Place, beside the original's, on an RX 6700 XT: an eighth of the original's CPU
-   work. Moving bodies push particles, shown by the solver's test only. Left: that seen in the game,
-   and a fluid whose particles act on each other.
-3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
-   in the wind and take bullets, at a sixth of the original's CPU work. Cloth
-   tears in the first bullymong fight (7 and 9 times in two runs, by the report's count; no frame of it).
-   The pennants hang and blow on the JIT engine as well (1254 steps, no error).
-   Left: a frame of torn cloth and of a body walking into cloth (the solver's test shows both).
+2. Fluid particles on the GPU, colliding with the level, drawn by the game. Done 2026-12-22: the ice chips in
+   Claptrap's Place, beside the original's, on an RX 6700 XT, at an eighth of the original's CPU work; and
+   blood, whose particles act on each other, in the first bullymong fight: it runs over the snow, pools
+   and parts around stones. Moving bodies push particles, shown by the solver's test only.
+3. Cloth. Done 2026-12-22: the pennants in Claptrap's Place, beside the original's, hang, blow in the wind
+   and take bullets, at a sixth of the original's CPU work, and on the JIT engine too. The three banners in the
+   wrecked carriage by the first fight (tear factor 1.5) split where they are shot and hang by the strips, and
+   the character pushes them ahead when walking through, tearing them (107 tears in one run).
 4. Force fields pushing particles and cloth. Shown for particles 2026-12-22: the fields at a character's feet kick
    the ice chips it walks through. They push rigid bodies too, as the original's do, but none was
    pushed in the fight: the masks of the fields at the feet leave those bodies out. Left: a field pushing

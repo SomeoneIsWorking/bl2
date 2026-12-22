@@ -321,7 +321,9 @@ measurement can show. A step comes back 2.3 ms after it is handed over.
   are uploaded each step and push both. Nothing pushes back on the body. Moving triangle meshes are
   left out.
 - **Seen in the game**: the pennants hang and blow in the wind like the original's, and take bullets.
-  **Shown only by `gpu_solver_test`**: tearing, and a moving body against cloth or a particle.
+  Three banners tear when shot or walked through; they hang in the wrecked carriage at 20296 14401 6414
+  (`place_player.py PID 20440 14545 6400 225` stands in front of the middle one), and `LUCENT_DEBUG=physics` logs
+  where each tear is. **Shown only by `gpu_solver_test`**: a moving body against a particle.
 
 Standing beside the pennants for 15 s, one run each, `BL2_HOST_CPU=1`: all physics takes 41 M user
 instructions a second on the CPU, and retail PhysX 249 M.
