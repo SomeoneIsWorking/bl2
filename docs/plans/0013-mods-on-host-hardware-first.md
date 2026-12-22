@@ -42,8 +42,8 @@ working on real hardware before those emulation fixes continue.
   Class Select opens, and Windshear Waste runs (270 frames in 8.0 s at load 25). Save and Quit
   writes the save and Continue returns to the level.
 - Physics: the census of the exe's PhysX calls runs ([PhysX](../RE/physx.md#run-time-census)): 73
-  slots from boot to the first level. Next: a run with a fight and ragdolls, each slot matched to its
-  interface, the cooked mesh format, then the Jolt-backed replacement.
+  slots from boot to the first level, each named from PhysXCore's own method strings. Next: the
+  cooked mesh format, then the Jolt-backed replacement, widened by runs with fights and ragdolls.
 
 ## Done when
 

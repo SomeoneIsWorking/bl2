@@ -51,9 +51,8 @@ Globals: SDK `0x01aae060`, extension `0x01aae064`, cooking `0x01aae068`. Shutdow
 
 ## Call surface the exe uses directly
 
-Slots called through the three globals, from every function that reads them. Names follow the 2.8
-interface order and agree with each call's arguments and context; confirm against the 2.8.4
-headers or the run-time census before relying on a name.
+Slots called through the three globals, from every function that reads them. The SDK's names are
+PhysXCore's own ([slot names](#slot-names)); the cooking names follow the 2.8 interface order.
 
 | Interface | Slot | Name | Callers |
 |---|---|---|---|
@@ -63,9 +62,9 @@ headers or the run-time census before relying on a name.
 | | +0x14 | `releaseScene` | `FUN_00b41270` |
 | | +0x18, +0x1c | scene count, scene by index | `FUN_00b37940` |
 | | +0x20, +0x24 | create/release triangle mesh | `FUN_00b37300`, `FUN_00b3a5a0` |
-| | +0x30 | release (height field) | `FUN_00b3a5a0` |
-| | +0x3c, +0x40 | create/release convex mesh | `FUN_0095a010`, `FUN_0095a240`, `FUN_0095a4c0`, `FUN_0095a840`, `FUN_00b3a5a0` |
-| | +0x48, +0x4c | | `FUN_00b04480` |
+| | +0x2c, +0x30 | create/release height field | the call at `0x00b07cac`, `FUN_00b3a5a0` |
+| | +0x3c, +0x40 | create (from a stream)/release CCD skeleton | `FUN_0095a010`, `FUN_0095a240`, `FUN_0095a4c0`, `FUN_0095a840`, `FUN_00b3a5a0` |
+| | +0x48, +0x4c | create/release convex mesh | `FUN_00b04480` |
 | | +0x54, +0x58 | create/release cloth mesh | `FUN_00a81720`, `FUN_00b3a5a0` |
 | | +0x64, +0x68 | create/release soft-body mesh | `FUN_00b26be0`, `FUN_00b3a5a0` |
 | | +0x7c | | `FUN_00ab9f00` |
@@ -77,7 +76,7 @@ headers or the run-time census before relying on a name.
 | | +0x1c | `NxCookClothMesh` | `FUN_00a81720` |
 | | +0x20 | `NxCookSoftBodyMesh` | `FUN_00b26be0` |
 | `NxExtension` (type 2) | +0x0c, +0x10 | allocator wrapper, post-create | `FUN_00b1da80` |
-| | +0x14, +0x18, +0x1c | | `FUN_00b10420`, `FUN_00b11220`, `FUN_00b320a0`, `FUN_00b3a5a0` |
+| | +0x14, +0x18, +0x1c | cook, create, release convex mesh | `FUN_00b10420`, `FUN_00b11220`, `FUN_00b320a0`, `FUN_00b3a5a0` |
 
 The Linux build's PhysXExtensions sources include `ExtensionQuickLoad.cpp` and the RTTI name
 `NxExtensionQuickLoad`, so type 2 is likely the quick-load extension.
@@ -119,26 +118,37 @@ come before it.
 
 2026-12-22, on the host CPU: boot, main menu, Continue into Windshear Waste's opening with Claptrap,
 twice, Save and Quit each time. The exe called 73 slots. No fight, ragdoll, vehicle, cloth or fluid
-was in the run, so the set grows with those scenes. Names are not assigned yet: these are offsets
-in PhysXCore's own vtables, to be matched to interfaces from each caller's use (the log line gives the
-return addresses and the first call's arguments).
+was in the run, so the set grows with those scenes. The names come from the DLL (below); the log
+line also gives the return addresses and the first call's arguments.
 
-| Module, vtable RVA | Slots called (byte offset: calls) |
-|---|---|
-| PhysXCore `0x29b0b0` | +0x4: 1,932, +0x24: 15,840, +0x28: 7,840, +0x30: 7,840, +0x34: 8,000, +0x54: 32, +0x74: 24,684, +0xb4: 98, +0xb8: 98, +0xbc: 98, +0xc0: 98, +0xcc: 98, +0xe8: 15,680, +0xec: 15,680, +0x140: 7,840, +0x160: 98, +0x164: 98, +0x16c: 32,008 |
-| PhysXCore `0x2a2ee8` | +0x14: 3,827, +0x1c: 960, +0x20: 955, +0x24: 12, +0x28: 12, +0x90: 32, +0x98: 14, +0xa4: 12, +0xa8: 12, +0xcc: 63, +0xdc: 7, +0xe0: 7, +0xe4: 7, +0xe8: 7, +0x140: 32, +0x148: 3,827, +0x230: 7, +0x234: 3,827, +0x23c: 3,827 |
-| PhysXCore `0x29bde4` | +0x8: 1,178, +0xc: 589, +0x10: 1,178, +0x14: 1,178, +0x1c: 3,894 |
-| PhysXCore `0x290708` | +0x38: 7,840 |
-| PhysXCore `0x2a4ed4` | +0x4: 41, +0x18: 7,654 |
-| PhysXExtensions `0x1a778` | +0x14: 16, +0x18: 1,305, +0x1c: 1,304 |
-| PhysXCore `0x296678` | +0x4: 1,932 |
-| PhysXCore `0x29f9d0` | +0x8: 20, +0x10: 7, +0x14: 7, +0x20: 39, +0x24: 38, +0x2c: 188, +0x30: 136 |
-| PhysXCore `0x29ee30` | +0x4: 32, +0x14: 32, +0x1c: 32, +0x24: 32, +0x2c: 32, +0x34: 32, +0x3c: 32, +0x44: 32, +0x48: 32, +0x4c: 32, +0x54: 32 |
-| PhysXCore `0x2a3f08` | +0x40: 114 |
-| PhysXCore `0x292c40` | +0x40: 32 |
-| PhysXCore `0x29ccb8` | +0x20: 12, +0x60: 12 |
-| PhysXCore `0x2918a8` | +0x4c: 12 |
-| PhysXCooking `0x511a8` | +0x58: 1 |
+| PhysXCore vtable | Interface | Slots the exe called: calls |
+|---|---|---|
+| `0x29f9d0` | `NxPhysicsSDK` | setParameter +0x8: 20, createScene +0x10: 7, releaseScene +0x14: 7, createTriangleMesh +0x20: 39, releaseTriangleMesh +0x24: 38, createHeightField +0x2c: 188, releaseHeightField +0x30: 136 |
+| `0x2a2ee8` | `NxScene` | setGravity +0x14: 3,827, createActor +0x1c: 960, releaseActor +0x20: 955, createJoint +0x24: 12, releaseJoint +0x28: 12, createMaterial +0x90: 32, createCompartment +0x98: 14, setActorPairFlags +0xa4: 12, getActorPairFlags +0xa8: 12, setActorGroupPairFlags +0xcc: 63, setFilterOps +0xdc: 7, setFilterBool +0xe0: 7, setFilterConstant0/1 +0xe4/+0xe8: 7, getMaterialFromIndex +0x140: 32, setTiming +0x148: 3,827, isWritable +0x230: 7, simulate +0x234: 3,827, fetchResults +0x23c: 3,827 |
+| `0x29b0b0` | `NxActor` | getScene +0x4: 1,932, getGlobalPose +0x24: 15,840, getGlobalPosition +0x28: 7,840, getGlobalOrientationQuat +0x30: 7,840, moveGlobalPose +0x34: 8,000, setGroup +0x54: 32, isDynamic +0x74: 24,684, setMass +0xb4: 98, getMass +0xb8: 98, setMassSpaceInertiaTensor +0xbc: 98, getMassSpaceInertiaTensor +0xc0: 98, updateMassFromShapes +0xcc: 98, getLinearVelocity +0xe8: 15,680, getAngularVelocity +0xec: 15,680, isSleeping +0x140: 7,840, putToSleep +0x160: 98, raiseBodyFlag +0x164: 98, readBodyFlag +0x16c: 32,008 |
+| `0x29ee30` | `NxMaterial` | getMaterialIndex +0x4, setDynamicFriction +0x14, setStaticFriction +0x1c, setRestitution +0x24, setDynamicFrictionV +0x2c, setStaticFrictionV +0x34, setDirOfAnisotropy +0x3c, setFlags +0x44, getFlags +0x48, setFrictionCombineMode +0x4c, setRestitutionCombineMode +0x54: 32 each |
+| `0x29ccb8` | `NxD6Joint` | getState +0x20: 12, getScene +0x60: 12 |
+| `0x29bde4` | `NxConvexMesh` | getCount +0x8: 1,178, getFormat +0xc: 589, getBase +0x10: 1,178, getStride +0x14: 1,178, getReferenceCount +0x1c: 3,894 |
+| `0x2a3f08` | `NxTriangleMesh` | getReferenceCount +0x40: 114 |
+| `0x2a4ed4` | `NxCompartment` | getDeviceCode +0x4: 41, setTiming +0x18: 7,654 |
+| PhysXExtensions `0x1a778` | `NxExtensionQuickLoad` | cookConvexMesh +0x14: 16, createConvexMesh +0x18: 1,305, releaseConvexMesh +0x1c: 1,304 |
+
+Six more rows of the log (`0x290708`, `0x2918a8`, `0x292c40`, `0x296678`, and PhysXCooking `0x511a8`)
+are PhysXCore's inner objects, reached by a tail jump from the slots above, so the return address is
+still the exe's.
+
+The frozen-axis flags are `0x7e` and the kinematic flag `0x80`: `raiseBodyFlag(0x7e)` is what UE3 does
+to a dynamic actor queued for release, and the bones' update asks for `0x80` before it chooses
+between `moveGlobalPose` and `setGlobalPose` (`FUN_00ac46e0`).
+
+### Slot names
+
+PhysXCore hands its own method name (`NpActor::setMass`) to each write-lock check, and its getters are
+one or two instructions, so the DLL names its interfaces:
+`python3 tools/nx_slots.py PhysXCore.dll --vtable 0x29b0b0` lists any vtable. Without `--vtable` it
+lists every table; those of the `Np` classes are the interfaces the exe sees: `NxActor`, the shapes, the joints,
+`NxCloth` `0x2a6000`, `NxSoftBody` `0x2a6f58`, `NxFluid` `0x2a82a8`, `NxFluidEmitter` `0x2a8760`.
+UE3's own source order of calls agrees with every slot matched above.
 
 ## Why it is slow today
 

@@ -68,7 +68,7 @@ Statuses: ✅ re-verified · 🟡 re-partial (honest gap) · 🔬 in-progress ·
 - deps: boot.physx-init
 - evidence: BL2_NX_CENSUS run 2026-12-22: 73 of 10,358 slots called from boot to Windshear Waste (docs/RE/physx.md)
 - where: src/physics/nx_census.cpp
-- gap: no run with fights, ragdolls, vehicles, cloth or fluids; slots not yet matched to interface names
+- gap: no run with fights, ragdolls, vehicles, cloth or fluids
 - notes: 
 
 ### physics.cooked-format — PhysX 2.8.4 cooked mesh stream format read by createConvexMesh/createTriangleMesh
