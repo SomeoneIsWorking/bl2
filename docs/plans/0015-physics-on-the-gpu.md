@@ -14,32 +14,35 @@ not wanted: others have already done that with good performance.
 ## Where things stand
 
 `BL2_JOLT_PHYSICS=1` runs the game's rigid bodies and ragdolls over Jolt on the CPU
-([how](../RE/physx.md#the-jolt-replacement)). Fluids, cloth, soft bodies and force fields are not
-simulated. Those are the effects the original gives to an NVIDIA GPU through CUDA.
+([how](../RE/physx.md#the-jolt-replacement)). Fluid particles run
+[on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's. Cloth, soft bodies and force fields
+are not simulated.
 
 Jolt's rigid-body solver is CPU only, so that replacement is a stand-in, not the result. It gets no
 further features; its Nx layer (scenes, actors, shapes, joints, meshes read from the retail SDK) is
 what the GPU solver plugs into.
 
-## Design (first proposal, nothing built)
+## Design
 
 - One solver in compute shaders, on any vendor's GPU, for everything the game's scenes simulate:
   fluid particles and cloth first, because the original gives them to the GPU, then debris, loose
   junk and ragdolls.
-- PhysX 5 is ruled out: its GPU path needs CUDA. Jolt's compute layer (`Jolt/Compute`: Vulkan, Metal,
-  Direct3D 12) is the first candidate to run the shaders. It is in the revision we pin and has not
-  been tried here.
+- PhysX 5 is ruled out: its GPU path needs CUDA. Jolt's compute layer (`Jolt/Compute`) runs the shaders,
+  through Vulkan.
 - The game reads poses, particles and cloth vertices back from memory. Reading the previous step's
   results avoids waiting for the GPU, at the cost of a frame of delay, which not having to match PhysX
   leaves room for.
-- Static level geometry is uploaded once. Bodies the game moves itself are uploaded each step.
+- Static level geometry is uploaded where particles go, as they get there. Bodies the game moves itself are uploaded each step.
 
 ## Steps
 
 1. Find what the game asks for with PhysX effects on High. Done for fluids, 2026-12-22
    ([interface](../RE/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
    burst of chips, so a test scene is one shot away. Cloth and force fields are counted, not read.
-2. Fluid particles on the GPU, colliding with the level, drawn by the game.
+2. Fluid particles on the GPU, colliding with the level, drawn by the game. Shown 2026-12-22 with the ice
+   chips in Claptrap's Place, beside the original's, on an RX 6700 XT: an eighth of the original's CPU
+   work. Left: contact with moving bodies, force fields, and a fluid whose particles act on each other seen
+   in the game.
 3. Cloth.
 4. Rigid bodies and ragdolls.
 

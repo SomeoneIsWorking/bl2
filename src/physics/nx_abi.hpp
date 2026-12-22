@@ -141,6 +141,71 @@ inline constexpr std::uint32_t kFlags = 0x98;
 inline constexpr std::uint32_t kEnd = 0xa8;
 } // namespace pulley_desc
 
+namespace force_field_desc {
+inline constexpr std::uint32_t kKernel = 0x64;
+inline constexpr std::uint32_t kUserData = 0x84;
+} // namespace force_field_desc
+
+namespace fluid_desc {
+inline constexpr std::uint32_t kMaxParticles = 0x40;
+inline constexpr std::uint32_t kReserve = 0x44;
+inline constexpr std::uint32_t kRestParticlesPerMeter = 0x48;
+inline constexpr std::uint32_t kRestDensity = 0x4c;
+// These two are multiples of the rest distance; the first is for one step.
+inline constexpr std::uint32_t kMotionLimit = 0x54;
+inline constexpr std::uint32_t kCollisionDistance = 0x58;
+inline constexpr std::uint32_t kViscosity = 0x64;
+inline constexpr std::uint32_t kDamping = 0x6c;
+inline constexpr std::uint32_t kAcceleration = 0x74;
+// Against static shapes; the same three against dynamic ones follow at 0xa0.
+inline constexpr std::uint32_t kRestitution = 0x90;
+inline constexpr std::uint32_t kDynamicFriction = 0x94;
+inline constexpr std::uint32_t kStaticFriction = 0x98;
+inline constexpr std::uint32_t kSimulationMethod = 0xb4;
+inline constexpr std::uint32_t kCollisionMethod = 0xb8;
+inline constexpr std::uint32_t kGroup = 0xbc;
+inline constexpr std::uint32_t kGroupsMask = 0xc0;
+inline constexpr std::uint32_t kParticles = 0xd4; // an NxParticleData the SDK writes
+inline constexpr std::uint32_t kDeletedCount = 0x114;
+inline constexpr std::uint32_t kDeletedIds = 0x118;
+inline constexpr std::uint32_t kDeletedStride = 0x11c;
+inline constexpr std::uint32_t kCreatedCount = 0x124;
+inline constexpr std::uint32_t kCreatedIds = 0x128;
+inline constexpr std::uint32_t kCreatedStride = 0x12c;
+inline constexpr std::uint32_t kPackets = 0x134;
+inline constexpr std::uint32_t kPacketCount = 0x138;
+inline constexpr std::uint32_t kFlags = 0x13c;
+inline constexpr std::uint32_t kUserData = 0x140;
+} // namespace fluid_desc
+
+// NxParticleData: where the count is, the arrays, then their strides.
+namespace particle_data {
+inline constexpr std::uint32_t kCount = 0x00;
+inline constexpr std::uint32_t kPosition = 0x04;
+inline constexpr std::uint32_t kVelocity = 0x08;
+inline constexpr std::uint32_t kLife = 0x0c;
+inline constexpr std::uint32_t kDensity = 0x10;
+inline constexpr std::uint32_t kId = 0x14;
+inline constexpr std::uint32_t kFlags = 0x18;
+inline constexpr std::uint32_t kNormal = 0x1c;
+inline constexpr std::uint32_t kPositionStride = 0x20;
+inline constexpr std::uint32_t kVelocityStride = 0x24;
+inline constexpr std::uint32_t kLifeStride = 0x28;
+inline constexpr std::uint32_t kDensityStride = 0x2c;
+inline constexpr std::uint32_t kIdStride = 0x30;
+inline constexpr std::uint32_t kFlagsStride = 0x34;
+inline constexpr std::uint32_t kNormalStride = 0x38;
+} // namespace particle_data
+
+namespace particle_update {
+inline constexpr std::uint32_t kCount = 0x04;
+inline constexpr std::uint32_t kForces = 0x08;
+inline constexpr std::uint32_t kFlags = 0x0c;
+inline constexpr std::uint32_t kIds = 0x10;
+inline constexpr std::uint32_t kFlagsStride = 0x18;
+inline constexpr std::uint32_t kIdsStride = 0x1c;
+} // namespace particle_update
+
 // NxContactPair, handed to NxUserContactReport::onContactNotify.
 namespace contact_pair {
 inline constexpr std::uint32_t kActors = 0x00;
@@ -197,6 +262,7 @@ inline constexpr std::uint32_t kBodyFrozen = 0x7eu; // positions x, y, z, then r
 inline constexpr std::uint32_t kBodyKinematic = 0x80u;
 inline constexpr std::uint32_t kBodyEnergySleep = 0x800u; // rests by its energy, not its velocities
 
+inline constexpr std::uint32_t kShapeTrigger = 0x7u;
 inline constexpr std::uint32_t kShapeNoCollision = 0x10u;
 inline constexpr std::uint32_t kShapeNoResponse = 0x1000u;
 
@@ -211,6 +277,13 @@ inline constexpr std::uint32_t kJointCollides = 0x1u;
 inline constexpr std::uint32_t kDrivePositionType = 0x1u;
 inline constexpr std::uint32_t kDriveVelocityType = 0x2u;
 inline constexpr std::uint32_t kD6SlerpDrive = 0x1u;
+
+inline constexpr std::uint32_t kFluidNoGravity = 0x2u;
+inline constexpr std::uint32_t kFluidPriority = 0x20u;
+inline constexpr std::uint32_t kFluidNoInteraction = 2; // the simulation method; the others are SPH and mixed
+inline constexpr std::uint32_t kFluidMeetsStatic = 0x1u;
+inline constexpr std::uint32_t kParticleTouchesStatic = 0x1u;
+inline constexpr std::uint32_t kParticleDelete = 0x1u; // in an update
 
 // NxInterfaces' "software" device code.
 inline constexpr std::uint32_t kDeviceCpu = 0xffff0000;

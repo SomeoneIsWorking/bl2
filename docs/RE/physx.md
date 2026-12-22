@@ -191,8 +191,43 @@ only through these buffers, so there is no per-particle call.
 | +0x13c, +0x148 | flags, compartment | |
 
 After addParticles the exe reads the created count and IDs at once (`FUN_00c522a0`), so a replacement
-must fill those inside the call. `updateParticles` (+0x44) is called from `FUN_00c59210` with 8-byte
-records when updates are pending; this run did not reach it.
+must fill those inside the call. They are also read as already
+appended to the particles write data, at the old count. `removeAllParticles` is +0x18. `updateParticles`
+(+0x44) takes the force mode, the count, then the arrays of forces, flags and IDs with their strides; the
+exe deletes a particle with flag 1 (`0x00c3d5a0`).
+
+The exe does not check what createForceField returns, so with effects on High the force field, its
+include shape group (`0x29e04c`) and the linear kernel (`0x29da50`) must exist.
+
+### What the ice chips cost the original
+
+2026-12-22, `BL2_HOST_CPU=1`, effects on High: PhysX runs 24.0 M user instructions a second standing
+still. Nine shots at the ice in 20 s, three at a time, take it to a mean of 121 M and a peak of 172 M, 92 M
+of the mean on one fluid thread. Most chips settle within a second; the settled ones stay and pile up from
+shot to shot.
+
+### Particles on the GPU
+
+With `BL2_JOLT_PHYSICS=1` the scene's fluids are ours. `NxParticles` keeps which particles there are and
+answers the game; `ParticleSolver` moves them in Vulkan compute shaders (`src/physics/shaders`) through
+Jolt's compute layer, on a thread of its own. The game gets the last step that has come back and never
+waits for the GPU.
+
+- **Level**: `LevelBricks` cuts the fixed shapes into 1 m cubes of triangles, each made when a particle
+  comes near it. A particle in a cube the GPU does not have yet is held where it is.
+- **Contact**: the path of each step is tested against the cube's triangles, then the particle keeps its
+  radius from them. Restitution and friction are the descriptor's.
+- **Rest**: when every particle lies still, no step is run.
+- **Interacting fluids** (methods 1 and 4) push each other by their crowding, not by PhysX's own formula.
+  No scene in the game has shown one yet.
+- **Not done**: particles pass through moving bodies, are not pushed by them or by force fields, and
+  forces given to updateParticles are ignored.
+- `particle_solver_test` runs the solver against scenes with known answers.
+
+The same nine shots, one run each on a machine shared with other work: all physics, rigid bodies included,
+takes a mean of 14 M user instructions a second on the CPU. The process kept the GPU busy for 120 ms of
+each second, and for 152 ms with the original, so the solver's own share is below what this
+measurement can show. A step comes back 2.3 ms after it is handed over.
 
 ## The Jolt replacement
 
@@ -223,8 +258,8 @@ and the offset.
   and collides when any bit is left, so one side listing the other's channel is enough.
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
   returns one goes through a few bytes of guest code that load it from EAX.
-- **Not simulated**, logged once when asked for: wheel shapes, cloth, fluids, soft bodies, force
-  fields. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+- **Not simulated**, logged once when asked for: wheel shapes, cloth, soft bodies, force
+  fields. Fluids are, [on the GPU](#particles-on-the-gpu). **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 

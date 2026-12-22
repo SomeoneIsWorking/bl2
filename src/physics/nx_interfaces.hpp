@@ -21,6 +21,10 @@ struct NxModule::Interfaces {
   NxInterface d6;
   NxInterface material;
   NxInterface compartment;
+  NxInterface fluid;
+  NxInterface force_field;
+  NxInterface force_field_shapes;
+  NxInterface linear_kernel;
 
   [[nodiscard]] NxInterface &shape(nx::ShapeType type);
 };

@@ -1,5 +1,8 @@
 #include "physics/nx_contacts.hpp"
+#include "physics/nx_fluids.hpp"
+#include "physics/nx_force_fields.hpp"
 #include "physics/nx_interfaces.hpp"
+#include "physics/nx_particles.hpp"
 
 #include <lucent/log.h>
 
@@ -215,6 +218,9 @@ void get_timing(NxCall &call) {
 void simulate(NxCall &call) {
   auto &world = call.self<NxWorld>();
   world.simulate(call.real(0));
+  if (world.particles != nullptr) {
+    world.particles->step(call.real(0));
+  }
   world.results_pending = true;
 }
 bool check_results(NxCall &call) {
@@ -230,6 +236,7 @@ bool fetch_results(NxCall &call) {
   }
   report_contacts(call, world);
   report_broken_joints(call, world);
+  report_fluids(call, world);
   return true;
 }
 
@@ -255,20 +262,12 @@ std::uint32_t get_contact_report(NxCall &call) {
 }
 
 // The game copes without these: it checks what it is given.
-std::uint32_t create_fluid(NxCall &call) {
-  call.module.not_simulated("a fluid");
-  return 0;
-}
 std::uint32_t create_cloth(NxCall &call) {
   call.module.not_simulated("a cloth");
   return 0;
 }
 std::uint32_t create_soft_body(NxCall &call) {
   call.module.not_simulated("a soft body");
-  return 0;
-}
-std::uint32_t create_force_field(NxCall &call) {
-  call.module.not_simulated("a force field");
   return 0;
 }
 std::uint32_t create_effector(NxCall &call) {
@@ -288,7 +287,10 @@ std::vector<NxSlot> scene_slots() {
       slot<release_joint>(0x28, "releaseJoint", 1),
       slot<create_effector>(0x2c, "createSpringAndDamperEffector", 1),
       slot<create_force_field>(0x38, "createForceField", 1),
-      slot<none>(0x40, "getNbForceFields"),
+      slot<release_force_field>(0x3c, "releaseForceField", 1),
+      slot<force_field_count>(0x40, "getNbForceFields"),
+      slot<create_linear_kernel>(0x48, "createForceFieldLinearKernel", 1),
+      slot<release_linear_kernel>(0x4c, "releaseForceFieldLinearKernel", 1),
       slot<create_material>(0x90, "createMaterial", 1),
       slot<release_material>(0x94, "releaseMaterial", 1),
       slot<create_compartment>(0x98, "createCompartment", 1),
@@ -304,7 +306,8 @@ std::vector<NxSlot> scene_slots() {
       slot<set_contact_report>(0x19c, "setUserContactReport", 1),
       slot<get_contact_report>(0x1a0, "getUserContactReport"),
       slot<create_fluid>(0x1fc, "createFluid", 1),
-      slot<none>(0x204, "getNbFluids"),
+      slot<release_fluid>(0x200, "releaseFluid", 1),
+      slot<fluid_count>(0x204, "getNbFluids"),
       slot<create_cloth>(0x210, "createCloth", 1),
       slot<none>(0x218, "getNbCloths"),
       slot<create_soft_body>(0x220, "createSoftBody", 1),

@@ -1,0 +1,22 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "particles.glsl"
+// Each interacting particle joins its cell's list.
+layout(local_size_x = 64) in;
+layout(std430) readonly buffer FluidList { Fluid list[]; } gFluids;
+layout(std430) readonly buffer ParticleList { Particle list[]; } gParticles;
+layout(std430) buffer HeadList { uint list[]; } gHeads;
+layout(std430) writeonly buffer LinkList { Link list[]; } gLinks;
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= gStep.particles || gParticles.list[i].fluid == kDead) {
+    return;
+  }
+  Particle p = gParticles.list[i];
+  float reach = gFluids.list[p.fluid].reach;
+  if (reach > 0) {
+    ivec3 cell = ivec3(floor(p.position / reach));
+    gLinks.list[i] = Link(cell, atomicExchange(gHeads.list[cell_of(cell, p.fluid)], i));
+  }
+}

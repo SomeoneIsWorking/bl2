@@ -70,6 +70,11 @@ void GuestValues::bytes(std::uint32_t address, std::span<std::uint8_t> out) cons
   }
 }
 
+void GuestValues::put_bytes(std::uint32_t address, std::span<const std::uint8_t> bytes) const {
+  if (!space_.write(address, bytes)) {
+    unmapped(address);
+  }
+}
 void GuestValues::put_word(std::uint32_t address, std::uint32_t value) const {
   store(space_, address, value);
 }

@@ -1,6 +1,8 @@
 #include "physics/nx_module.hpp"
 
+#include "physics/nx_force_fields.hpp"
 #include "physics/nx_interfaces.hpp"
+#include "physics/nx_particles.hpp"
 #include "title/guest_frame.hpp"
 
 #include <lucent/log.h>
@@ -68,7 +70,11 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
                                  .joint = {"joint", 40, {joint_slots()}},
                                  .d6 = {"d6-joint", 32, {joint_slots(), d6_slots()}},
                                  .material = {"material", 23, {material_slots()}},
-                                 .compartment = {"compartment", 14, {compartment_slots()}}}) {
+                                 .compartment = {"compartment", 14, {compartment_slots()}},
+                                 .fluid = {"fluid", 81, {fluid_slots()}},
+                                 .force_field = {"force-field", 36, {force_field_slots()}},
+                                 .force_field_shapes = {"force-field-shapes", 13, {force_field_shapes_slots()}},
+                                 .linear_kernel = {"linear-kernel", 29, {linear_kernel_slots()}}}) {
   Interfaces &all = *interfaces_;
   for (const NxInterface *interface : {&all.sdk,
                                        &all.scene,
@@ -84,7 +90,11 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
                                        &all.joint,
                                        &all.d6,
                                        &all.material,
-                                       &all.compartment}) {
+                                       &all.compartment,
+                                       &all.fluid,
+                                       &all.force_field,
+                                       &all.force_field_shapes,
+                                       &all.linear_kernel}) {
     interface->add_to(catalog);
   }
 }
@@ -292,6 +302,18 @@ void NxModule::release_scene(NxCall &call) {
   while (!world.actors.empty()) {
     module.release_actor(call.process, *world.actors.back());
   }
+  if (world.particles != nullptr) {
+    for (NxFluid *fluid : std::vector(world.particles->fluids())) {
+      if (fluid != nullptr) {
+        world.particles->remove(*fluid);
+        module.release(call.process, *fluid);
+      }
+    }
+    world.particles->report();
+  }
+  while (!world.force_fields.empty()) {
+    let_go_force_field(module, call.process, *world.force_fields.back());
+  }
   for (NxMaterial *material : world.materials) {
     if (material != nullptr) {
       module.release(call.process, *material);
@@ -309,6 +331,9 @@ void NxModule::report() const {
   for (const auto &[address, object] : objects_) {
     if (const auto *world = dynamic_cast<const NxWorld *>(object.get())) {
       all.add(world->tally());
+      if (world->particles != nullptr) {
+        world->particles->report();
+      }
     }
   }
   lucent::info("physics",

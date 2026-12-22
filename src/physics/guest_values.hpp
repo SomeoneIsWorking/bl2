@@ -55,6 +55,7 @@ public:
   void put_vec3(std::uint32_t address, JPH::Vec3Arg value) const;
   void put_quat(std::uint32_t address, JPH::QuatArg value) const;
   void put_rotation(std::uint32_t address, JPH::QuatArg value) const;
+  void put_bytes(std::uint32_t address, std::span<const std::uint8_t> bytes) const;
   void put_pose(std::uint32_t address, const Pose &value) const;
 
 private:

@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <span>
@@ -19,6 +20,9 @@
 #include <vector>
 
 namespace bl2::physics {
+
+class NxParticles;
+struct NxForceField;
 
 // NxFilterOp.
 enum class FilterOp : std::uint8_t { kAnd, kOr, kXor, kNand, kNor, kNxor, kSwapAnd };
@@ -120,6 +124,7 @@ public:
   [[nodiscard]] JPH::BodyInterface &bodies() {
     return system_.GetBodyInterfaceNoLock();
   }
+  [[nodiscard]] NxActor &actor_at(const JPH::BodyID &body);
   // The shape of `actor` a sub-shape of its body belongs to.
   [[nodiscard]] static NxShape &shape_at(const NxActor &actor, const JPH::SubShapeID &sub_shape);
   [[nodiscard]] const NxMaterial &material_at(const NxShape &shape, const JPH::SubShapeID &sub_shape) const;
@@ -128,9 +133,11 @@ public:
   std::vector<NxJoint *> joints;
   std::vector<NxMaterial *> materials; // by index; null once released
   std::vector<NxCompartment *> compartments;
+  std::vector<NxForceField *> force_fields;
   std::uint32_t user_notify = 0;
   std::uint32_t contact_report = 0;
-  bool results_pending = false; // simulate() ran and fetchResults has not
+  std::unique_ptr<NxParticles> particles; // made for the scene's first fluid
+  bool results_pending = false;           // simulate() ran and fetchResults has not
 
 private:
   class ActorFilter;
@@ -154,6 +161,8 @@ private:
                           JPH::ContactSettings &settings) override;
   void
   touch(const JPH::Body &a, const JPH::Body &b, const JPH::ContactManifold &manifold, JPH::ContactSettings &settings);
+  // Particles look at the level again where a fixed actor came, went or moved.
+  void level_changed(const NxActor &actor);
   void find_broken_joints(float step);
   void report_motion() const;
 

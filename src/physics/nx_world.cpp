@@ -1,6 +1,7 @@
 #include "physics/nx_world.hpp"
 
 #include "physics/jolt_runtime.hpp"
+#include "physics/nx_particles.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
@@ -291,6 +292,7 @@ void NxWorld::add(NxActor &actor, const Pose &pose) {
   actor.in_scene = true;
   tally_.simulated += settings.mMotionType == JPH::EMotionType::Dynamic ? 1 : 0;
   actors.push_back(&actor);
+  level_changed(actor);
   ++added_since_step_;
 }
 
@@ -310,6 +312,7 @@ void NxWorld::remove(NxActor &actor) {
     if (actor.body->IsDynamic() && actor.body->GetLinearVelocity().Length() > kFallingSpeed) {
       ++tally_.lost;
     }
+    level_changed(actor);
     filter_->vacate(actor.body->GetCollisionGroup().GetGroupID());
     bodies().RemoveBody(actor.body->GetID());
     bodies().DestroyBody(actor.body->GetID());
@@ -328,8 +331,10 @@ void NxWorld::remove(NxActor &actor) {
 }
 
 void NxWorld::refresh_shapes(NxActor &actor) {
+  level_changed(actor);
   actor.geometry = joined(actor);
   bodies().SetShape(actor.body->GetID(), weighted(actor), false, JPH::EActivation::DontActivate);
+  level_changed(actor);
 }
 
 bool NxWorld::mass_from_shapes(NxActor &actor, MassWanted wanted) {
@@ -385,12 +390,24 @@ void NxWorld::refresh_flags(NxActor &actor) {
 }
 
 void NxWorld::teleport(NxActor &actor, const Pose &pose) {
+  level_changed(actor);
   actor.has_target = false;
   bodies().SetPositionAndRotation(actor.body->GetID(),
                                   JPH::RVec3(pose.position),
                                   pose.rotation,
                                   actor.dynamic && !actor.kinematic() ? JPH::EActivation::Activate
                                                                       : JPH::EActivation::DontActivate);
+  level_changed(actor);
+}
+
+void NxWorld::level_changed(const NxActor &actor) {
+  if (particles != nullptr && !actor.dynamic) {
+    particles->level_changed(actor.body->GetWorldSpaceBounds());
+  }
+}
+
+NxActor &NxWorld::actor_at(const JPH::BodyID &body) {
+  return actor_of(*system_.GetBodyLockInterfaceNoLock().TryGetBody(body));
 }
 
 void NxWorld::wake(NxActor &actor) {

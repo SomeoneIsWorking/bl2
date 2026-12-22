@@ -42,6 +42,53 @@ add_subdirectory("${BL2_JOLT_DIR}/Build" "${CMAKE_BINARY_DIR}/jolt" EXCLUDE_FROM
 get_target_property(jolt_includes Jolt INTERFACE_INCLUDE_DIRECTORIES)
 set_target_properties(Jolt PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${jolt_includes}")
 
+# The GPU particle solver: its shaders as SPIR-V in a header, and Jolt's Vulkan compute layer. Jolt's own switch for
+# that layer also builds its hair shaders, into its source tree, so its sources are compiled here instead.
+find_path(BL2_VULKAN_INCLUDE_DIR vulkan/vulkan.h)
+find_program(BL2_GLSLANG glslangValidator)
+if(NOT BL2_VULKAN_INCLUDE_DIR OR NOT BL2_GLSLANG)
+  message(FATAL_ERROR "The Vulkan headers and glslangValidator are required: sudo dnf install vulkan-headers glslang "
+                      "(Fedora) or sudo apt install libvulkan-dev glslang-tools (Debian/Ubuntu).")
+endif()
+set(shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/physics/shaders")
+set(generated_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
+foreach(shader particles_apply particles_clear particles_grid particles_density particles_move)
+  add_custom_command(
+    OUTPUT "${generated_dir}/${shader}.spv"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated_dir}"
+    # Vulkan 1.0's SPIR-V marks storage buffers the way Jolt's reader of the bindings expects.
+    COMMAND "${BL2_GLSLANG}" --quiet --target-env vulkan1.0 --auto-map-bindings "-I${shader_dir}" -V
+            "${shader_dir}/${shader}.comp" -o "${generated_dir}/${shader}.spv"
+    DEPENDS "${shader_dir}/${shader}.comp" "${shader_dir}/particles.glsl"
+    VERBATIM)
+  list(APPEND particle_spirv "${generated_dir}/${shader}.spv")
+endforeach()
+list(JOIN particle_spirv "," particle_spirv_list)
+add_custom_command(
+  OUTPUT "${generated_dir}/particle_shaders.hpp"
+  COMMAND "${CMAKE_COMMAND}" "-DSHADERS=${particle_spirv_list}" "-DOUTPUT=${generated_dir}/particle_shaders.hpp"
+          -P "${shader_dir}/embed.cmake"
+  DEPENDS ${particle_spirv} "${shader_dir}/embed.cmake"
+  VERBATIM)
+set(jolt_vulkan "${BL2_JOLT_DIR}/Jolt/Compute/VK")
+add_library(bl2particles STATIC
+  src/physics/particle_solver.cpp
+  "${generated_dir}/particle_shaders.hpp"
+  "${jolt_vulkan}/ComputeBufferVK.cpp"
+  "${jolt_vulkan}/ComputeQueueVK.cpp"
+  "${jolt_vulkan}/ComputeShaderVK.cpp"
+  "${jolt_vulkan}/ComputeSystemVK.cpp"
+  "${jolt_vulkan}/ComputeSystemVKImpl.cpp"
+  "${jolt_vulkan}/ComputeSystemVKWithAllocator.cpp")
+target_include_directories(bl2particles PUBLIC src PRIVATE "${generated_dir}")
+target_include_directories(bl2particles SYSTEM PRIVATE "${BL2_VULKAN_INCLUDE_DIR}")
+target_compile_definitions(bl2particles PRIVATE JPH_USE_VK)
+target_link_libraries(bl2particles PUBLIC Jolt PRIVATE lucent::lucent)
+
+# The solver against scenes with known answers; needs a GPU. `cmake --build build/agent --target particle_solver_test`.
+add_executable(particle_solver_test EXCLUDE_FROM_ALL tests/particle_solver_test.cpp)
+target_link_libraries(particle_solver_test PRIVATE bl2particles)
+
 add_executable(bl2native
   src/app/main.cpp
   src/config/run_config.cpp
@@ -49,16 +96,20 @@ add_executable(bl2native
   src/image/png_image.cpp
   src/physics/guest_values.cpp
   src/physics/jolt_runtime.cpp
+  src/physics/level_bricks.cpp
   src/physics/nx_actor_slots.cpp
   src/physics/nx_body_slots.cpp
   src/physics/nx_census.cpp
   src/physics/nx_contacts.cpp
   src/physics/nx_filter_slots.cpp
+  src/physics/nx_fluid_slots.cpp
+  src/physics/nx_force_field_slots.cpp
   src/physics/nx_geometry.cpp
   src/physics/nx_joint_slots.cpp
   src/physics/nx_joints.cpp
   src/physics/nx_material_slots.cpp
   src/physics/nx_module.cpp
+  src/physics/nx_particles.cpp
   src/physics/nx_scene_slots.cpp
   src/physics/nx_shape_slots.cpp
   src/physics/nx_slots.cpp
@@ -78,7 +129,7 @@ add_executable(bl2native
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
-target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9 Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9 bl2particles Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()
