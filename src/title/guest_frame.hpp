@@ -1,7 +1,7 @@
 #pragma once
 
 #include "win32guest/abi/guest_call.hpp"
-#include "win32guest/memory/address_space.hpp"
+#include "win32guest/process/process.hpp"
 
 #include <cstdint>
 
@@ -11,7 +11,7 @@ namespace bl2::title {
 // `push ebp; mov ebp, esp` and continues at the instruction after it. Throws std::runtime_error when
 // the function does not start with those bytes or the guest stack is unwritable.
 void continue_past_frame_setup(win32guest::abi::GuestCall &call,
-                               win32guest::memory::AddressSpace &memory,
+                               win32guest::process::Process &process,
                                std::uint32_t function);
 
 } // namespace bl2::title

@@ -78,6 +78,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     throw std::invalid_argument("set BL2_GUEST_SYSTEM32; `uv run --frozen python tools/build.py --run` prepares it");
   }
   config.hidden_windows = read_flag(config, "BL2_HIDDEN_WINDOW");
+  config.host_cpu = read_flag(config, "BL2_HOST_CPU");
   config.profile_blocks = read_flag(config, "BL2_PROFILE");
   config.perf_map = read_flag(config, "BL2_PERF_MAP");
   config.retail_movies = read_flag(config, "BL2_RETAIL_MOVIES");

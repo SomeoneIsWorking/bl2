@@ -60,7 +60,7 @@ win32guest::process::GuestOverride call_trace_override(std::uint32_t address) {
                   }
                 }
                 lucent::info("trace", "{}", line);
-                continue_past_frame_setup(call, memory, address);
+                continue_past_frame_setup(call, process, address);
               },
           .stdcall_arguments = 0};
 }

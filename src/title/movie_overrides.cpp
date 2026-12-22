@@ -28,7 +28,7 @@ void play_movie(win32guest::abi::GuestCall &call, win32guest::process::Process &
     }
     lucent::info("movie", "play mode {:#x} leaves skipping to SkippableMovies", mode);
   }
-  continue_past_frame_setup(call, memory, kGameThreadPlayMovie);
+  continue_past_frame_setup(call, process, kGameThreadPlayMovie);
 }
 
 } // namespace

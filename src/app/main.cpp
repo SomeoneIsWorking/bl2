@@ -59,6 +59,8 @@ int run(std::span<char *const> arguments) {
     if (!config.log_file.empty()) {
       options.audio_dump_directory = config.log_file.parent_path();
     }
+    options.execution =
+        config.host_cpu ? win32guest::process::Execution::kHostCpu : win32guest::process::Execution::kTranslated;
     options.profile_blocks = config.profile_blocks;
     options.perf_map = config.perf_map;
     options.arguments = std::string(bl2::title::kBootArguments);

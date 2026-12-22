@@ -1,7 +1,7 @@
 ---
 id: 0013
 title: Prove the mods on host hardware before more emulation work
-status: planned
+status: in-progress
 created: 2026-12-21
 ---
 
@@ -29,6 +29,17 @@ working on real hardware before those emulation fixes continue.
 - Physics: the game's PhysX 2.8.4 (`PhysXCore`, `PhysXCooking` loaded through `PhysXLoader`) is
   replaced by the Jolt-backed implementation of the `Nx` API the game calls, measured against
   retail PhysX on the same scenes.
+
+## Progress
+
+- 2026-12-22, boot to menu: `BL2_HOST_CPU=1` runs the game's code on the host processor
+  (win32-guest's `Execution::kHostCpu`, f7b840a). Hidden, with no key pressed, the retail game reaches
+  the main menu, Options and the Quit dialog draw, and Quit ends with the run-end report:
+  `UObject::ProcessEvent`'s override, the same code the JIT calls, ran 64,364 times. The menu
+  presented 231 frames in 5.0 s with the machine at load 35. The JIT boot on the same build still
+  reaches the menu and quits. Not yet judged on screen by the user, and no level has been loaded this way.
+- Physics: not started. First the census of the Nx calls (docs/RE/physx.md, `physics.nx-census`),
+  then the Jolt-backed replacement.
 
 ## Done when
 

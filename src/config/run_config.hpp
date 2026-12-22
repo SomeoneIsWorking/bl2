@@ -22,6 +22,8 @@ struct RunConfig {
   std::filesystem::path bug_reports;
   // Windows stay unmapped while the guest sees them shown (`BL2_HIDDEN_WINDOW`): how tools run.
   bool hidden_windows = false;
+  // The host processor runs the game's code itself, in place of x86port's JIT (`BL2_HOST_CPU`; plan 0013).
+  bool host_cpu = false;
   // The JIT counts guest block entries and the run end logs the hottest (`BL2_PROFILE`).
   bool profile_blocks = false;
   // The JIT writes /tmp/perf-<pid>.map, so perf charges translated code to guest blocks (`BL2_PERF_MAP`).
@@ -58,7 +60,7 @@ struct RunConfig {
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
-// `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
+// `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_RETAIL_MOVIES`; `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
 // `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the
 // user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
 // variable, std::runtime_error when the profile cannot be made.

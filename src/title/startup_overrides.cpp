@@ -42,7 +42,7 @@ public:
       step_ = Step::kDone;
       begin_startup(process, call.thread_id());
     }
-    continue_past_frame_setup(call, memory, kProcessEvent);
+    continue_past_frame_setup(call, process, kProcessEvent);
   }
 
 private:
