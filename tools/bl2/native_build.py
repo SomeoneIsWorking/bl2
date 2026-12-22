@@ -53,6 +53,7 @@ def build(tree_name: str) -> Path:
         f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
         f"-DBL2_LUCENT_DIR={shared['lucent']}",
         f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
+        f"-DBL2_JOLT_DIR={shared['jolt']}",
         f"-DCMAKE_PREFIX_PATH={dxvk}",
     ]
     if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:

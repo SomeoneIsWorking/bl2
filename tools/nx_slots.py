@@ -104,6 +104,14 @@ def function_ends(image: Image, starts: list[int]) -> dict[int, int]:
     return ends
 
 
+def arguments(image: Image, start: int, end: int) -> str:
+    """The dwords the function pops on return; `?` for one that ends in a jump to another function."""
+    code = image.data[image.offset(start) : image.offset(start) + end - start].rstrip(b"\xcc")
+    if len(code) >= 3 and code[-3] == 0xC2 and code[-1] == 0:
+        return str(code[-2] // 4)
+    return "0" if code[-1:] == b"\xc3" else "?"
+
+
 def shape(image: Image, start: int, end: int) -> str:
     """What a short function does, disassembled, for the slots that report no name."""
     if end - start > 48:
@@ -143,7 +151,8 @@ def main() -> None:
         print(f"{start:#x} {owner}: {len(slots)} slots, {sum(bool(n) for n in found)} named")
         if detailed:
             for i, (function, slot) in enumerate(zip(slots, found)):
-                print(f"  +{i * 4:#05x} {function:#x} {', '.join(slot) or shape(image, function, ends[function])}")
+                popped = arguments(image, function, ends[function])
+                print(f"  +{i * 4:#05x} {function:#x} ({popped}) {', '.join(slot) or shape(image, function, ends[function])}")
 
 
 if __name__ == "__main__":

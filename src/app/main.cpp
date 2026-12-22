@@ -1,6 +1,7 @@
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
 #include "physics/nx_census.hpp"
+#include "physics/nx_module.hpp"
 #include "report/bug_reports.hpp"
 #include "steam/app_manifest.hpp"
 #include "steam/steam_api_services.hpp"
@@ -83,6 +84,13 @@ int run(std::span<char *const> arguments) {
       options.extensions.push_back(std::move(counting));
       options.overrides.push_back(bl2::physics::NxCensus::install_override());
     }
+    const bl2::physics::NxModule *physics = nullptr;
+    if (config.jolt_physics) {
+      auto module = std::make_unique<bl2::physics::NxModule>(catalog);
+      physics = module.get();
+      options.extensions.push_back(std::move(module));
+      options.overrides.push_back(bl2::physics::NxModule::install_override());
+    }
     for (const std::uint32_t address : config.trace_calls) {
       options.overrides.push_back(bl2::title::call_trace_override(address));
     }
@@ -100,6 +108,9 @@ int run(std::span<char *const> arguments) {
       process.code().report();
       if (census != nullptr) {
         census->report();
+      }
+      if (physics != nullptr) {
+        physics->report();
       }
     };
     try {

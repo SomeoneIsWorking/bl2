@@ -127,7 +127,7 @@ line also gives the return addresses and the first call's arguments.
 | `0x2a2ee8` | `NxScene` | setGravity +0x14: 3,827, createActor +0x1c: 960, releaseActor +0x20: 955, createJoint +0x24: 12, releaseJoint +0x28: 12, createMaterial +0x90: 32, createCompartment +0x98: 14, setActorPairFlags +0xa4: 12, getActorPairFlags +0xa8: 12, setActorGroupPairFlags +0xcc: 63, setFilterOps +0xdc: 7, setFilterBool +0xe0: 7, setFilterConstant0/1 +0xe4/+0xe8: 7, getMaterialFromIndex +0x140: 32, setTiming +0x148: 3,827, isWritable +0x230: 7, simulate +0x234: 3,827, fetchResults +0x23c: 3,827 |
 | `0x29b0b0` | `NxActor` | getScene +0x4: 1,932, getGlobalPose +0x24: 15,840, getGlobalPosition +0x28: 7,840, getGlobalOrientationQuat +0x30: 7,840, moveGlobalPose +0x34: 8,000, setGroup +0x54: 32, isDynamic +0x74: 24,684, setMass +0xb4: 98, getMass +0xb8: 98, setMassSpaceInertiaTensor +0xbc: 98, getMassSpaceInertiaTensor +0xc0: 98, updateMassFromShapes +0xcc: 98, getLinearVelocity +0xe8: 15,680, getAngularVelocity +0xec: 15,680, isSleeping +0x140: 7,840, putToSleep +0x160: 98, raiseBodyFlag +0x164: 98, readBodyFlag +0x16c: 32,008 |
 | `0x29ee30` | `NxMaterial` | getMaterialIndex +0x4, setDynamicFriction +0x14, setStaticFriction +0x1c, setRestitution +0x24, setDynamicFrictionV +0x2c, setStaticFrictionV +0x34, setDirOfAnisotropy +0x3c, setFlags +0x44, getFlags +0x48, setFrictionCombineMode +0x4c, setRestitutionCombineMode +0x54: 32 each |
-| `0x29ccb8` | `NxD6Joint` | getState +0x20: 12, getScene +0x60: 12 |
+| `0x29ccb8` | `NxD6Joint` | getBreakable +0x20: 12, getScene +0x60: 12 |
 | `0x29bde4` | `NxConvexMesh` | getCount +0x8: 1,178, getFormat +0xc: 589, getBase +0x10: 1,178, getStride +0x14: 1,178, getReferenceCount +0x1c: 3,894 |
 | `0x2a3f08` | `NxTriangleMesh` | getReferenceCount +0x40: 114 |
 | `0x2a4ed4` | `NxCompartment` | getDeviceCode +0x4: 41, setTiming +0x18: 7,654 |
@@ -149,6 +149,32 @@ one or two instructions, so the DLL names its interfaces:
 lists every table; those of the `Np` classes are the interfaces the exe sees: `NxActor`, the shapes, the joints,
 `NxCloth` `0x2a6000`, `NxSoftBody` `0x2a6f58`, `NxFluid` `0x2a82a8`, `NxFluidEmitter` `0x2a8760`.
 UE3's own source order of calls agrees with every slot matched above.
+
+## The Jolt replacement
+
+`BL2_JOLT_PHYSICS=1` (`physics::NxModule`) keeps the retail SDK object, cooking and meshes and
+replaces what `NxPhysicsSDK::createScene` returns: just before the exe makes its first scene
+(`0x00b3a0a0`) the SDK's vtable slots `+0x10` and `+0x14` are pointed at host services. The SDK is
+`*(0x01aae060)`. Everything in the scene is ours: a guest object is its vtable, the two words the
+game keeps for itself and a spare one. A slot nothing implements ends the run naming the interface
+and the offset.
+
+- **Meshes** are read through the retail objects' own accessors, so no cooked format is parsed.
+  `NxConvexMesh` and `NxTriangleMesh` share getCount `+0x8`, getBase `+0x10`, getStride `+0x14`, each
+  taking (submesh, array) with array 0 the triangles and 1 the vertices. The game polls
+  getReferenceCount before it releases a mesh, height fields included, and that count is the word at
+  mesh `+0x4`, which our shapes raise and lower.
+- **Height fields** (188 terrain patches in Windshear Waste) have 4-byte samples: height as i16,
+  then a material for each of the cell's triangles, the first one's top bit choosing the diagonal.
+  A hidden patch is one whose every sample carries the shape's hole material.
+- **Collision filter**: each scene combines the two shapes' 128-bit masks with OR, OR and SWAP_AND
+  and collides when any bit is left, so one side listing the other's channel is enough.
+- **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
+  returns one goes through a few bytes of guest code that load it from EAX.
+- **Not simulated**, logged once when asked for: wheel shapes, cloth, fluids, soft bodies, force
+  fields. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+  (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
+  applied, contact forces are estimated before the solver runs.
 
 ## Why it is slow today
 

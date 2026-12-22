@@ -31,6 +31,9 @@ struct RunConfig {
   // The run counts the exe's calls into PhysX by vtable slot and logs them at its end
   // (`BL2_NX_CENSUS`, physics::NxCensus).
   bool nx_census = false;
+  // The game's PhysX scenes run over Jolt in place of its own PhysXCore (`BL2_JOLT_PHYSICS`, physics::NxModule;
+  // plan 0013).
+  bool jolt_physics = false;
   // The game decides which movies a key skips, without the port's override (`BL2_RETAIL_MOVIES`): the
   // retail behaviour, for comparison.
   bool retail_movies = false;
@@ -63,10 +66,10 @@ struct RunConfig {
 
 // The one reader of the command line and environment: `--exe PATH` and `-- GAME-ARGUMENTS`; else `GAME_PC_DIR` joined
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
-// `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_RETAIL_MOVIES`; `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
-// `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the
-// user-data directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing
-// variable, std::runtime_error when the profile cannot be made.
+// `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_JOLT_PHYSICS`; `BL2_RETAIL_MOVIES`;
+// `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`; `BL2_RETAIL_PRESS_START`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`;
+// the guest profile under the user-data directory, created here. Throws std::invalid_argument with the usage on a bad
+// command line or a missing variable, std::runtime_error when the profile cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);
 
 } // namespace bl2::config

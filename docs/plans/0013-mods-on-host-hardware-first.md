@@ -42,8 +42,13 @@ working on real hardware before those emulation fixes continue.
   Class Select opens, and Windshear Waste runs (270 frames in 8.0 s at load 25). Save and Quit
   writes the save and Continue returns to the level.
 - Physics: the census of the exe's PhysX calls runs ([PhysX](../RE/physx.md#run-time-census)): 73
-  slots from boot to the first level, each named from PhysXCore's own method strings. Next: the
-  cooked mesh format, then the Jolt-backed replacement, widened by runs with fights and ragdolls.
+  slots from boot to the first level, each named from PhysXCore's own method strings.
+- 2026-12-22, physics over Jolt: `BL2_JOLT_PHYSICS=1` replaces every scene the game makes
+  ([how](../RE/physx.md#the-jolt-replacement)). On the host CPU the retail game reaches the main menu,
+  continues into Windshear Waste, and the player walks the glacier to Claptrap's Place, where the
+  Knuckle Dragger scene plays, the "My First Gun" cabinet opens and its junk flies out and falls.
+  25,913 steps cost 1.392 s, 0.054 ms each with at most 14 bodies awake. Not shown yet: fights,
+  ragdolls, vehicles, the same scenes timed on retail PhysX, and the JIT engine.
 
 ## Done when
 

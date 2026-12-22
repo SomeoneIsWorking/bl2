@@ -82,6 +82,11 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.profile_blocks = read_flag(config, "BL2_PROFILE");
   config.perf_map = read_flag(config, "BL2_PERF_MAP");
   config.nx_census = read_flag(config, "BL2_NX_CENSUS");
+  config.jolt_physics = read_flag(config, "BL2_JOLT_PHYSICS");
+  if (config.nx_census && config.jolt_physics) {
+    throw std::invalid_argument(
+        "BL2_NX_CENSUS counts calls into the game's own PhysX, which BL2_JOLT_PHYSICS replaces");
+  }
   config.retail_movies = read_flag(config, "BL2_RETAIL_MOVIES");
   config.silent_movies = read_flag(config, "BL2_SILENT_MOVIES");
   config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");

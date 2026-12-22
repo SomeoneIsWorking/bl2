@@ -1,0 +1,28 @@
+#pragma once
+
+#include "physics/nx_slots.hpp"
+
+namespace bl2::physics {
+
+// Every Nx interface the module answers. The slot counts are PhysXCore's (tools/nx_slots.py).
+struct NxModule::Interfaces {
+  NxInterface sdk;
+  NxInterface scene;
+  NxInterface actor;
+  NxInterface plane;
+  NxInterface sphere;
+  NxInterface box;
+  NxInterface capsule;
+  NxInterface wheel;
+  NxInterface convex;
+  NxInterface mesh;
+  NxInterface height_field;
+  NxInterface joint;
+  NxInterface d6;
+  NxInterface material;
+  NxInterface compartment;
+
+  [[nodiscard]] NxInterface &shape(nx::ShapeType type);
+};
+
+} // namespace bl2::physics
