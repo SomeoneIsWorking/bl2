@@ -6,7 +6,7 @@ symptom: 14 to 24 fps on a loaded machine (8 to 12 at first) standing in Claptra
 state_items: [S004, S012]
 tags: [performance, jit, x87, audio]
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## Measured (2026-12-22)
@@ -91,7 +91,33 @@ up. 5 gaps are still over the ring's 85 ms, the longest 636 ms (was 39 and 933 m
 What is left is spread thin: the largest block is 3.9% of the mixer's translated code and 4.3% of the
 render thread's (`0x005041e0`), which has 4,700 of them.
 
+## Side exits, loops, long blocks (2026-12-23)
+
+x86port a6dd750 lets forward branches leave a block out of line and folds displacements; eaf4f9e adds loops in
+place, 256-instruction blocks and more dead flags (issue 0011 has the steps). Same save, place and method, two
+runs of 20 s each, millions of instructions a frame:
+
+| Thread | af734c0 | a6dd750 | eaf4f9e |
+|---|---|---|---|
+| render thread | 83.8, 83.5 | 61.2, 58.2 | 57.7, 64.1 |
+| Wwise's mixer | 58.7, 61.4 | 30.0, 28.8 | 15.6, 14.5 |
+| game thread | 30.2, 35.8 | 26.0, 27.8 | 21.9, 24.1 |
+| whole process | 181.0, 189.8 | 123.4, 123.7 | 100.8, 108.7 |
+| frames in 20 s | 402, 277 | 551, 274 | 875, 937 |
+| machine load | 9 to 17 | 28 to 32 | 20 to 23 |
+
+The render thread gained from the first step and nothing measurable from the second. The mixer's fall in the
+last column is mostly the higher frame rate. The render thread's own spread is wide: the same translator with
+an earlier win32-guest gave 40.4 and 49.3 in another run.
+
+The sound was measured again on af734c0 and a6dd750, two runs each: 42.0 and 46.5 buffers a second against
+44.5 and 40.9, with 10 to 27 gaps over 85 ms. It follows the machine's load and tells the builds apart no more
+than that; the 46.7 above is the best case, not the rule.
+
+A run whose view was turned away was void: hidden runs read the gamepads of whoever was playing beside them.
+win32-guest 07da9b3 gives a hidden run none.
+
 ## Next
 
-- The five gaps left in the sound: which thread holds the guest lock through them.
+- The gaps left in the sound, measured on a quiet machine: which thread holds the guest lock through them.
 - The code the JIT emits in general: no single loop is worth a form of its own any more.

@@ -6,7 +6,7 @@ symptom: MegaIntro.bik (316 s of video) took about 60 min to play to its end; Gl
 state_items: [S004, S005, S012]
 tags: [performance, movie, loading]
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 ## What happens
@@ -462,13 +462,32 @@ This profile was taken silent on the c351f16 build. It holds 209039 samples. Tra
 | 7 | The guest memory base: R10 reloads after a call or join | 1.3% | 1.3% |
 |   | Integer ALU, branches, address `lea`s and the rest | 35.0% | 31.7% |
 
+## Loops, long blocks and side exits (2026-12-23)
+
+x86port kept the guest's registers in host registers across more of the decoder: forward branches leave a
+block out of line, a block that loops on itself keeps its registers in place, blocks hold up to 256
+instructions, and flag records die across the forms that keep some flags. win32-guest guards both edges of
+guest memory, so a displacement stays in the host's addressing. Same method as above (movie thread, frames
+50 to 300, silent), one run a step unless two are given, machine load 16 to 40:
+
+| Step | Movie thread, G instructions |
+|---|---|
+| af734c0 | 103.3 |
+| forward branches out of line, displacements folded (6c90775, a6dd750) | 80, then 66.7 |
+| loops in place (4d4b265) | 65.4 |
+| long blocks, dead flags, narrow SSE moves in registers (a1cfa1f) | 54.1, 53.7 |
+| the same frames on the host CPU, the floor | 24.0 |
+
+The thread now runs at 2.2 times the floor. Guest memory accesses are 18% of it, the SSE forms 7.5%, jumps
+7.5%, guest register loads 7% and stores 5%, register copies 5.5%, flag records 5%.
+Wall time was not comparable: the runs gave 3.5 to 13.5 frames a second with the machine's load.
+
+**Tried and dropped:** making a compare's flag record only where the branch after it leaves the block. Two
+pairs of runs gave 218.0 and 213.9 M a frame without it, 215.1 and 210.5 M with it, 1.5%, and the level's
+frame showed no gain. It is not worth its 250 lines.
+
 ## To do
 
-The next causes in the ranking above are the GPR traffic through `X86pCpu` (cause 1), where loads
-now outweigh stores, and the register copies that marshal ALU operands (cause 3). After codegen, the
-movie thread's next limit is the game thread's 10 to 13% of turns under the one-thread rule. The
-hand-off is not that limit. Measure the rest with the `perf-units`
-skill before any change: instructions retired per guest thread
-(render thread, game thread, Wwise, streaming) for the intro and for the level load, compared
-between builds against their run-to-run spread. Wall time on this machine moves with other
-projects' load. Not investigated yet.
+The movie needs 30 frames a second. Measure its wall time on a quiet machine before more code generation:
+the next causes are each a few percent. The game thread's turns under the one-thread rule (10 to 13% of wall
+time) are the other limit. The level load behind the movie has not been profiled.
