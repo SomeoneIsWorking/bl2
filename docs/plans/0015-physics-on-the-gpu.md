@@ -30,13 +30,15 @@ what the GPU solver plugs into.
   Direct3D 12) is the first candidate to run the shaders. It is in the revision we pin and has not
   been tried here.
 - The game reads poses, particles and cloth vertices back from memory. Reading the previous step's
-  results avoids waiting for the GPU, at the cost of a frame of delay, which the brief allows.
+  results avoids waiting for the GPU, at the cost of a frame of delay, which not having to match PhysX
+  leaves room for.
 - Static level geometry is uploaded once. Bodies the game moves itself are uploaded each step.
 
 ## Steps
 
-1. Find what the game asks for with PhysX effects on High: a census (`BL2_NX_CENSUS=1`) in a scene
-   with fluid and cloth, and the layout of `NxFluid`, its emitters and `NxCloth`.
+1. Find what the game asks for with PhysX effects on High. Done for fluids, 2026-12-22
+   ([interface](../RE/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
+   burst of chips, so a test scene is one shot away. Cloth and force fields are counted, not read.
 2. Fluid particles on the GPU, colliding with the level, drawn by the game.
 3. Cloth.
 4. Rigid bodies and ragdolls.

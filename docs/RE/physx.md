@@ -150,6 +150,50 @@ lists every table; those of the `Np` classes are the interfaces the exe sees: `N
 `NxCloth` `0x2a6000`, `NxSoftBody` `0x2a6f58`, `NxFluid` `0x2a82a8`, `NxFluidEmitter` `0x2a8760`.
 UE3's own source order of calls agrees with every slot matched above.
 
+## Effects on High
+
+`PhysXLevel=2` in `WillowEngine.ini` is the menu's High. Retail PhysX accepts it with no NVIDIA GPU and
+simulates on the CPU. On the host CPU in Claptrap's Place, every bullet that hits the ice throws a
+burst of ice chips, and one cloth is created.
+
+2026-12-22, census of a run with 7 shots, Save and Quit: beyond the scene and actor calls above, the
+exe used these.
+
+| Interface | Slots the exe called: calls |
+|---|---|
+| `NxScene` | createFluid +0x1fc: 2, releaseFluid +0x200: 2, createCloth +0x210: 1, releaseCloth +0x214: 1, createForceField +0x38: 13, releaseForceField +0x3c: 13, +0x48 and +0x4c (create and release, on `0x29da50`): 4 each |
+| `NxFluid` `0x2a82a8` | addParticles +0x14: 15, +0x18 (no arguments, before release; meaning not read): 1, getScene +0xe8: 2 |
+| `NxCloth` `0x2a6000` | its parameter setters once each; each frame +0x88 (four times), +0xe0, +0xe8, +0xf0, +0x100, +0x164 and +0x194 |
+
+The names of createForceField, addParticles and getScene follow the 2.8 headers' order and the call's
+shape; PhysXCore does not name those slots.
+
+### The fluid's descriptor and buffers
+
+The exe's fluid object (`FUN_00c51d90`) owns the buffers and fills an `NxFluidDesc` (`FUN_00c50020`)
+from its `UPhysXParticleSystem` (at fluid +0x4c). Particles belong to PhysX and results come back
+only through these buffers, so there is no per-particle call.
+
+| Descriptor | Field | Source, or buffer |
+|---|---|---|
+| +0x40, +0x44 | maxParticles, numReserveParticles | system +0x44 plus +0x48, and +0x48 |
+| +0x48, +0x4c, +0x50 | restParticlesPerMeter, restDensity, kernelRadiusMultiplier | +0x88 (inverse, scaled), +0x8c, +0x90 |
+| +0x54, +0x58 | motionLimit and collisionDistance multipliers | +0x74 and +0x54, over +0x88 |
+| +0x60, +0x64, +0x6c | stiffness, viscosity, damping | +0x94, +0x98, +0x78 |
+| +0x74 | externalAcceleration | +0x7c |
+| +0x90, +0x94, +0x98 | restitution, dynamic and static friction on static shapes | +0x58, +0x60, +0x68 |
+| +0xa0, +0xa4, +0xa8 | the same on dynamic shapes | +0x5c, +0x64, +0x6c |
+| +0xb4, +0xb8 | simulation method (1 SPH, 2 no interaction, 4 mixed), collision method (1 static, 2 dynamic) | +0x4d, +0x70 |
+| +0xc0 | collision groups mask | +0x4c, +0x50 |
+| +0xd4 | particles write data | count at fluid +0x28; 0x24-byte records at fluid +8: position +0, velocity +0xc, density +0x18, ID +0x1c; collision normals, 12 bytes each, at fluid +0x18 |
+| +0x114, +0x124 | deleted and created IDs, 4 bytes each | counts at fluid +0x30 and +0x2c, lists at +0x20 and +0x1c |
+| +0x134 | packet data | count at fluid +0x34, 0x24-byte records at +0x24 |
+| +0x13c, +0x148 | flags, compartment | |
+
+After addParticles the exe reads the created count and IDs at once (`FUN_00c522a0`), so a replacement
+must fill those inside the call. `updateParticles` (+0x44) is called from `FUN_00c59210` with 8-byte
+records when updates are pending; this run did not reach it.
+
 ## The Jolt replacement
 
 `BL2_JOLT_PHYSICS=1` (`physics::NxModule`) keeps the retail SDK object, cooking and meshes and

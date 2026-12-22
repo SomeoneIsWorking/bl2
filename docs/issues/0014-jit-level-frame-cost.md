@@ -54,12 +54,21 @@ off the recorded flag word. Same save, place and method, two runs of 20 s, machi
 | whole process | 326.1, 316.7 | 249.3, 251.7 |
 | frames in 20 s | 245, 166 | 361, 379 |
 
-A second of the mixer still costs about 1.6 G instructions, inside the earlier range, while each
-sample costs less. That fits a mixer that was behind real time and now mixes more, but it is not
-proven; comparing the samples mixed with the wall clock would settle it.
+## The mixer falls behind real time
+
+Wwise hands its DirectSound sink one 1024-frame buffer a call (`FUN_01326a90`, traced with
+`BL2_TRACE_CALLS=1326a90,1326b30`), so real time is 46.9 calls a second. Over 40 s standing in the
+same place, after the FCOMI change:
+
+| | Buffers a second | Longest gap | Gaps over the ring's 85 ms |
+|---|---|---|---|
+| JIT (machine load 17) | 38.4 | 933 ms | 39 |
+| host CPU (machine load 25) | 49.1 | 118 ms | 1 |
+
+So on the JIT the sound has gaps, and a cheaper mixer is spent on more sound before it is spent on
+frames. That is why a second of it still costs about 1.6 G instructions. One run each.
 
 ## Next
 
-- Whether the mixer keeps up with real time. It is still a third of the frame, and page `0x01370000`
-  is still 49% of its translated code.
+- The mixer's other loops: page `0x01370000` is still 49% of its translated code.
 - The render thread is now the largest part, spread over 4,000 blocks.
