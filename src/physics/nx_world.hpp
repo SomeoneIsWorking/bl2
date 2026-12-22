@@ -122,6 +122,7 @@ public:
   }
   // The shape of `actor` a sub-shape of its body belongs to.
   [[nodiscard]] static NxShape &shape_at(const NxActor &actor, const JPH::SubShapeID &sub_shape);
+  [[nodiscard]] const NxMaterial &material_at(const NxShape &shape, const JPH::SubShapeID &sub_shape) const;
 
   std::vector<NxActor *> actors;
   std::vector<NxJoint *> joints;
@@ -154,12 +155,14 @@ private:
   void
   touch(const JPH::Body &a, const JPH::Body &b, const JPH::ContactManifold &manifold, JPH::ContactSettings &settings);
   void find_broken_joints(float step);
+  void report_motion() const;
 
   JPH::PhysicsSystem system_;
   JPH::Ref<ActorFilter> filter_;
   float left_over_ = 0; // time not yet stepped
   float step_ = 0;      // the length of the step under way
   NxTally tally_;
+  std::uint64_t reported_ = 0; // the last debug report of moving bodies
   std::uint32_t added_since_step_ = 0;
   std::set<IdPair> groups_apart_;
   std::map<IdPair, std::uint32_t> actor_group_flags_;

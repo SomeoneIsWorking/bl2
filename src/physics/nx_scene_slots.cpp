@@ -1,6 +1,8 @@
 #include "physics/nx_contacts.hpp"
 #include "physics/nx_interfaces.hpp"
 
+#include <lucent/log.h>
+
 #include <algorithm>
 #include <memory>
 
@@ -78,6 +80,20 @@ std::uint32_t create_actor(NxCall &call) {
     settle_mass(actor);
   }
   world.add(actor, guest.pose(desc + at::kPose));
+  if (actor.dynamic) {
+    lucent::debug(
+        "physics",
+        "body {:#x}: {} kg, flags {:#x}, sleeps under {} m/s, {} rad/s, energy {}, damping {} and {}, {} iterations",
+        actor.address,
+        actor.mass,
+        actor.body_flags,
+        actor.sleep_linear,
+        actor.sleep_angular,
+        actor.sleep_energy,
+        guest.real(body + nx::body_desc::kLinearDamping),
+        guest.real(body + nx::body_desc::kAngularDamping),
+        actor.solver_iterations);
+  }
   if (body != 0) {
     JPH::MotionProperties &motion = *actor.body->GetMotionPropertiesUnchecked();
     motion.SetLinearDamping(guest.real(body + nx::body_desc::kLinearDamping));

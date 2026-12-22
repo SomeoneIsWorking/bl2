@@ -90,8 +90,11 @@ JPH::ShapeSettings::ShapeResult convex_hull(const NxCall &call, std::uint32_t me
   return settings.Create();
 }
 
-JPH::ShapeSettings::ShapeResult built(JPH::VertexList vertices, JPH::IndexedTriangleList triangles) {
-  return JPH::MeshShapeSettings(std::move(vertices), std::move(triangles)).Create();
+JPH::ShapeSettings::ShapeResult
+built(JPH::VertexList vertices, JPH::IndexedTriangleList triangles, bool keep_user_data = false) {
+  JPH::MeshShapeSettings settings(std::move(vertices), std::move(triangles));
+  settings.mPerTriangleUserData = keep_user_data;
+  return settings.Create();
 }
 
 JPH::ShapeSettings::ShapeResult triangle_mesh(const NxCall &call, std::uint32_t mesh) {
@@ -117,6 +120,7 @@ JPH::ShapeSettings::ShapeResult triangle_mesh(const NxCall &call, std::uint32_t 
 
 // NxHeightField: a row for each step along x, a column for each along z. A sample is a signed 16-bit height, then a
 // material for each of its cell's two triangles; the first one's top bit says which diagonal the cell is cut along.
+// Each triangle keeps its material as its user data.
 JPH::ShapeSettings::ShapeResult height_mesh(const NxCall &call, const NxShape &shape, std::uint32_t hole_material) {
   const std::uint32_t rows = call.call_slot(shape.mesh, height_field::kGetRows, {});
   const std::uint32_t columns = call.call_slot(shape.mesh, height_field::kGetColumns, {});
@@ -131,8 +135,8 @@ JPH::ShapeSettings::ShapeResult height_mesh(const NxCall &call, const NxShape &s
   vertices.reserve(static_cast<std::size_t>(rows) * columns);
   // Mirrored scales turn the triangles over.
   const bool upright = shape.size.GetX() * shape.size.GetY() * shape.size.GetZ() >= 0;
-  const auto add = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c) {
-    triangles.emplace_back(a, upright ? b : c, upright ? c : b);
+  const auto add = [&](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t material) {
+    triangles.emplace_back(a, upright ? b : c, upright ? c : b, 0, material);
   };
   for (std::uint32_t row = 0; row < rows; ++row) {
     for (std::uint32_t column = 0; column < columns; ++column) {
@@ -148,21 +152,23 @@ JPH::ShapeSettings::ShapeResult height_mesh(const NxCall &call, const NxShape &s
       const std::uint32_t down = corner + columns;
       const std::uint32_t opposite = down + 1;
       const std::uint32_t first = at<std::uint8_t>(samples, offset + 2);
-      const bool solid0 = (first & 0x7fu) != hole_material;
-      const bool solid1 = (std::uint32_t{at<std::uint8_t>(samples, offset + 3)} & 0x7fu) != hole_material;
+      const std::uint32_t material0 = first & 0x7fu;
+      const std::uint32_t material1 = at<std::uint8_t>(samples, offset + 3) & 0x7fu;
+      const bool solid0 = material0 != hole_material;
+      const bool solid1 = material1 != hole_material;
       if ((first & 0x80u) != 0) {
         if (solid0) {
-          add(corner, opposite, down);
+          add(corner, opposite, down, material0);
         }
         if (solid1) {
-          add(corner, across, opposite);
+          add(corner, across, opposite, material1);
         }
       } else {
         if (solid0) {
-          add(corner, across, down);
+          add(corner, across, down, material0);
         }
         if (solid1) {
-          add(across, opposite, down);
+          add(across, opposite, down, material1);
         }
       }
     }
@@ -172,7 +178,7 @@ JPH::ShapeSettings::ShapeResult height_mesh(const NxCall &call, const NxShape &s
     nothing.Set(new JPH::EmptyShape());
     return nothing;
   }
-  return built(std::move(vertices), std::move(triangles));
+  return built(std::move(vertices), std::move(triangles), true);
 }
 
 JPH::ShapeSettings::ShapeResult made_from(const NxCall &call, const NxShape &shape) {

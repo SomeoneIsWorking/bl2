@@ -166,7 +166,15 @@ and the offset.
   mesh `+0x4`, which our shapes raise and lower.
 - **Height fields** (188 terrain patches in Windshear Waste) have 4-byte samples: height as i16,
   then a material for each of the cell's triangles, the first one's top bit choosing the diagonal.
-  A hidden patch is one whose every sample carries the shape's hole material.
+  A hidden patch is one whose every sample carries the shape's hole material (2). The samples'
+  materials, with the shape descriptor's high bits (`+0x10` past its own fields' start), are the
+  ground's: the shape's own index is 0, the scene's default material, which has no friction.
+- **Sleep**: every body asks for PhysX's energy test (body flag `0x800`, limit 0.2, both velocity
+  limits -1 for the default). `NxWorld` lets a body sleep once its kinetic energy over its mass has
+  stayed under the limit for 0.4 s, PhysX's sleep interval; Jolt then rests an island whose bodies
+  all may. The energy's exact form is taken from the SDK's description, not from the DLL.
+- `LUCENT_DEBUG=physics` logs each dynamic body's sleep and damping settings and, once a second, the
+  speed of every body awake.
 - **Collision filter**: each scene combines the two shapes' 128-bit masks with OR, OR and SWAP_AND
   and collides when any bit is left, so one side listing the other's channel is enough.
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that

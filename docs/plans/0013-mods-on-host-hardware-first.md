@@ -47,8 +47,13 @@ working on real hardware before those emulation fixes continue.
   ([how](../RE/physx.md#the-jolt-replacement)). On the host CPU the retail game reaches the main menu,
   continues into Windshear Waste, and the player walks the glacier to Claptrap's Place, where the
   Knuckle Dragger scene plays, the "My First Gun" cabinet opens and its junk flies out and falls.
-  25,913 steps cost 1.392 s, 0.054 ms each with at most 14 bodies awake. Not shown yet: fights,
-  ragdolls, vehicles, the same scenes timed on retail PhysX, and the JIT engine.
+  25,913 steps cost 1.392 s, 0.054 ms each with at most 14 bodies awake.
+- 2026-12-22, the first fight over Jolt, host CPU: the mouse fires, aims and clicks (win32-guest
+  10b1899 posts its button messages), monglets die into 24-body ragdolls that rest within about a
+  second, and the player's own ragdoll and respawn run. 19,095 steps, 0.116 ms each, at most 41
+  bodies awake, 48 rests over 59 bodies. The JIT engine loads the level with Jolt and returns to
+  the menu, at about 7 fps on a loaded machine; its quit was not seen through. Not shown yet:
+  vehicles, and the same scenes timed on retail PhysX.
 
 ## Done when
 

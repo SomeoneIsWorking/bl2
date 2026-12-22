@@ -69,6 +69,7 @@ struct NxShape final : NxObject {
   // height, row and column scales.
   JPH::Vec3 size = JPH::Vec3::sZero();
   float height = 0;                // a capsule's, between its spheres' centres; a plane's distance
+  std::uint16_t material_bits = 0; // of a height field: the high bits of its samples' material indices
   std::uint16_t hole_material = 0; // of a height field
   // Without the local pose; null for a shape that takes no part in collision (a wheel).
   JPH::RefConst<JPH::Shape> geometry;
@@ -109,6 +110,7 @@ struct NxActor final : NxObject {
   bool has_target = false;
   Pose target;
   bool was_awake = false; // after the last step
+  float still_for = 0;    // seconds the body has moved less than its sleep limits
   // The last step moved the body to a target, so it still has the velocity that took it there.
   bool moving = false;
 
@@ -118,6 +120,8 @@ struct NxActor final : NxObject {
   [[nodiscard]] bool frozen() const {
     return (body_flags & nx::kBodyFrozen) == nx::kBodyFrozen;
   }
+  // Moving less than the limits PhysX lets the body fall asleep under.
+  [[nodiscard]] bool still() const;
   // Moved by the game only.
   [[nodiscard]] bool kinematic() const {
     return dynamic && ((body_flags & nx::kBodyKinematic) != 0 || frozen());

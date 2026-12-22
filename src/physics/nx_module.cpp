@@ -238,6 +238,7 @@ NxShape &NxModule::make_shape(const NxCall &call, NxActor &actor, std::uint32_t 
     break;
   case nx::ShapeType::kHeightField:
     shape.size = guest.vec3(desc + at::kOwn + 4);
+    shape.material_bits = guest.half(desc + at::kOwn + 0x10);
     shape.hole_material = guest.half(desc + at::kOwn + 0x12);
     [[fallthrough]];
   case nx::ShapeType::kConvex:

@@ -7,6 +7,7 @@
 #include <Jolt/Physics/Collision/EstimateCollisionResponse.h>
 #include <Jolt/Physics/Collision/Shape/CompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 
@@ -15,6 +16,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <functional>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -29,6 +32,13 @@ constexpr std::uint32_t kRebuildAfter = 256;
 // Metres a second no body on the ground keeps: what a fall of 10 m reaches.
 constexpr float kFallingSpeed = 14.0f;
 constexpr float kSmallestMass = 1.0e-4f;
+// PhysX's NX_SLEEP_INTERVAL: how long a body is still before it may sleep.
+constexpr float kStillBeforeSleep = 0.4f;
+// PhysX's default sleep velocities, which a negative limit asks for.
+constexpr float kDefaultSleepLinear = 0.15f;
+constexpr float kDefaultSleepAngular = 0.14f;
+// Steps between two debug reports of the bodies in motion: a second at the game's rate.
+constexpr std::uint64_t kStepsPerReport = 60;
 
 constexpr JPH::ObjectLayer kStaticLayer = 0;
 constexpr JPH::ObjectLayer kMovingLayer = 1;
@@ -215,10 +225,28 @@ void NxTally::add(const NxTally &other) {
   lost += other.lost;
 }
 
+bool NxActor::still() const {
+  const JPH::Vec3 linear = body->GetLinearVelocity();
+  const JPH::Vec3 angular = body->GetAngularVelocity();
+  if ((body_flags & nx::kBodyEnergySleep) != 0 && sleep_energy >= 0) {
+    const JPH::Vec3 turning = (body->GetRotation() * mass_pose.rotation).Conjugated() * angular;
+    return 0.5f * (linear.LengthSq() + (inertia * turning).Dot(turning) / mass) < sleep_energy;
+  }
+  const float most_linear = sleep_linear >= 0 ? sleep_linear : kDefaultSleepLinear;
+  const float most_angular = sleep_angular >= 0 ? sleep_angular : kDefaultSleepAngular;
+  return linear.LengthSq() < most_linear * most_linear && angular.LengthSq() < most_angular * most_angular;
+}
+
 NxWorld::NxWorld() {
   JoltRuntime::instance();
   system_.Init(kMaxBodies, 0, kMaxBodyPairs, kMaxContacts, kLayerTable, kLayerSweeps, kLayerPairs);
   system_.SetContactListener(this);
+  // Jolt puts an island to sleep once every body in it is allowed to; simulate() allows it by PhysX's rule, so
+  // Jolt's own stillness test passes for any motion.
+  JPH::PhysicsSettings settings = system_.GetPhysicsSettings();
+  settings.mTimeBeforeSleep = 1.0e-3f;
+  settings.mPointVelocitySleepThreshold = 1.0e9f;
+  system_.SetPhysicsSettings(settings);
   filter_ = new ActorFilter(*this);
 }
 
@@ -244,6 +272,7 @@ void NxWorld::add(NxActor &actor, const Pose &pose) {
   settings.mObjectLayer = actor.dynamic ? kMovingLayer : kStaticLayer;
   settings.mCollisionGroup = JPH::CollisionGroup(filter_, filter_->place(actor), 0);
   settings.mMaxAngularVelocity = actor.max_angular_velocity;
+  settings.mAllowSleeping = false;
   if (actor.dynamic) {
     settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
     settings.mMassPropertiesOverride = mass_of(actor);
@@ -366,6 +395,8 @@ void NxWorld::teleport(NxActor &actor, const Pose &pose) {
 
 void NxWorld::wake(NxActor &actor) {
   if (actor.dynamic && !actor.kinematic()) {
+    actor.still_for = 0;
+    actor.body->SetAllowSleeping(false);
     bodies().ActivateBody(actor.body->GetID());
   }
 }
@@ -436,6 +467,20 @@ NxShape &NxWorld::shape_at(const NxActor &actor, const JPH::SubShapeID &sub_shap
   return **solid;
 }
 
+// A height field's triangles name their own materials; every other shape has one.
+const NxMaterial &NxWorld::material_at(const NxShape &shape, const JPH::SubShapeID &sub_shape) const {
+  std::size_t index = shape.material;
+  if (shape.type == nx::ShapeType::kHeightField) {
+    JPH::SubShapeID triangle;
+    const JPH::Shape *leaf = shape.actor->geometry->GetLeafShape(sub_shape, triangle);
+    if (leaf != nullptr && leaf->GetSubType() == JPH::EShapeSubType::Mesh) {
+      index = shape.material_bits | static_cast<const JPH::MeshShape *>(leaf)->GetTriangleUserData(triangle);
+    }
+  }
+  const NxMaterial *own = index < materials.size() ? materials[index] : nullptr;
+  return own != nullptr ? *own : *materials.front();
+}
+
 JPH::ValidateResult NxWorld::OnContactValidate(const JPH::Body &a,
                                                const JPH::Body &b,
                                                JPH::RVec3Arg /*base*/,
@@ -469,12 +514,8 @@ void NxWorld::touch(const JPH::Body &a,
   NxActor &second = actor_of(b);
   NxShape &shape1 = shape_at(first, manifold.mSubShapeID1);
   NxShape &shape2 = shape_at(second, manifold.mSubShapeID2);
-  const auto material = [&](const NxShape &shape) -> const NxMaterial & {
-    const NxMaterial *own = shape.material < materials.size() ? materials[shape.material] : nullptr;
-    return own != nullptr ? *own : *materials.front();
-  };
-  const NxMaterial &m1 = material(shape1);
-  const NxMaterial &m2 = material(shape2);
+  const NxMaterial &m1 = material_at(shape1, manifold.mSubShapeID1);
+  const NxMaterial &m2 = material_at(shape2, manifold.mSubShapeID2);
   settings.mCombinedFriction =
       combined(m1.friction_combine, m2.friction_combine, m1.dynamic_friction, m2.dynamic_friction);
   settings.mCombinedRestitution =
@@ -570,12 +611,47 @@ void NxWorld::simulate(float seconds) {
       const bool awake = actor->body->IsActive();
       tally_.rested += actor->was_awake && !awake ? 1 : 0;
       actor->was_awake = awake;
+      actor->still_for = awake && actor->still() ? actor->still_for + span : 0;
+      actor->body->SetAllowSleeping(actor->still_for >= kStillBeforeSleep);
     }
   }
   if (error != JPH::EPhysicsUpdateError::None) {
     lucent::warn("physics", "a step ran out of room for contacts: {:#x}", static_cast<std::uint32_t>(error));
   }
   find_broken_joints(step_);
+  if (const std::uint64_t second = tally_.steps / kStepsPerReport; second != reported_) {
+    reported_ = second;
+    report_motion();
+  }
+}
+
+// The awake bodies, fastest first, with each one's first material, on the physics debug channel.
+void NxWorld::report_motion() const {
+  if (!lucent::detail::channel_enabled("physics")) {
+    return;
+  }
+  std::vector<const NxActor *> awake;
+  std::ranges::copy_if(actors, std::back_inserter(awake), &NxActor::was_awake);
+  std::ranges::sort(awake, std::ranges::greater{}, [](const NxActor *actor) {
+    return actor->body->GetLinearVelocity().LengthSq();
+  });
+  for (const NxActor *actor : awake) {
+    const JPH::RVec3 at = actor->body->GetPosition();
+    const std::size_t index = actor->shapes.empty() ? 0 : actor->shapes.front()->material;
+    const NxMaterial *own = index < materials.size() ? materials[index] : nullptr;
+    const NxMaterial &material = own != nullptr ? *own : *materials.front();
+    lucent::debug("physics",
+                  "awake {:#x} at {:.2f} {:.2f} {:.2f}: {:.3f} m/s, {:.3f} rad/s; material {} friction {} combine {}",
+                  actor->address,
+                  at.GetX(),
+                  at.GetY(),
+                  at.GetZ(),
+                  actor->body->GetLinearVelocity().Length(),
+                  actor->body->GetAngularVelocity().Length(),
+                  index,
+                  material.dynamic_friction,
+                  static_cast<int>(material.friction_combine));
+  }
 }
 
 std::vector<NxContact> NxWorld::take_contacts() {

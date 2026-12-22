@@ -195,6 +195,7 @@ inline constexpr std::uint32_t kActorNoResponse = 0x2u;
 inline constexpr std::uint32_t kBodyNoGravity = 0x1u;
 inline constexpr std::uint32_t kBodyFrozen = 0x7eu; // positions x, y, z, then rotations x, y, z
 inline constexpr std::uint32_t kBodyKinematic = 0x80u;
+inline constexpr std::uint32_t kBodyEnergySleep = 0x800u; // rests by its energy, not its velocities
 
 inline constexpr std::uint32_t kShapeNoCollision = 0x10u;
 inline constexpr std::uint32_t kShapeNoResponse = 0x1000u;

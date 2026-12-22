@@ -3,6 +3,9 @@
 #include "image/png_image.hpp"
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
 #include <lucent/log.h>
 #include <lucent/text.h>
 
@@ -13,6 +16,7 @@
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -59,12 +63,27 @@ bool push_key(SDL_Scancode scancode, bool down) {
   event.key.down = down;
   return SDL_PushEvent(&event);
 }
+// The button over the game's window, as SDL reports a click; only SDL's main thread can name the window.
 bool push_button(int button, bool down) {
-  SDL_Event event{};
-  event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-  event.button.button = static_cast<Uint8>(button);
-  event.button.down = down;
-  return SDL_PushEvent(&event);
+  auto click = std::make_unique<SDL_Event>();
+  click->type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+  click->button.button = static_cast<Uint8>(button);
+  click->button.down = down;
+  const auto push = [](void *data) {
+    const std::unique_ptr<SDL_Event> event(static_cast<SDL_Event *>(data));
+    int count = 0;
+    const std::unique_ptr<SDL_Window *, decltype(&SDL_free)> windows(SDL_GetWindows(&count), &SDL_free);
+    event->button.windowID = count > 0 ? SDL_GetWindowID(*windows) : 0;
+    if (!SDL_PushEvent(event.get())) {
+      lucent::warn("control", "mouse button: {}", SDL_GetError());
+    }
+  };
+  SDL_Event *const queued = click.release(); // `push` owns it once it is queued
+  if (!SDL_RunOnMainThread(push, queued, false)) {
+    click.reset(queued);
+    return false;
+  }
+  return true;
 }
 bool push_motion(int dx, int dy) {
   SDL_Event event{};
