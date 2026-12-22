@@ -149,7 +149,7 @@ struct NxJoint final : NxObject {
   float max_force = 0;
   float max_torque = 0;
   bool broken = false;
-  // NxJointDesc and the type's own fields as the game gave them, for saveToDesc.
+  // Of a D6 joint: its descriptor as the game last gave it, for saveToDesc.
   std::vector<std::uint8_t> desc;
   // Each actor's joint frame: x the joint's axis, y its normal.
   std::array<Pose, 2> frames;

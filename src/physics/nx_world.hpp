@@ -51,9 +51,11 @@ struct NxContact {
 struct NxTally {
   std::uint64_t steps = 0;
   double seconds = 0;
+  double longest = 0;           // seconds of one simulate(), which may be several steps
   std::uint32_t most_awake = 0; // bodies in one step
   std::uint32_t simulated = 0;  // dynamic bodies made, or let go by the game
   std::uint32_t rested = 0;     // times a body fell asleep by itself
+  std::uint32_t pushed = 0;     // times a force field pushed a body for a step
   std::uint32_t lost = 0;       // bodies the game removed still falling fast: through the ground, if there was any
 
   void add(const NxTally &other);

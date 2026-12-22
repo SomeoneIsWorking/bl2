@@ -222,7 +222,10 @@ field's frame at +0x08 and its sizes at +0x40. The exe accepts null for the shap
   `0x017442e4`, `FUN_00b1ebb0`) pushes outwards by +0x0c inside the radius +0x10, less by +0x18 for each metre when
   the byte at +0x1c is set. Three more (`0x00b1ead0`, `0x00b1ecc0`, `0x00b1fce0`) are not read.
 - **Units**: with the types and flags above the result is an acceleration on fluids, and is divided by the
-  density on cloth (`FUN_101362d0`).
+  density on cloth and on bodies (`FUN_101362d0`).
+- **Bodies**: a dynamic body, not a kinematic one, is pushed when its centre of mass is inside the field and one of
+  its shapes passes the group and mask test; the push wakes it. `push_bodies` does the same on Jolt. The radial
+  kernel's torque (+0x14) is not applied.
 
 Each character carries two spheres of 0.4 m that push outwards with 200 m/s2 and are moved every frame: they kick
 the ice chips lying about.
@@ -350,10 +353,11 @@ and the offset.
   speed of every body awake.
 - **Collision filter**: each scene combines the two shapes' 128-bit masks with OR, OR and SWAP_AND
   and collides when any bit is left, so one side listing the other's channel is enough.
+- **Joint drives**: when an enemy is hit the game reads a D6 joint's descriptor (saveToDesc, `+0x68`), switches the
+  swing, twist and slerp drives on or off in it and loads it back (loadFromDesc, `+0x64`; `FUN_00af6640`).
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
   returns one goes through a few bytes of guest code that load it from EAX.
-- **Not simulated**, logged once when asked for: wheel shapes, soft bodies, and
-  force fields on rigid bodies. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+- **Not simulated**, logged once when asked for: wheel shapes and soft bodies. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 

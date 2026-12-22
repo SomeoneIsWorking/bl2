@@ -2,6 +2,7 @@
 """Read or set where the player stands in a running bl2native, to reach a test scene without the walk.
 
     python3 tools/place_player.py PID                  where the player and the loaded cloths and vehicles are
+    python3 tools/place_player.py PID --show Den       where the player and the enemy dens are
     python3 tools/place_player.py PID X Y Z [YAW]      put them there, in Unreal units (50 to a metre), yaw in degrees
 
 It writes the pawn's Location straight into the guest's memory (mapped at its own addresses on the host CPU), so
@@ -64,7 +65,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pid", type=int)
     parser.add_argument("place", nargs="*", type=float, metavar="X Y Z [YAW]")
+    parser.add_argument("--show", action="append", metavar="WORD", help="list classes with WORD in their name instead")
     options = parser.parse_args()
+    shown = options.show or SHOWN
     guest = Guest(options.pid)
     if options.place and len(options.place) not in (3, 4):
         parser.error("a place is X Y Z, with an optional yaw")
@@ -74,7 +77,7 @@ def main() -> None:
                 guest.write(address + LOCATION, struct.pack("<3f", *options.place[:3]))
             elif kind == "WillowPlayerController" and len(options.place) == 4:
                 guest.write(address + ROTATION, struct.pack("<3i", 0, int(options.place[3] / 360 * 65536), 0))
-        elif kind == "WillowPlayerPawn" or (any(word in kind for word in SHOWN) and "Component" not in kind):
+        elif kind == "WillowPlayerPawn" or (any(word in kind for word in shown) and "Component" not in kind):
             x, y, z = guest.place(address)
             if (x, y, z) != (0, 0, 0):
                 print(f"{address:#010x} {kind} {name}: {x:.0f} {y:.0f} {z:.0f}")

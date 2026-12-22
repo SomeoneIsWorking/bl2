@@ -150,6 +150,7 @@ inline constexpr std::uint32_t kGroupsMask = 0x54;
 inline constexpr std::uint32_t kKernel = 0x64;
 inline constexpr std::uint32_t kFluidType = 0x6c;
 inline constexpr std::uint32_t kClothType = 0x70;
+inline constexpr std::uint32_t kBodyType = 0x78;
 inline constexpr std::uint32_t kUserData = 0x84;
 } // namespace force_field_desc
 
@@ -170,7 +171,7 @@ namespace radial_kernel {
 inline constexpr std::uint32_t kVtable = 0x017442e4;
 inline constexpr std::uint32_t kStrength = 0x0c;
 inline constexpr std::uint32_t kRadius = 0x10;
-inline constexpr std::uint32_t kFade = 0x18; // one over the radius
+inline constexpr std::uint32_t kFade = 0x18;  // one over the radius
 inline constexpr std::uint32_t kFades = 0x1c; // whether it weakens towards the radius
 } // namespace radial_kernel
 

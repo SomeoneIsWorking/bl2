@@ -346,18 +346,22 @@ void NxModule::report() const {
     }
   }
   lucent::info("physics",
-               "{} steps in {:.3f} s, {:.3f} ms each, at most {} bodies awake; {} shapes built from meshes in {:.3f} s",
+               "{} steps in {:.3f} s, {:.3f} ms each, {:.3f} ms the longest frame's, at most {} bodies "
+               "awake; {} shapes built from meshes in {:.3f} s",
                all.steps,
                all.seconds,
                all.steps == 0 ? 0.0 : 1000.0 * all.seconds / static_cast<double>(all.steps),
+               1000.0 * all.longest,
                all.most_awake,
                geometry_.made(),
                geometry_.seconds());
   lucent::info("physics",
-               "{} bodies simulated; {} times one came to rest, {} removed still falling",
+               "{} bodies simulated; {} times one came to rest, {} removed still falling; "
+               "force fields pushed one {} times",
                all.simulated,
                all.rested,
-               all.lost);
+               all.lost,
+               all.pushed);
   for (const auto &[what, times] : not_simulated_) {
     lucent::info("physics", "not simulated: {}, asked for {} times", what, times);
   }

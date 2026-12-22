@@ -6,6 +6,7 @@
 
 #include <Jolt/Geometry/AABox.h>
 
+#include <cstdint>
 #include <vector>
 
 namespace bl2::physics {
@@ -20,5 +21,9 @@ struct FieldsNear {
   bool stirred = false;
 };
 [[nodiscard]] FieldsNear fields_near(NxWorld &world, const LevelBricks &levels, const std::vector<JPH::AABox> &places);
+
+// Gives each body whose centre of mass is inside a field that field's push for the next step, and returns how many
+// times it did. Bodies the game moves itself are left alone.
+std::uint32_t push_bodies(NxWorld &world);
 
 } // namespace bl2::physics

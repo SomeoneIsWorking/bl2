@@ -135,6 +135,7 @@ std::uint32_t create_force_field(NxCall &call) {
   }
   field.moves_fluid = call.guest.word(desc + at::kFluidType) != nx::kFieldNoInteraction;
   field.moves_cloth = call.guest.word(desc + at::kClothType) != nx::kFieldNoInteraction;
+  field.moves_bodies = call.guest.word(desc + at::kBodyType) != nx::kFieldNoInteraction;
   if (call.guest.word(desc + at::kActor) != 0) {
     call.module.not_simulated("a force field that follows an actor");
   }

@@ -20,8 +20,9 @@ not wanted: others have already done that with good performance.
 
 Rigid bodies and ragdolls stay in Jolt on the CPU, decided 2026-12-22 (the user left the choice open).
 The original divides the work the same way: its GPU gets the particles and cloth. In a quiet level with at
-most 42 bodies awake they cost 0.045 ms a step, and a round trip to the GPU takes about 1.6 ms. A big
-fight's step time is not measured; if one is slow, this is looked at again.
+most 42 bodies awake they cost 0.045 ms a step; in the first bullymong wave, with up to 187 awake, 0.19 to
+0.27 ms (two runs, machine load 19 to 28). A round trip to the GPU takes about 1.6 ms. One of those runs had a
+single frame of 421 ms in the physics, cause not found; the other's longest was 15.6 ms.
 
 ## Design
 
@@ -46,15 +47,18 @@ fight's step time is not measured; if one is slow, this is looked at again.
    work. Moving bodies push particles, shown by the solver's test only. Left: that seen in the game,
    and a fluid whose particles act on each other.
 3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
-   in the wind and take bullets, at a sixth of the original's CPU work. Left: tearing and a body
-   walking into cloth seen in the game (the solver's test shows both), and a run on the JIT engine.
+   in the wind and take bullets, at a sixth of the original's CPU work. Cloth
+   tears in the first bullymong fight (7 and 9 times in two runs, by the report's count; no frame of it).
+   Left: a frame of torn cloth and of a body walking into cloth (the solver's test shows both), and a run
+   on the JIT engine.
 4. Force fields pushing particles and cloth. Shown for particles 2026-12-22: the fields at a character's feet kick
-   the ice chips it walks through. Left: a field pushing cloth seen in the game; the original's fields also push
-   rigid bodies, ours do not.
+   the ice chips it walks through. They push rigid bodies too, as the original's do, but none was
+   pushed in the fight: the masks of the fields at the feet leave those bodies out. Left: a field pushing
+   cloth, and one pushing a rigid body, seen in the game.
 
 ## Open
 
-- What a step of Jolt costs in a big fight.
+- What the one 421 ms frame in a fight was; it did not come back in a second run.
 - The GPU's share of a frame beside the renderer, to be measured from step 2 on.
 
 ## Done when

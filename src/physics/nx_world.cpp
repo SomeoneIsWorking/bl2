@@ -1,5 +1,6 @@
 #include "physics/nx_world.hpp"
 
+#include "physics/force_fields.hpp"
 #include "physics/jolt_runtime.hpp"
 #include "physics/nx_gpu_scene.hpp"
 
@@ -224,6 +225,8 @@ void NxTally::add(const NxTally &other) {
   simulated += other.simulated;
   rested += other.rested;
   lost += other.lost;
+  longest = std::max(longest, other.longest);
+  pushed += other.pushed;
 }
 
 bool NxActor::still() const {
@@ -621,9 +624,12 @@ void NxWorld::simulate(float seconds) {
   }
   JoltRuntime &runtime = JoltRuntime::instance();
   const auto begin = std::chrono::steady_clock::now();
+  tally_.pushed += push_bodies(*this);
   const JPH::EPhysicsUpdateError error =
       system_.Update(span, static_cast<int>(count), &runtime.memory(), &runtime.jobs());
-  tally_.seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+  const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+  tally_.seconds += took;
+  tally_.longest = std::max(tally_.longest, took);
   tally_.steps += count;
   tally_.most_awake = std::max(tally_.most_awake, system_.GetNumActiveBodies(JPH::EBodyType::RigidBody));
   for (NxActor *actor : actors) {

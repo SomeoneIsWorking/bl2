@@ -3,6 +3,8 @@
 
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 
+#include <span>
+
 namespace bl2::physics {
 
 void read_joint(const NxCall &call, NxJoint &joint, std::uint32_t desc) {
@@ -25,6 +27,8 @@ void read_joint(const NxCall &call, NxJoint &joint, std::uint32_t desc) {
   if (joint.type != nx::JointType::kD6) {
     return;
   }
+  joint.desc.resize(d6::kEnd);
+  guest.bytes(desc, joint.desc);
   const auto motion = [&](std::uint32_t field) {
     return static_cast<nx::Motion>(guest.word(desc + field));
   };
@@ -128,6 +132,23 @@ void load_desc(NxCall &call) {
   joint.broken = false;
   joint.world->refresh(joint);
 }
+// The game does this to switch a joint's drives on or off: it changes what it gets and loads it back.
+void save_desc(NxCall &call) {
+  namespace at = nx::joint_desc;
+  namespace d6 = nx::d6_desc;
+  const auto &joint = call.self<NxJoint>();
+  const std::uint32_t desc = call.arg(0);
+  // The first word is the descriptor's own vtable.
+  call.guest.put_bytes(desc + at::kType, std::span(joint.desc).subspan(at::kType));
+  // What has setters of its own.
+  call.guest.put_real(desc + at::kMaxForce, joint.max_force);
+  call.guest.put_real(desc + at::kMaxTorque, joint.max_torque);
+  call.guest.put_word(desc + at::kName, joint.name);
+  call.guest.put_vec3(desc + d6::kDrivePosition, joint.drive_position);
+  call.guest.put_quat(desc + d6::kDriveOrientation, joint.drive_orientation);
+  call.guest.put_vec3(desc + d6::kDriveLinearVelocity, joint.drive_linear_velocity);
+  call.guest.put_vec3(desc + d6::kDriveAngularVelocity, joint.drive_angular_velocity);
+}
 JPH::SixDOFConstraint *six_axes(const NxJoint &joint) {
   return static_cast<JPH::SixDOFConstraint *>(joint.constraint.GetPtr());
 }
@@ -190,6 +211,7 @@ std::vector<NxSlot> joint_slots() {
 std::vector<NxSlot> d6_slots() {
   return {
       slot<load_desc>(0x64, "loadFromDesc", 1),
+      slot<save_desc>(0x68, "saveToDesc", 1),
       slot<set_drive_position>(0x6c, "setDrivePosition", 1),
       slot<set_drive_orientation>(0x70, "setDriveOrientation", 1),
       slot<set_drive_linear_velocity>(0x74, "setDriveLinearVelocity", 1),

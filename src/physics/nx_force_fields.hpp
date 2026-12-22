@@ -17,7 +17,7 @@ struct NxForceFieldShapes final : NxObject {
   NxForceField *field = nullptr;
 };
 
-// The game makes these with PhysX effects on High and takes no refusal. They push particles and cloth, not bodies.
+// The game makes these with PhysX effects on High and takes no refusal. force_fields.hpp says what they push.
 struct NxForceField final : NxObject {
   std::uint32_t kernel = 0; // ours, or a custom one of the game's
   NxForceFieldShapes *shapes = nullptr;
@@ -26,6 +26,7 @@ struct NxForceField final : NxObject {
   GroupsMask mask{};
   bool moves_fluid = false;
   bool moves_cloth = false;
+  bool moves_bodies = false;
   std::vector<std::unique_ptr<NxShape>> solids; // it acts inside any of them; the game does not see these
   std::shared_ptr<const ForceLaw> law;          // null when its kernel is not simulated
   bool stirred = true;                          // moved or changed since the solver last had it
