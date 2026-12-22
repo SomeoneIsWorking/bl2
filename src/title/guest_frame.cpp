@@ -13,23 +13,35 @@ namespace {
 
 // push ebp; mov ebp, esp
 constexpr std::array<std::uint8_t, 3> kFrameSetup = {0x55, 0x8b, 0xec};
+// sub esp, imm8, whose third byte is the size
+constexpr std::array<std::uint8_t, 2> kStackReserve = {0x83, 0xec};
+constexpr std::uint32_t kEntryBytes = 3;
 
 } // namespace
 
 void continue_past_frame_setup(win32guest::abi::GuestCall &call,
                                win32guest::process::Process &process,
                                std::uint32_t function) {
-  if (!std::ranges::equal(std::span(process.overrides().entry_code(function)).first<kFrameSetup.size()>(), kFrameSetup)) {
-    throw std::runtime_error(std::format("{:#010x} does not start with push ebp; mov ebp, esp", function));
-  }
+  const auto entry = std::span(process.overrides().entry_code(function)).first<kEntryBytes>();
   X86pCpu &cpu = call.cpu();
+  if (std::ranges::equal(entry.first<kStackReserve.size()>(), kStackReserve) && entry[2] < 0x80) {
+    // The flags SUB writes are dead at a function's entry.
+    cpu.reg[kX86pEsp] -= entry[2];
+    cpu.eip = function + kEntryBytes;
+    call.transfer();
+    return;
+  }
+  if (!std::ranges::equal(entry, kFrameSetup)) {
+    throw std::runtime_error(
+        std::format("{:#010x} starts with neither push ebp; mov ebp, esp nor sub esp, imm8", function));
+  }
   const std::uint32_t frame = cpu.reg[kX86pEsp] - 4;
   if (!process.memory().write32(frame, cpu.reg[kX86pEbp])) {
     throw std::runtime_error("the guest stack is unwritable");
   }
   cpu.reg[kX86pEsp] = frame;
   cpu.reg[kX86pEbp] = frame;
-  cpu.eip = function + kFrameSetup.size();
+  cpu.eip = function + kEntryBytes;
   call.transfer();
 }
 

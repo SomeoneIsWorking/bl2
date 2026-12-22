@@ -15,4 +15,5 @@ or its answer is cached and reused while the installed DLC is unchanged.
 The game's PhysX is replaced by a physics implementation that runs well on any
 supported host: either another physics engine behind the API the game calls,
 or a native clone of PhysX made fast on this hardware, substituted for the
-game's own.
+game's own. It uses the GPU, of any vendor, and has to look decent; it does not
+have to match PhysX's results.

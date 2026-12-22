@@ -249,10 +249,10 @@ gain is bounded by JIT quality and the share of time a few hot functions take.
 
 A, over **Jolt**. Matching the original's feel is not a goal; running well on any CPU is. Jolt is
 MIT, multi-threaded, deterministic and portable to x86-64 and ARM64; PhysX 5's only advantage was
-fidelity, and its particles and deformables need CUDA. Simulation stays on the CPU: BL2's load is
-rigid bodies, ragdolls and debris, the GPU is already the renderer's, and a GPU step adds a
-round trip per frame. `NxFluid` particles get their own CPU solver, the one part that could later
-move to a compute shader if profiling asks for it; `NxCloth` maps to Jolt soft bodies.
+fidelity, and its particles and deformables need CUDA.
+
+Changed 2026-12-22: the physics is to run on the GPU, which this decision had ruled out. What goes
+there and how is [plan 0015](../plans/0015-physics-on-the-gpu.md).
 
 Staged so each step has evidence:
 

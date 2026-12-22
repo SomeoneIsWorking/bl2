@@ -61,7 +61,8 @@ working on real hardware before those emulation fixes continue.
   claimed.
 - 2026-12-22, closed on that fight. The evidence is one wave with a few ragdolls at once, two runs
   each, and the bodies awake on retail were not counted. Vehicles, cloth, fluids and a heavier scene
-  stay open under S008.
+  stay open under S008. Physics on the CPU turned out not to be what is wanted, so the replacement
+  continues on the GPU as [0015](0015-physics-on-the-gpu.md).
 
 ## Done when
 
