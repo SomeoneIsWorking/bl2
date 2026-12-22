@@ -49,8 +49,8 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
 3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
    in the wind and take bullets, at a sixth of the original's CPU work. Cloth
    tears in the first bullymong fight (7 and 9 times in two runs, by the report's count; no frame of it).
-   Left: a frame of torn cloth and of a body walking into cloth (the solver's test shows both), and a run
-   on the JIT engine.
+   The pennants hang and blow on the JIT engine as well (1254 steps, no error).
+   Left: a frame of torn cloth and of a body walking into cloth (the solver's test shows both).
 4. Force fields pushing particles and cloth. Shown for particles 2026-12-22: the fields at a character's feet kick
    the ice chips it walks through. They push rigid bodies too, as the original's do, but none was
    pushed in the fight: the masks of the fields at the feet leave those bodies out. Left: a field pushing

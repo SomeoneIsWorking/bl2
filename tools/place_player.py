@@ -16,6 +16,7 @@ from pathlib import Path
 # docs/RE/engine-anchors.md
 NAMES = 0x01A407F4
 OBJECTS = 0x01A82BD0
+IMAGE = 0x00400000
 OUTER, NAME, CLASS = 0x28, 0x2C, 0x34
 LOCATION, ROTATION = 0x60, 0x6C  # of an Actor
 SHOWN = ("KActor", "SkeletalMeshActor", "Vehicle", "Cloth")
@@ -24,13 +25,27 @@ SHOWN = ("KActor", "SkeletalMeshActor", "Vehicle", "Cloth")
 class Guest:
     def __init__(self, pid: int):
         self.memory = Path(f"/proc/{pid}/mem").open("r+b", buffering=0)
+        self.base = self.find_base(pid)
+
+    def find_base(self, pid: int) -> int:
+        """Where guest address 0 is: 0 on the host CPU, the start of the JIT's reservation otherwise."""
+        starts = [int(line.split("-")[0], 16) for line in Path(f"/proc/{pid}/maps").read_text().splitlines()]
+        for base in [0, *(at for start in starts if 1 << 32 <= start < 1 << 47 for at in (start, start - IMAGE))]:
+            self.base = base
+            try:
+                pe = self.words(IMAGE + 0x3C, 1)[0]
+                if self.read(IMAGE, 2) == b"MZ" and self.words(IMAGE + pe + 0x34, 1)[0] == IMAGE:
+                    return base
+            except (OSError, struct.error):
+                continue
+        raise SystemExit(f"process {pid} has no game image mapped")
 
     def read(self, address: int, size: int) -> bytes:
-        self.memory.seek(address)
+        self.memory.seek(self.base + address)
         return self.memory.read(size)
 
     def write(self, address: int, data: bytes) -> None:
-        self.memory.seek(address)
+        self.memory.seek(self.base + address)
         self.memory.write(data)
 
     def words(self, address: int, count: int) -> tuple[int, ...]:
