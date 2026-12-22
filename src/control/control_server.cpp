@@ -6,9 +6,13 @@
 #include <lucent/log.h>
 #include <lucent/text.h>
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <format>
+#include <functional>
+#include <initializer_list>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -22,30 +26,61 @@ namespace {
 constexpr std::chrono::seconds kFrameWait{30};
 // The game takes a report request at its next message pump, which a level load can hold off.
 constexpr std::chrono::seconds kReportWait{120};
-constexpr std::string_view kScancodeField = "scancode=";
 
-// `scancode=<SDL scancode>` from the query, the USB HID usage of the key.
-std::optional<SDL_Scancode> scancode_of(std::string_view query) {
-  if (!query.starts_with(kScancodeField)) {
+// The query's `name`s as whole numbers, `state` as down (1) or up (0); empty when any other field is there.
+using Fields = std::map<std::string, int, std::less<>>;
+std::optional<Fields> number_fields(std::string_view query, std::initializer_list<std::string_view> names) {
+  std::vector<lucent::http::FormField> given;
+  if (std::string error; !lucent::http::parse_form_urlencoded(query, given, error)) {
     return std::nullopt;
   }
-  const std::string_view digits = query.substr(kScancodeField.size());
-  int value = 0;
-  const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
-  if (error != std::errc{} || end != digits.data() + digits.size() || value <= SDL_SCANCODE_UNKNOWN ||
-      value >= SDL_SCANCODE_COUNT) {
-    return std::nullopt;
+  Fields fields;
+  for (const lucent::http::FormField &field : given) {
+    if (field.name == "state" && (field.value == "down" || field.value == "up")) {
+      fields["state"] = field.value == "down" ? 1 : 0;
+      continue;
+    }
+    int value = 0;
+    const char *last = field.value.data() + field.value.size();
+    const auto [end, error] = std::from_chars(field.value.data(), last, value);
+    if (error != std::errc{} || end != last || std::ranges::find(names, field.name) == names.end()) {
+      return std::nullopt;
+    }
+    fields[field.name] = value;
   }
-  return static_cast<SDL_Scancode>(value);
+  return fields;
 }
 
-// A press and release in the host's event queue, where the player's keys arrive.
+// The host's event queue, where the player's input arrives.
 bool push_key(SDL_Scancode scancode, bool down) {
   SDL_Event event{};
   event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
   event.key.scancode = scancode;
   event.key.down = down;
   return SDL_PushEvent(&event);
+}
+bool push_button(int button, bool down) {
+  SDL_Event event{};
+  event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+  event.button.button = static_cast<Uint8>(button);
+  event.button.down = down;
+  return SDL_PushEvent(&event);
+}
+bool push_motion(int dx, int dy) {
+  SDL_Event event{};
+  event.type = SDL_EVENT_MOUSE_MOTION;
+  event.motion.xrel = static_cast<float>(dx);
+  event.motion.yrel = static_cast<float>(dy);
+  return SDL_PushEvent(&event);
+}
+
+// What `push` is asked for: a press, a release, or both in turn when no state is given.
+template <class Push> bool press(const Fields &fields, Push push) {
+  const auto state = fields.find("state");
+  if (state != fields.end()) {
+    return push(state->second != 0);
+  }
+  return push(true) && push(false);
 }
 
 } // namespace
@@ -77,21 +112,44 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
       return Response::text(500, "Internal Server Error", std::string(failure.what()) + "\n");
     }
   }
-  if (request.path() == "/key") {
-    const std::optional<SDL_Scancode> scancode = scancode_of(request.query());
-    if (!scancode) {
-      return Response::text(400, "Bad Request", "usage: /key?scancode=<SDL scancode>\n");
-    }
-    if (!push_key(*scancode, true) || !push_key(*scancode, false)) {
-      return Response::text(503, "Service Unavailable", std::format("no host event queue: {}\n", SDL_GetError()));
-    }
-    lucent::info("control", "key {} pressed and released", static_cast<int>(*scancode));
-    return Response::text(200, "OK", "pressed\n");
+  if (request.path() == "/key" || request.path() == "/mouse") {
+    return input(request);
   }
   if (request.path() == "/bug-report") {
     return bug_report(request);
   }
-  return Response::text(404, "Not Found", "routes: /status /screenshot /key /bug-report\n");
+  return Response::text(404, "Not Found", "routes: /status /screenshot /key /mouse /bug-report\n");
+}
+
+lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
+  using lucent::http::Response;
+  bool pushed = false;
+  if (request.path() == "/key") {
+    const std::optional<Fields> fields = number_fields(request.query(), {"scancode"});
+    if (!fields || !fields->contains("scancode") || fields->at("scancode") <= SDL_SCANCODE_UNKNOWN ||
+        fields->at("scancode") >= SDL_SCANCODE_COUNT) {
+      return Response::text(400, "Bad Request", "usage: /key?scancode=<SDL scancode>[&state=down|up]\n");
+    }
+    const auto scancode = static_cast<SDL_Scancode>(fields->at("scancode"));
+    pushed = press(*fields, [&](bool down) {
+      return push_key(scancode, down);
+    });
+  } else {
+    std::optional<Fields> fields = number_fields(request.query(), {"dx", "dy", "button"});
+    if (!fields || (!fields->contains("dx") && !fields->contains("dy") && !fields->contains("button"))) {
+      return Response::text(400, "Bad Request", "usage: /mouse?dx=<px>&dy=<px> or /mouse?button=<n>[&state=down|up]\n");
+    }
+    pushed = fields->contains("button") ? press(*fields,
+                                                [&](bool down) {
+                                                  return push_button(fields->at("button"), down);
+                                                })
+                                        : push_motion((*fields)["dx"], (*fields)["dy"]);
+  }
+  if (!pushed) {
+    return Response::text(503, "Service Unavailable", std::format("no host event queue: {}\n", SDL_GetError()));
+  }
+  lucent::info("control", "input {}?{}", request.path(), request.query());
+  return Response::text(200, "OK", "pressed\n");
 }
 
 lucent::http::Response ControlServer::bug_report(const lucent::http::Request &request) {
