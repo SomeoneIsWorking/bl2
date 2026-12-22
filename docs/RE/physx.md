@@ -184,6 +184,29 @@ and the offset.
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 
+### Cost against retail PhysX
+
+2026-12-22, `BL2_HOST_CPU=1`, one build with and without `BL2_JOLT_PHYSICS=1`, millions of user
+instructions a second over all threads:
+
+| Scene in Windshear Waste | Retail PhysX | Jolt |
+|---|---|---|
+| Claptrap's Place, standing still, 10 s mean, one run each | 14.0 | 5.8 |
+| First bullymong wave, busiest second, two runs each | 187 and 218 | 60 and 43 |
+
+`perf record -c 200003 -e instructions:u` sampled the process. PhysX is the samples inside
+PhysXCore's mapped range; Jolt is those in `JPH::` and `bl2::physics::` functions, our Nx layer
+included. Limits:
+
+- libc and unnamed code is left out of the Jolt figure; it was a fifth of the samples on Jolt's
+  worker threads. Kernel time is left out of both.
+- The fights are scripted but not identical: kills land at different times, so the busiest second is
+  compared and not the mean.
+- After a kill the cost stayed up for about 4 to 8 s on retail and 3 to 4 s on Jolt. Our ragdolls may
+  rest sooner than retail's; the bodies awake on retail were not counted.
+- PhysX runs its solver on one thread (`guest-10ac` in these runs). Jolt spreads its share over the
+  game thread and four workers.
+
 ## Why it is slow today
 
 Forum reports say PhysX 2.8.4's CPU path runs the scene simulation on one thread; measure it in

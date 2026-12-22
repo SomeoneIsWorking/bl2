@@ -53,7 +53,12 @@ working on real hardware before those emulation fixes continue.
   second, and the player's own ragdoll and respawn run. 19,095 steps, 0.116 ms each, at most 41
   bodies awake, 48 rests over 59 bodies. The JIT engine loads the level with Jolt and returns to
   the menu, at about 7 fps on a loaded machine; its quit was not seen through. Not shown yet:
-  vehicles, and the same scenes timed on retail PhysX.
+  vehicles.
+- 2026-12-22, cost against retail PhysX, host CPU, same route and scripted play
+  ([numbers](../RE/physx.md#cost-against-retail-physx)): Jolt takes under half of PhysX's
+  instructions at rest and a fifth to a third in the busiest second of ragdolls. The scene
+  is the first bullymong wave, a few ragdolls at a time, where PhysX itself peaks at 4% and 10% of
+  what the game executes in its two runs, so no frame-rate gain is claimed. A heavier scene is still to be measured.
 
 ## Done when
 
