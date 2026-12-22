@@ -18,15 +18,15 @@ not wanted: others have already done that with good performance.
 [on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's, and so does
 [cloth](../RE/physx.md#cloth-on-the-gpu). Soft bodies and force fields are not simulated.
 
-Jolt's rigid-body solver is CPU only, so that replacement is a stand-in, not the result. It gets no
-further features; its Nx layer (scenes, actors, shapes, joints, meshes read from the retail SDK) is
-what the GPU solver plugs into.
+Rigid bodies and ragdolls stay in Jolt on the CPU, decided 2026-12-22 (the user left the choice open).
+The original divides the work the same way: its GPU gets the particles and cloth. In a quiet level with at
+most 42 bodies awake they cost 0.045 ms a step, and a round trip to the GPU takes about 1.6 ms. A big
+fight's step time is not measured; if one is slow, this is looked at again.
 
 ## Design
 
-- One solver in compute shaders, on any vendor's GPU, for everything the game's scenes simulate:
-  fluid particles and cloth first, because the original gives them to the GPU, then debris, loose
-  junk and ragdolls.
+- One solver in compute shaders, on any vendor's GPU, for what the original gives to the GPU: fluid
+  particles and cloth, pushed by the bodies and force fields around them.
 - PhysX 5 is ruled out: its GPU path needs CUDA. Jolt's compute layer (`Jolt/Compute`) runs the shaders,
   through Vulkan.
 - The game reads poses, particles and cloth vertices back from memory. Reading the previous step's
@@ -47,14 +47,14 @@ what the GPU solver plugs into.
 3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
    in the wind and take bullets, at a sixth of the original's CPU work. Left: tearing and a body
    walking into cloth seen in the game (the solver's test shows both), and a run on the JIT engine.
-4. Rigid bodies and ragdolls.
+4. Force fields pushing particles and cloth.
 
 ## Open
 
-- Whether ragdolls and joints hold together with a frame of delay between the game and the solver.
+- What a step of Jolt costs in a big fight.
 - The GPU's share of a frame beside the renderer, to be measured from step 2 on.
 
 ## Done when
 
-With PhysX effects set to High, a scene with fluid particles, one with cloth and a fight with ragdolls
-run on an AMD GPU with no CUDA, their work shown on the GPU, their cost measured, and the frames judged by the user.
+With PhysX effects set to High, a scene with fluid particles, one with cloth and a fight with ragdolls (on the CPU)
+run on an AMD GPU with no CUDA, the particles' and cloth's work shown on the GPU, their cost measured, and the frames judged by the user.
