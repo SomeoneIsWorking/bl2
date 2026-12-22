@@ -1,8 +1,8 @@
 ---
 id: 0014
-title: A level frame costs the JIT five times the host CPU's instructions, half of it Wwise's mixer
+title: A level frame costs the JIT three times the host CPU's instructions
 status: investigating
-symptom: 18 to 19 fps (8 to 12 before FCOMI went inline) standing in Claptrap's Place under the JIT, against 53 on the host CPU
+symptom: 14 to 24 fps on a loaded machine (8 to 12 at first) standing in Claptrap's Place under the JIT, against 53 on the host CPU
 state_items: [S004, S012]
 tags: [performance, jit, x87, audio]
 created: 2026-12-22
@@ -68,7 +68,30 @@ same place, after the FCOMI change:
 So on the JIT the sound has gaps, and a cheaper mixer is spent on more sound before it is spent on
 frames. That is why a second of it still costs about 1.6 G instructions. One run each.
 
+## x87 state in the translator, SSE forms inline (2026-12-22)
+
+x86port a245fb6 keeps the x87 stack top and its tags in the translator through a block; af734c0 emits the
+SSE and SSE2 float forms that still called a helper (compares, unpacks, sign masks, conversions, doubles).
+Same save, place and method, two runs of 20 s each, machine load 9 to 17:
+
+| Thread | After FCOMI | a245fb6 | af734c0 |
+|---|---|---|---|
+| Wwise's mixer | 85.2, 84.1 | 49.5, 73.6 | 58.7, 61.4 |
+| render thread | 107.5, 111.0 | 106.0, 106.8 | 83.8, 83.5 |
+| game thread | 46.6, 44.0 | 34.9, 35.7 | 30.2, 35.8 |
+| whole process | 249.3, 251.7 | 199.6, 228.7 | 181.0, 189.8 |
+| frames in 20 s | 361, 379 | 486, 332 | 402, 277 |
+
+The mixer works by the second, so its share of a frame follows the frame rate, and the frame counts
+follow the machine's load: compare the render and game threads.
+
+With a245fb6 the sink gets 46.7 buffers a second over 40 s, against 46.9 for real time, so the mixer keeps
+up. 5 gaps are still over the ring's 85 ms, the longest 636 ms (was 39 and 933 ms). One run, machine load 12.
+
+What is left is spread thin: the largest block is 3.9% of the mixer's translated code and 4.3% of the
+render thread's (`0x005041e0`), which has 4,700 of them.
+
 ## Next
 
-- The mixer's other loops: page `0x01370000` is still 49% of its translated code.
-- The render thread is now the largest part, spread over 4,000 blocks.
+- The five gaps left in the sound: which thread holds the guest lock through them.
+- The code the JIT emits in general: no single loop is worth a form of its own any more.
