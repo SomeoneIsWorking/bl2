@@ -2,7 +2,7 @@
 id: 0014
 title: A level frame costs the JIT five times the host CPU's instructions, half of it Wwise's mixer
 status: investigating
-symptom: 8 to 12 fps standing in Claptrap's Place under the JIT, against 53 on the host CPU
+symptom: 18 to 19 fps (8 to 12 before FCOMI went inline) standing in Claptrap's Place under the JIT, against 53 on the host CPU
 state_items: [S004, S012]
 tags: [performance, jit, x87, audio]
 created: 2026-12-22
@@ -39,5 +39,27 @@ the mixer keeps up with real time on the JIT was not checked.
 `x86p_x87_compare_flags_pop`, and the x87 helpers `x86p_x87_get`, `x86p_x87_compare_flags_pop` and
 `x86p_x87_pop` are another 32 M a frame on this thread.
 
-Next: compile the x87 compare inline in x86port's x64 backend, then measure this again. The render
-thread has no such peak: its largest block, `0x005041e0`, is 7% of its translated code.
+The render thread has no such peak: its largest block, `0x005041e0`, is 7% of its translated code.
+
+## FCOMI inline (2026-12-22)
+
+x86port c783ef5 compares FCOMI and FUCOMI(P) on the host x87 stack and reads the branch after them
+off the recorded flag word. Same save, place and method, two runs of 20 s, machine load 18 to 20:
+
+| Thread | Before | After |
+|---|---|---|
+| Wwise's mixer | 158.2, 155.4 | 85.2, 84.1 |
+| render thread | 110.0, 106.1 | 107.5, 111.0 |
+| game thread | 43.8, 41.1 | 46.6, 44.0 |
+| whole process | 326.1, 316.7 | 249.3, 251.7 |
+| frames in 20 s | 245, 166 | 361, 379 |
+
+A second of the mixer still costs about 1.6 G instructions, inside the earlier range, while each
+sample costs less. That fits a mixer that was behind real time and now mixes more, but it is not
+proven; comparing the samples mixed with the wall clock would settle it.
+
+## Next
+
+- Whether the mixer keeps up with real time. It is still a third of the frame, and page `0x01370000`
+  is still 49% of its translated code.
+- The render thread is now the largest part, spread over 4,000 blocks.
