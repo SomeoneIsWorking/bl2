@@ -77,6 +77,19 @@ std::uint32_t LevelBricks::level_for(std::uint16_t group, const GroupsMask &mask
   return static_cast<std::uint32_t>(surfaces_.size() - 1);
 }
 
+bool LevelBricks::meets(const NxShape &shape, const Surfaces &wanted) const {
+  return (shape.flags & (nx::kShapeNoCollision | nx::kShapeTrigger)) == 0 &&
+         world_.group_collision(shape.group, wanted.group) && world_.mask_filter.passes(shape.mask, wanted.mask);
+}
+
+std::uint32_t LevelBricks::levels_meeting(const NxShape &shape) const {
+  std::uint32_t bits = 0;
+  for (std::size_t i = 0; i < std::min<std::size_t>(surfaces_.size(), 32); ++i) {
+    bits |= meets(shape, surfaces_[i]) ? 1u << i : 0u;
+  }
+  return bits;
+}
+
 JPH::AABox LevelBricks::bounds(const LevelBrick &brick) {
   const JPH::Vec3 low = JPH::Vec3(static_cast<float>(brick.cell[0]),
                                   static_cast<float>(brick.cell[1]),
@@ -126,8 +139,7 @@ void LevelBricks::make(const Key &key) {
       continue;
     }
     for (const NxShape *shape : actor.shapes) {
-      if (shape->geometry != nullptr && (shape->flags & (nx::kShapeNoCollision | nx::kShapeTrigger)) == 0 &&
-          world_.group_collision(shape->group, wanted.group) && world_.mask_filter.passes(shape->mask, wanted.mask)) {
+      if (shape->geometry != nullptr && meets(*shape, wanted)) {
         add_triangles(box, actor, *shape, known_.triangles);
       }
     }

@@ -1,8 +1,9 @@
 #pragma once
 
-#include "physics/level_bricks.hpp"
+#include "physics/guest_array.hpp"
 #include "physics/nx_objects.hpp"
-#include "physics/particle_solver.hpp"
+#include "physics/slot_commands.hpp"
+#include "physics/solver_data.hpp"
 
 #include <Jolt/Jolt.h>
 
@@ -10,17 +11,11 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 namespace bl2::physics {
 
-// Where the game wants one value of each of its elements: element i at address + i * stride. An address of 0 is not
-// wanted.
-struct GuestArray {
-  std::uint32_t address = 0;
-  std::uint32_t stride = 0;
-};
+class LevelBricks;
 
 // The buffers an NxFluidDesc names, filled for the game to read.
 struct FluidBuffers {
@@ -65,11 +60,10 @@ struct NxFluid final : NxObject {
   std::vector<std::uint32_t> free_ids;
 };
 
-// A scene's fluids: which particles there are, and their motion on the GPU. The game gets the particles of
-// the last step that has come back, and never waits for one.
+// A scene's fluids: which particles there are, and where the GPU last had them.
 class NxParticles {
 public:
-  explicit NxParticles(NxWorld &world);
+  NxParticles(NxWorld &world, LevelBricks &level) : world_(world), level_(level) {}
 
   void add(NxFluid &fluid);
   void remove(NxFluid &fluid);
@@ -78,25 +72,26 @@ public:
   void erase(NxFluid &fluid, std::uint32_t id);
   void clear(NxFluid &fluid);
 
-  void step(float seconds);
-  // The newest particles the GPU has handed back.
-  void collect();
+  // Time passes: lives run down, and what the GPU has not had yet flies on by itself.
+  void advance(float seconds);
+  // Whether anything moves or changed since the last step handed over.
+  [[nodiscard]] bool busy() const;
+  [[nodiscard]] bool any() const;
+  // Boxes around what may touch a moving shape.
+  void add_places(std::vector<JPH::AABox> &places) const;
+  // What the GPU is to do next, with the level around it asked for.
+  [[nodiscard]] FluidStep take_step();
+  // The particles that step ended with, by slot.
+  void take_results(const std::vector<Particle> &results);
   // The game has the deleted IDs now.
   static void reuse_deleted(NxFluid &fluid);
-  void level_changed(const JPH::AABox &box) {
-    level_.forget(box);
-  }
 
-  [[nodiscard]] LevelBricks &level() {
-    return level_;
-  }
   [[nodiscard]] const std::vector<NxFluid *> &fluids() const {
     return fluids_;
   }
-  [[nodiscard]] bool failed() const {
-    return failed_;
+  [[nodiscard]] std::size_t most() const { // at once
+    return most_;
   }
-  void report() const;
 
 private:
   void command(NxFluid &fluid, std::uint32_t id, const Particle &particle);
@@ -106,17 +101,12 @@ private:
   [[nodiscard]] std::vector<FluidSettings> settings() const;
 
   NxWorld &world_;
-  LevelBricks level_;
-  ParticleSolver solver_;
+  LevelBricks &level_;
   std::vector<NxFluid *> fluids_; // by index; null once released
   std::uint32_t slots_ = 0;
-  std::vector<ParticleCommand> commands_;
-  std::vector<std::uint32_t> command_of_slot_; // place in commands_ + 1
-  std::vector<Particle> results_;
+  SlotCommands<ParticleCommand> commands_;
   std::uint64_t started_ = 0; // steps handed to the solver
-  float waiting_ = 0;         // seconds not yet handed over
   std::size_t most_ = 0;
-  bool failed_ = false;
 };
 
 } // namespace bl2::physics

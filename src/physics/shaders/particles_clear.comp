@@ -5,8 +5,7 @@ layout(local_size_x = 64) in;
 layout(std430) writeonly buffer HeadList { uint list[]; } gHeads;
 
 void main() {
-  // Every shader uses the constants: a block left unused would share a binding with another.
-  if (gStep.particles > 0) {
+  if (gStep.slots > 0) {
     gHeads.list[gl_GlobalInvocationID.x] = kNone;
   }
 }

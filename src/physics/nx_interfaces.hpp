@@ -22,6 +22,7 @@ struct NxModule::Interfaces {
   NxInterface material;
   NxInterface compartment;
   NxInterface fluid;
+  NxInterface cloth;
   NxInterface force_field;
   NxInterface force_field_shapes;
   NxInterface linear_kernel;

@@ -1,7 +1,7 @@
 #include "physics/nx_world.hpp"
 
 #include "physics/jolt_runtime.hpp"
-#include "physics/nx_particles.hpp"
+#include "physics/nx_gpu_scene.hpp"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
@@ -309,6 +309,9 @@ void NxWorld::remove(NxActor &actor) {
     }
   }
   if (actor.in_scene) {
+    if (gpu != nullptr) {
+      gpu->actor_leaves(actor);
+    }
     if (actor.body->IsDynamic() && actor.body->GetLinearVelocity().Length() > kFallingSpeed) {
       ++tally_.lost;
     }
@@ -401,8 +404,8 @@ void NxWorld::teleport(NxActor &actor, const Pose &pose) {
 }
 
 void NxWorld::level_changed(const NxActor &actor) {
-  if (particles != nullptr && !actor.dynamic) {
-    particles->level_changed(actor.body->GetWorldSpaceBounds());
+  if (gpu != nullptr && !actor.dynamic) {
+    gpu->level_changed(actor.body->GetWorldSpaceBounds());
   }
 }
 

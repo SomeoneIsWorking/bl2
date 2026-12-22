@@ -1,8 +1,9 @@
+#include "physics/nx_cloth_slots.hpp"
 #include "physics/nx_contacts.hpp"
 #include "physics/nx_fluids.hpp"
 #include "physics/nx_force_fields.hpp"
+#include "physics/nx_gpu_scene.hpp"
 #include "physics/nx_interfaces.hpp"
-#include "physics/nx_particles.hpp"
 
 #include <lucent/log.h>
 
@@ -218,8 +219,8 @@ void get_timing(NxCall &call) {
 void simulate(NxCall &call) {
   auto &world = call.self<NxWorld>();
   world.simulate(call.real(0));
-  if (world.particles != nullptr) {
-    world.particles->step(call.real(0));
+  if (world.gpu != nullptr) {
+    world.gpu->step(call.real(0));
   }
   world.results_pending = true;
 }
@@ -236,7 +237,11 @@ bool fetch_results(NxCall &call) {
   }
   report_contacts(call, world);
   report_broken_joints(call, world);
-  report_fluids(call, world);
+  if (world.gpu != nullptr) {
+    world.gpu->collect();
+    report_fluids(call, world.gpu->particles());
+    report_cloths(call, world.gpu->cloths());
+  }
   return true;
 }
 
@@ -262,10 +267,6 @@ std::uint32_t get_contact_report(NxCall &call) {
 }
 
 // The game copes without these: it checks what it is given.
-std::uint32_t create_cloth(NxCall &call) {
-  call.module.not_simulated("a cloth");
-  return 0;
-}
 std::uint32_t create_soft_body(NxCall &call) {
   call.module.not_simulated("a soft body");
   return 0;
@@ -309,7 +310,8 @@ std::vector<NxSlot> scene_slots() {
       slot<release_fluid>(0x200, "releaseFluid", 1),
       slot<fluid_count>(0x204, "getNbFluids"),
       slot<create_cloth>(0x210, "createCloth", 1),
-      slot<none>(0x218, "getNbCloths"),
+      slot<release_cloth>(0x214, "releaseCloth", 1),
+      slot<cloth_count>(0x218, "getNbCloths"),
       slot<create_soft_body>(0x220, "createSoftBody", 1),
       slot<none>(0x228, "getNbSoftBodies"),
       slot<always>(0x230, "isWritable"),

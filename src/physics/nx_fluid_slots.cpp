@@ -1,13 +1,12 @@
 #include "physics/nx_fluids.hpp"
+#include "physics/nx_gpu_scene.hpp"
 #include "physics/nx_interfaces.hpp"
-#include "physics/nx_particles.hpp"
 
 #include <lucent/log.h>
 
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <span>
@@ -36,7 +35,7 @@ FluidBuffers buffers_of(const GuestValues &guest, std::uint32_t desc) {
   namespace data = nx::particle_data;
   const std::uint32_t write = desc + at::kParticles;
   const auto array = [&](std::uint32_t pointer, std::uint32_t stride) {
-    return GuestArray{.address = guest.word(pointer), .stride = guest.word(stride)};
+    return guest_array(guest, pointer, stride);
   };
   return {.count = guest.word(write + data::kCount),
           .position = array(write + data::kPosition, write + data::kPositionStride),
@@ -52,30 +51,6 @@ FluidBuffers buffers_of(const GuestValues &guest, std::uint32_t desc) {
           .deleted = array(desc + at::kDeletedIds, desc + at::kDeletedStride),
           .packet_count = guest.word(desc + at::kPacketCount),
           .packets = guest.word(desc + at::kPackets)};
-}
-
-// Writes `count` elements of an array the game interleaves with others: the whole stretch at once, with what lies
-// between the elements kept.
-template <class Value>
-void put_all(const GuestValues &guest, const GuestArray &array, std::uint32_t first, std::size_t count, Value value) {
-  if (array.address == 0 || count == 0) {
-    return;
-  }
-  using Element = decltype(value(std::size_t{0}));
-  const std::uint32_t begin = array.address + (first * array.stride);
-  std::vector<std::uint8_t> bytes(((count - 1) * array.stride) + sizeof(Element));
-  guest.bytes(begin, bytes);
-  for (std::size_t i = 0; i < count; ++i) {
-    const Element element = value(i);
-    std::memcpy(bytes.data() + (i * array.stride), &element, sizeof element);
-  }
-  guest.put_bytes(begin, bytes);
-}
-
-void put_count(const GuestValues &guest, std::uint32_t address, std::size_t count) {
-  if (address != 0) {
-    guest.put_word(address, static_cast<std::uint32_t>(count));
-  }
 }
 
 // Particles from `from` on, as the game's elements from `first` on.
@@ -152,12 +127,17 @@ void add_particles(NxCall &call) {
         velocities == 0 ? JPH::Vec3::sZero() : guest.vec3(velocities + (i * guest.word(desc + data::kVelocityStride)));
     const float life =
         lives == 0 ? std::numeric_limits<float>::max() : guest.real(lives + (i * guest.word(desc + data::kLifeStride)));
-    if (fluid.world->particles->spawn(fluid, real3(position), real3(velocity), life) == nullptr) {
+    if (fluid.world->gpu->particles().spawn(fluid, real3(position), real3(velocity), life) == nullptr) {
       break;
     }
   }
   const std::size_t made = fluid.particles.size() - before;
   put_count(guest, fluid.buffers.created_count, made);
+  if (made != 0) {
+    const Real3 &at = fluid.particles[before].now.position;
+    lucent::debug(
+        "physics", "fluid {:#x} gets {} particles at {:.2f} {:.2f} {:.2f}", fluid.address, made, at[0], at[1], at[2]);
+  }
   put_all(guest, fluid.buffers.created, 0, made, [&](std::size_t i) {
     return fluid.particles[before + i].id;
   });
@@ -170,7 +150,7 @@ void add_particles(NxCall &call) {
 
 void remove_all_particles(NxCall &call) {
   auto &fluid = call.self<NxFluid>();
-  fluid.world->particles->clear(fluid);
+  fluid.world->gpu->particles().clear(fluid);
 }
 
 // updateParticles(const NxParticleUpdateData &): a push and flags for each particle named by ID.
@@ -191,7 +171,7 @@ void update_particles(NxCall &call) {
   }
   for (std::uint32_t i = 0; i < count; ++i) {
     if ((guest.word(flags + (i * guest.word(desc + at::kFlagsStride))) & nx::kParticleDelete) != 0) {
-      fluid.world->particles->erase(fluid, guest.word(ids + (i * guest.word(desc + at::kIdsStride))));
+      fluid.world->gpu->particles().erase(fluid, guest.word(ids + (i * guest.word(desc + at::kIdsStride))));
     }
   }
 }
@@ -207,10 +187,8 @@ std::uint32_t create_fluid(NxCall &call) {
   auto &world = call.self<NxWorld>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
-  if (world.particles == nullptr) {
-    world.particles = std::make_unique<NxParticles>(world);
-  }
-  if (world.particles->failed()) {
+  NxGpuScene *gpu = NxGpuScene::of(world);
+  if (gpu == nullptr) {
     return 0;
   }
   NxFluid &fluid = call.module.adopt(
@@ -231,18 +209,18 @@ std::uint32_t create_fluid(NxCall &call) {
     mask.at(i) = guest.word(desc + at::kGroupsMask + (i * 4));
   }
   const float viscosity = guest.real(desc + at::kViscosity);
-  fluid.settings = {
-      .acceleration = {},
-      .damping = guest.real(desc + at::kDamping),
-      .radius = std::max(guest.real(desc + at::kCollisionDistance) * spacing, kSmallestRadius),
-      .restitution = guest.real(desc + at::kRestitution),
-      .dynamic_friction = guest.real(desc + at::kDynamicFriction),
-      .static_friction = std::max(guest.real(desc + at::kStaticFriction), guest.real(desc + at::kDynamicFriction)),
-      .motion_limit = positive(guest.real(desc + at::kMotionLimit), 3.0f) * spacing,
-      .reach = method == nx::kFluidNoInteraction ? 0 : kReach * spacing,
-      .viscosity = viscosity / (viscosity + kHalfViscosity),
-      .level = meets_level ? world.particles->level().level_for(guest.half(desc + at::kGroup), mask) : kNoLevel};
-  world.particles->add(fluid);
+  fluid.settings = {.acceleration = {},
+                    .damping = guest.real(desc + at::kDamping),
+                    .radius = std::max(guest.real(desc + at::kCollisionDistance) * spacing, kSmallestRadius),
+                    .restitution = guest.real(desc + at::kRestitution),
+                    .dynamic_friction = guest.real(desc + at::kDynamicFriction),
+                    .static_friction =
+                        std::max(guest.real(desc + at::kStaticFriction), guest.real(desc + at::kDynamicFriction)),
+                    .motion_limit = positive(guest.real(desc + at::kMotionLimit), 3.0f) * spacing,
+                    .reach = method == nx::kFluidNoInteraction ? 0 : kReach * spacing,
+                    .viscosity = viscosity / (viscosity + kHalfViscosity),
+                    .level = meets_level ? gpu->level().level_for(guest.half(desc + at::kGroup), mask) : kNoLevel};
+  gpu->particles().add(fluid);
   lucent::debug("physics",
                 "fluid {:#x}: {} particles, {} in reserve, {} m apart, method {}, collides {:#x}, flags {:#x}, radius "
                 "{} m, {} m a step, restitution {}, friction {} and {}, damping {}, viscosity {}",
@@ -265,25 +243,21 @@ std::uint32_t create_fluid(NxCall &call) {
 
 void release_fluid(NxCall &call) {
   auto &fluid = call.object_arg<NxFluid>(0);
-  fluid.world->particles->remove(fluid);
+  fluid.world->gpu->particles().remove(fluid);
   call.module.release(call.process, fluid);
 }
 
 std::uint32_t fluid_count(NxCall &call) {
-  const auto &particles = call.self<NxWorld>().particles;
-  return particles == nullptr
+  const auto &gpu = call.self<NxWorld>().gpu;
+  return gpu == nullptr
              ? 0
-             : static_cast<std::uint32_t>(std::ranges::count_if(particles->fluids(), [](const NxFluid *fluid) {
+             : static_cast<std::uint32_t>(std::ranges::count_if(gpu->particles().fluids(), [](const NxFluid *fluid) {
                  return fluid != nullptr;
                }));
 }
 
-void report_fluids(NxCall &call, NxWorld &world) {
-  if (world.particles == nullptr) {
-    return;
-  }
-  world.particles->collect();
-  for (NxFluid *fluid : world.particles->fluids()) {
+void report_fluids(NxCall &call, NxParticles &particles) {
+  for (NxFluid *fluid : particles.fluids()) {
     if (fluid == nullptr) {
       continue;
     }

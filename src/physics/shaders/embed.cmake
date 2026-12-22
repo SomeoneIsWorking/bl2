@@ -1,5 +1,5 @@
 # Writes OUTPUT, a C++ header with the SPIR-V of SHADERS (a comma-separated list of .spv files) as
-# bl2::physics::shaders::kParticles.
+# bl2::physics::shaders::kSolver.
 string(REPLACE "," ";" SHADERS "${SHADERS}")
 set(arrays "")
 set(entries "")
@@ -27,7 +27,7 @@ struct Shader {
 };
 
 ${arrays}
-inline constexpr std::array<Shader, ${count}> kParticles{{
+inline constexpr std::array<Shader, ${count}> kSolver{{
 ${entries}}};
 
 } // namespace bl2::physics::shaders

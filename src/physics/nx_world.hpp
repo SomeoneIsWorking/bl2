@@ -21,7 +21,7 @@
 
 namespace bl2::physics {
 
-class NxParticles;
+class NxGpuScene;
 struct NxForceField;
 
 // NxFilterOp.
@@ -136,8 +136,8 @@ public:
   std::vector<NxForceField *> force_fields;
   std::uint32_t user_notify = 0;
   std::uint32_t contact_report = 0;
-  std::unique_ptr<NxParticles> particles; // made for the scene's first fluid
-  bool results_pending = false;           // simulate() ran and fetchResults has not
+  std::unique_ptr<NxGpuScene> gpu; // made for the scene's first fluid or cloth
+  bool results_pending = false;    // simulate() ran and fetchResults has not
 
 private:
   class ActorFilter;
@@ -161,7 +161,7 @@ private:
                           JPH::ContactSettings &settings) override;
   void
   touch(const JPH::Body &a, const JPH::Body &b, const JPH::ContactManifold &manifold, JPH::ContactSettings &settings);
-  // Particles look at the level again where a fixed actor came, went or moved.
+  // The GPU looks at the level again where a fixed actor came, went or moved.
   void level_changed(const NxActor &actor);
   void find_broken_joints(float step);
   void report_motion() const;

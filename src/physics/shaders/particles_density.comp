@@ -11,7 +11,7 @@ layout(std430) writeonly buffer DensityList { vec2 list[]; } gDensity;
 
 void main() {
   uint i = gl_GlobalInvocationID.x;
-  if (i >= gStep.particles || gParticles.list[i].fluid == kDead) {
+  if (i >= gStep.slots || gParticles.list[i].fluid == kDead) {
     return;
   }
   Particle p = gParticles.list[i];
@@ -24,7 +24,7 @@ void main() {
   for (int n = 0; n < 27; ++n) {
     ivec3 cell = home + ivec3(n % 3, (n / 3) % 3, n / 9) - 1;
     int walked = 0;
-    for (uint j = gHeads.list[cell_of(cell, p.fluid)]; j < gStep.particles && walked < kMostWalked; j = gLinks.list[j].next) {
+    for (uint j = gHeads.list[cell_of(cell, p.fluid)]; j < gStep.slots && walked < kMostWalked; j = gLinks.list[j].next) {
       ++walked;
       Particle other = gParticles.list[j];
       // Two cells may share a list; the particle belongs to one of them.

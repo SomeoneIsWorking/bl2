@@ -206,6 +206,49 @@ inline constexpr std::uint32_t kFlagsStride = 0x18;
 inline constexpr std::uint32_t kIdsStride = 0x1c;
 } // namespace particle_update
 
+// What the game sets through NxCloth's own methods right after is left out.
+namespace cloth_desc {
+inline constexpr std::uint32_t kMesh = 0x00;
+inline constexpr std::uint32_t kPose = 0x04;
+inline constexpr std::uint32_t kDensity = 0x3c;
+inline constexpr std::uint32_t kMeshData = 0xa4; // an NxMeshData the SDK writes
+inline constexpr std::uint32_t kGroupsMask = 0xfc;
+inline constexpr std::uint32_t kGroup = 0x128;
+inline constexpr std::uint32_t kFlags = 0x12c;
+inline constexpr std::uint32_t kUserData = 0x130;
+} // namespace cloth_desc
+
+// NxMeshData: each array with its stride.
+namespace mesh_data {
+inline constexpr std::uint32_t kPositions = 0x00;
+inline constexpr std::uint32_t kNormals = 0x04;
+inline constexpr std::uint32_t kPositionStride = 0x08;
+inline constexpr std::uint32_t kNormalStride = 0x0c;
+inline constexpr std::uint32_t kMaxVertices = 0x10;
+inline constexpr std::uint32_t kVertexCount = 0x14;
+inline constexpr std::uint32_t kIndices = 0x18;
+inline constexpr std::uint32_t kIndexStride = 0x1c;
+inline constexpr std::uint32_t kMaxIndices = 0x20;
+inline constexpr std::uint32_t kIndexCount = 0x24;
+inline constexpr std::uint32_t kParents = 0x28;
+inline constexpr std::uint32_t kParentStride = 0x2c;
+inline constexpr std::uint32_t kMaxParents = 0x30;
+inline constexpr std::uint32_t kParentCount = 0x34;
+inline constexpr std::uint32_t kDirtyFlags = 0x38;
+} // namespace mesh_data
+
+// NxClothMeshDesc, as NxClothMesh::saveToDesc fills it.
+namespace cloth_mesh_desc {
+inline constexpr std::uint32_t kVertices = 0x00;
+inline constexpr std::uint32_t kTriangles = 0x04;
+inline constexpr std::uint32_t kPointStride = 0x08;
+inline constexpr std::uint32_t kTriangleStride = 0x0c;
+inline constexpr std::uint32_t kPoints = 0x10;
+inline constexpr std::uint32_t kIndices = 0x14;
+inline constexpr std::uint32_t kFlags = 0x18;
+inline constexpr std::uint32_t kEnd = 0x34;
+} // namespace cloth_mesh_desc
+
 // NxContactPair, handed to NxUserContactReport::onContactNotify.
 namespace contact_pair {
 inline constexpr std::uint32_t kActors = 0x00;
@@ -284,6 +327,17 @@ inline constexpr std::uint32_t kFluidNoInteraction = 2; // the simulation method
 inline constexpr std::uint32_t kFluidMeetsStatic = 0x1u;
 inline constexpr std::uint32_t kParticleTouchesStatic = 0x1u;
 inline constexpr std::uint32_t kParticleDelete = 0x1u; // in an update
+
+inline constexpr std::uint32_t kClothStatic = 0x2u;
+inline constexpr std::uint32_t kClothNoCollision = 0x4u;
+inline constexpr std::uint32_t kClothGravity = 0x20u;
+inline constexpr std::uint32_t kClothBending = 0xc0u; // by distance, or by angle
+inline constexpr std::uint32_t kClothDamping = 0x100u;
+inline constexpr std::uint32_t kClothTearable = 0x1000u;
+inline constexpr std::uint32_t kPositionsDirty = 0x1u;
+inline constexpr std::uint32_t kNormalsDirty = 0x2u;
+inline constexpr std::uint32_t kIndicesDirty = 0x4u;
+inline constexpr std::uint32_t kParentsDirty = 0x8u;
 
 // NxInterfaces' "software" device code.
 inline constexpr std::uint32_t kDeviceCpu = 0xffff0000;

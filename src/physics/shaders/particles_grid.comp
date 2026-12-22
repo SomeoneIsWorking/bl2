@@ -10,7 +10,7 @@ layout(std430) writeonly buffer LinkList { Link list[]; } gLinks;
 
 void main() {
   uint i = gl_GlobalInvocationID.x;
-  if (i >= gStep.particles || gParticles.list[i].fluid == kDead) {
+  if (i >= gStep.slots || gParticles.list[i].fluid == kDead) {
     return;
   }
   Particle p = gParticles.list[i];

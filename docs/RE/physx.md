@@ -199,6 +199,47 @@ exe deletes a particle with flag 1 (`0x00c3d5a0`).
 The exe does not check what createForceField returns, so with effects on High the force field, its
 include shape group (`0x29e04c`) and the linear kernel (`0x29da50`) must exist.
 
+### The cloth interface
+
+Read 2026-12-22 from the exe and PhysXCore. The game makes a cloth only once it comes into view
+(`FUN_00b11dd0`), and each has a mesh cooked by the retail SDK.
+
+| `NxClothDesc` | Field |
+|---|---|
+| +0x00, +0x04 | mesh, global pose |
+| +0x34, +0x3c, +0x48 | thickness, density, hard stretch limitation |
+| +0xa4 | mesh data: where results go |
+| +0xfc, +0x128 | groups mask, collision group |
+| +0x110 | valid bounds |
+| +0x12c, +0x130, +0x138 | flags, user data, compartment |
+
+`NxMeshData`, the buffers the game reads vertices from:
+
+| Array | Pointer | Stride | Capacity | Count (pointer) |
+|---|---|---|---|---|
+| positions | +0x00 | +0x08 | +0x10 | +0x14 |
+| normals | +0x04 | +0x0c | +0x10 | +0x14 |
+| indices | +0x18 | +0x1c | +0x20 | +0x24 |
+| parent indices | +0x28 | +0x2c | +0x30 | +0x34 |
+
++0x38 points at the dirty flags. The capacities leave room for the vertices tearing adds.
+
+The cooked mesh (`NxClothMesh`, vtable `0x29fd00`) gives its contents through saveToDesc (+0x04):
+vertices +0x00 with stride +0x08 and count +0x10, triangles +0x04 with stride +0x0c and count +0x14,
+flags +0x18; indices are 32-bit.
+
+| Exe function | What it does with a cloth |
+|---|---|
+| `FUN_00b09dd0` | wind, each frame: reads the velocities, adds to them, writes them back |
+| `FUN_00b05c50` | moves the attached vertices, each frame |
+| `FUN_00b10870` | attaches vertices to a ragdoll's bones |
+| `FUN_00b05f60` | teleport: writes the positions |
+| `0x00ac2d3e` | a bullet's raycast (+0xa8); the hit vertex is kept at component +0x524 |
+| `FUN_00afcf80` | a bullet's impulse: addDirectedForceAtPos (+0x18c), then tearVertex (+0xa4) twice where the bone may tear |
+
+The pennants in Claptrap's Place: 464 vertices with room for 592, 682 triangles, 4 held vertices,
+flags `0x9070`, 0.1 m thick, tearing at 4.5 times their length.
+
 ### What the ice chips cost the original
 
 2026-12-22, `BL2_HOST_CPU=1`, effects on High: PhysX runs 24.0 M user instructions a second standing
@@ -209,7 +250,7 @@ shot to shot.
 ### Particles on the GPU
 
 With `BL2_JOLT_PHYSICS=1` the scene's fluids are ours. `NxParticles` keeps which particles there are and
-answers the game; `ParticleSolver` moves them in Vulkan compute shaders (`src/physics/shaders`) through
+answers the game; `GpuSolver` moves them in Vulkan compute shaders (`src/physics/shaders`) through
 Jolt's compute layer, on a thread of its own. The game gets the last step that has come back and never
 waits for the GPU.
 
@@ -220,14 +261,36 @@ waits for the GPU.
 - **Rest**: when every particle lies still, no step is run.
 - **Interacting fluids** (methods 1 and 4) push each other by their crowding, not by PhysX's own formula.
   No scene in the game has shown one yet.
-- **Not done**: particles pass through moving bodies, are not pushed by them or by force fields, and
-  forces given to updateParticles are ignored.
-- `particle_solver_test` runs the solver against scenes with known answers.
+- **Not done**: force fields do not push particles, and forces given to updateParticles are ignored.
+- `gpu_solver_test` runs the solver against scenes with known answers.
 
 The same nine shots, one run each on a machine shared with other work: all physics, rigid bodies included,
 takes a mean of 14 M user instructions a second on the CPU. The process kept the GPU busy for 120 ms of
 each second, and for 152 ms with the original, so the solver's own share is below what this
 measurement can show. A step comes back 2.3 ms after it is handed over.
+
+### Cloth on the GPU
+
+`NxCloths` answers the game and keeps each cloth's topology, tears and normals on the CPU;
+`GpuSolver` moves the vertices, in the same submission as the particles.
+
+- Each cloth is one dispatch of one workgroup (`cloth_step.comp`), which cuts the step into parts of
+  1/480 s. In each part the vertices move freely, the edges are pulled back to length, and the
+  vertices are cleared from the level and from moving shapes, with friction. The edges are sorted
+  into runs in which no vertex appears twice, so a run is solved in parallel.
+- A dispatch for each of those passes took 1.5 to 1.9 ms a step for one cloth of 441 vertices; one
+  workgroup takes 0.3 to 0.4 ms (`gpu_solver_test`, round trip less an empty step's 0.45 ms, RX 6700 XT).
+- The game's wind is sent as the difference between the velocities it read and those it wrote, since
+  the solver has moved on in between.
+- An edge stretched past the tear factor splits its vertex. A cloth that lies still is not stepped.
+- **Moving bodies**: spheres, capsules, boxes and hulls of dynamic actors near a cloth or a particle
+  are uploaded each step and push both. Nothing pushes back on the body. Moving triangle meshes are
+  left out.
+- **Seen in the game**: the pennants hang and blow in the wind like the original's, and take bullets.
+  **Shown only by `gpu_solver_test`**: tearing, and a moving body against cloth or a particle.
+
+Standing beside the pennants for 15 s, one run each, `BL2_HOST_CPU=1`: all physics takes 41 M user
+instructions a second on the CPU, and retail PhysX 249 M.
 
 ## The Jolt replacement
 
@@ -258,8 +321,8 @@ and the offset.
   and collides when any bit is left, so one side listing the other's channel is enough.
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
   returns one goes through a few bytes of guest code that load it from EAX.
-- **Not simulated**, logged once when asked for: wheel shapes, cloth, soft bodies, force
-  fields. Fluids are, [on the GPU](#particles-on-the-gpu). **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+- **Not simulated**, logged once when asked for: wheel shapes, soft bodies, force
+  fields. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 

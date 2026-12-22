@@ -1,0 +1,170 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "cloth.glsl"
+#include "surroundings.glsl"
+// A whole step of one cloth by one group: the step is cut small, and in each cut every vertex moves freely, every edge
+// is brought back towards its length, run by run, and every vertex is cleared of what it touches. The group's
+// invocations share out the work and wait for each other in between, which the GPU does far faster than it goes from
+// one dispatch to the next.
+layout(local_size_x = 64) in;
+layout(std430) readonly buffer ClothList { Cloth list[]; } gCloths;
+layout(std430) readonly buffer InputList { Input list[]; } gInputs;
+layout(std430) readonly buffer RunList { Run list[]; } gRuns;
+layout(std430) readonly buffer EdgeList { Edge list[]; } gEdges;
+layout(std430) coherent buffer VertexList { Vertex list[]; } gVertices;
+layout(std430) coherent buffer StretchList { float list[]; } gStretch; // the longest each edge was, over its length
+
+const uint kGroup = 64;
+const uint kMostCuts = 32;
+const uint kMostRuns = 64;
+const uint kMostSlots = 65536;
+const float kFastest = 60.0; // metres a second
+const float kDeepest = 0.01; // metres put right in one cut
+
+void wait_for_all() {
+  memoryBarrierBuffer();
+  barrier();
+}
+
+void move_freely(uint i, Cloth cloth, uint cut) {
+  Vertex v = gVertices.list[i];
+  if (v.cloth == kNone) {
+    return;
+  }
+  Input given = gInputs.list[i];
+  v.previous = v.position;
+  if (given.held != 0) {
+    v.freedom = 0;
+    v.position += (given.value - v.position) / float(gStep.cuts - cut);
+  } else {
+    v.freedom = 1;
+    if (cut == 0) {
+      v.velocity += given.value;
+    }
+    v.velocity += cloth.acceleration * gStep.seconds;
+    v.velocity *= max(0.0, 1.0 - cloth.damping * gStep.seconds);
+    v.position += v.velocity * gStep.seconds;
+  }
+  gVertices.list[i] = v;
+}
+
+void pull_back(uint e, bool starting) {
+  Edge edge = gEdges.list[e];
+  vec3 a = gVertices.list[edge.a].position;
+  vec3 b = gVertices.list[edge.b].position;
+  float free_a = gVertices.list[edge.a].freedom;
+  float free_b = gVertices.list[edge.b].freedom;
+  vec3 apart = b - a;
+  float far = length(apart);
+  float stretch = edge.rest > 0 ? far / edge.rest : 1.0;
+  gStretch.list[e] = starting ? stretch : max(gStretch.list[e], stretch);
+  float freedom = free_a + free_b;
+  if (freedom <= 0 || far < 1.0e-7) {
+    return;
+  }
+  vec3 change = apart * (edge.share * (far - edge.rest) / (far * freedom));
+  gVertices.list[edge.a].position = a + change * free_a;
+  gVertices.list[edge.b].position = b - change * free_b;
+}
+
+// What slows `moved` along a surface that faces `normal`, moves by `theirs` and pushes back by `depth`.
+vec3 rubbed(vec3 moved, vec3 theirs, vec3 normal, float depth, float friction) {
+  vec3 along = moved - theirs;
+  along -= normal * dot(along, normal);
+  float far = length(along);
+  return far > 1.0e-9 ? -along * min(1.0, friction * depth / far) : vec3(0);
+}
+
+vec3 cleared_of_level(vec3 at, vec3 previous, Cloth cloth) {
+  uint first;
+  uint count;
+  if (!find_brick(previous, cloth.level, first, count)) {
+    return at;
+  }
+  vec3 move = at - previous;
+  float nearest = 2.0;
+  vec3 normal = vec3(0);
+  for (uint t = first; t < first + count; ++t) {
+    float where = crossing(gTriangles.list[t], previous, move);
+    if (where < nearest) {
+      nearest = where;
+      normal = cross(gTriangles.list[t].edge1.xyz, gTriangles.list[t].edge2.xyz);
+    }
+  }
+  if (nearest <= 1) {
+    normal = normalize(normal);
+    normal = dot(normal, move) > 0 ? -normal : normal;
+    float depth = dot(previous + move * nearest - at, normal) + cloth.thickness;
+    at += normal * depth;
+    at += rubbed(at - previous, vec3(0), normal, depth, cloth.friction);
+  }
+  for (uint t = first; t < first + count; ++t) {
+    vec3 apart = at - closest_on(gTriangles.list[t], at);
+    float gap = length(apart);
+    if (gap < cloth.thickness && gap > 1.0e-6) {
+      vec3 out_of = apart / gap;
+      float depth = cloth.thickness - gap;
+      at += out_of * depth;
+      at += rubbed(at - previous, vec3(0), out_of, depth, cloth.friction);
+    }
+  }
+  return at;
+}
+
+vec3 cleared_of_shapes(vec3 at, vec3 previous, Cloth cloth) {
+  for (uint s = 0; s < min(gStep.moving, uint(kMostWalked)); ++s) {
+    Shape shape = gShapes.list[s];
+    vec3 out_of;
+    float gap = meets(shape, cloth.level) ? gap_to(shape, at, out_of) : cloth.thickness;
+    if (gap < cloth.thickness) {
+      // Deep inside, it comes out over several cuts, not with the speed of one.
+      vec3 theirs = velocity_at(shape, at) * gStep.seconds;
+      float depth = min(cloth.thickness - gap, length(theirs) + kDeepest);
+      at += out_of * depth;
+      at += rubbed(at - previous, theirs, out_of, depth, cloth.friction);
+    }
+  }
+  return at;
+}
+
+// Its speed is what it moved by.
+void settle(uint i, Cloth cloth) {
+  Vertex v = gVertices.list[i];
+  if (v.cloth == kNone) {
+    return;
+  }
+  if (v.freedom > 0 && cloth.level != kNone) {
+    v.position = cleared_of_level(v.position, v.previous, cloth);
+    v.position = cleared_of_shapes(v.position, v.previous, cloth);
+  }
+  v.velocity = (v.position - v.previous) / gStep.seconds;
+  float speed = length(v.velocity);
+  v.velocity *= speed > kFastest ? kFastest / speed : 1.0;
+  gVertices.list[i] = v;
+}
+
+void main() {
+  uint me = gl_LocalInvocationID.x;
+  Cloth cloth = gCloths.list[gl_WorkGroupID.x];
+  uint slots = min(cloth.slots, kMostSlots);
+  uint runs = min(cloth.runs, kMostRuns);
+  uint cuts = min(gStep.cuts, kMostCuts);
+  for (uint cut = 0; cut < cuts; ++cut) {
+    gAfter = float(cuts - 1 - cut) * gStep.seconds;
+    for (uint i = me; i < slots; i += kGroup) {
+      move_freely(cloth.first_slot + i, cloth, cut);
+    }
+    wait_for_all();
+    for (uint r = 0; r < runs; ++r) {
+      Run run = gRuns.list[cloth.first_run + r];
+      for (uint i = me; i < min(run.count, kMostSlots); i += kGroup) {
+        pull_back(run.first + i, cut == 0);
+      }
+      wait_for_all();
+    }
+    for (uint i = me; i < slots; i += kGroup) {
+      settle(cloth.first_slot + i, cloth);
+    }
+    wait_for_all();
+  }
+}

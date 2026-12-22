@@ -15,8 +15,8 @@ not wanted: others have already done that with good performance.
 
 `BL2_JOLT_PHYSICS=1` runs the game's rigid bodies and ragdolls over Jolt on the CPU
 ([how](../RE/physx.md#the-jolt-replacement)). Fluid particles run
-[on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's. Cloth, soft bodies and force fields
-are not simulated.
+[on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's, and so does
+[cloth](../RE/physx.md#cloth-on-the-gpu). Soft bodies and force fields are not simulated.
 
 Jolt's rigid-body solver is CPU only, so that replacement is a stand-in, not the result. It gets no
 further features; its Nx layer (scenes, actors, shapes, joints, meshes read from the retail SDK) is
@@ -38,12 +38,15 @@ what the GPU solver plugs into.
 
 1. Find what the game asks for with PhysX effects on High. Done for fluids, 2026-12-22
    ([interface](../RE/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
-   burst of chips, so a test scene is one shot away. Cloth and force fields are counted, not read.
+   burst of chips, so a test scene is one shot away. Cloth is read too
+   ([interface](../RE/physx.md#the-cloth-interface)); force fields are counted, not read.
 2. Fluid particles on the GPU, colliding with the level, drawn by the game. Shown 2026-12-22 with the ice
    chips in Claptrap's Place, beside the original's, on an RX 6700 XT: an eighth of the original's CPU
-   work. Left: contact with moving bodies, force fields, and a fluid whose particles act on each other seen
-   in the game.
-3. Cloth.
+   work. Moving bodies push particles, shown by the solver's test only. Left: that seen in the game,
+   force fields, and a fluid whose particles act on each other.
+3. Cloth. Shown 2026-12-22 with the pennants in Claptrap's Place, beside the original's: they hang, blow
+   in the wind and take bullets, at a sixth of the original's CPU work. Left: tearing and a body
+   walking into cloth seen in the game (the solver's test shows both), and a run on the JIT engine.
 4. Rigid bodies and ragdolls.
 
 ## Open

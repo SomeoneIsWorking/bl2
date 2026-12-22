@@ -141,6 +141,8 @@ std::vector<NxSlot> d6_slots();
 std::vector<NxSlot> material_slots();
 std::vector<NxSlot> compartment_slots();
 std::vector<NxSlot> fluid_slots();
+std::vector<NxSlot> cloth_slots();
+std::vector<NxSlot> cloth_trait_slots();
 std::vector<NxSlot> force_field_slots();
 std::vector<NxSlot> force_field_shapes_slots();
 std::vector<NxSlot> linear_kernel_slots();

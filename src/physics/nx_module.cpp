@@ -1,8 +1,9 @@
 #include "physics/nx_module.hpp"
 
+#include "physics/nx_cloth_slots.hpp"
 #include "physics/nx_force_fields.hpp"
+#include "physics/nx_gpu_scene.hpp"
 #include "physics/nx_interfaces.hpp"
-#include "physics/nx_particles.hpp"
 #include "title/guest_frame.hpp"
 
 #include <lucent/log.h>
@@ -72,6 +73,7 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
                                  .material = {"material", 23, {material_slots()}},
                                  .compartment = {"compartment", 14, {compartment_slots()}},
                                  .fluid = {"fluid", 81, {fluid_slots()}},
+                                 .cloth = {"cloth", 107, {cloth_slots(), cloth_trait_slots()}},
                                  .force_field = {"force-field", 36, {force_field_slots()}},
                                  .force_field_shapes = {"force-field-shapes", 13, {force_field_shapes_slots()}},
                                  .linear_kernel = {"linear-kernel", 29, {linear_kernel_slots()}}}) {
@@ -92,6 +94,7 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
                                        &all.material,
                                        &all.compartment,
                                        &all.fluid,
+                                       &all.cloth,
                                        &all.force_field,
                                        &all.force_field_shapes,
                                        &all.linear_kernel}) {
@@ -302,14 +305,20 @@ void NxModule::release_scene(NxCall &call) {
   while (!world.actors.empty()) {
     module.release_actor(call.process, *world.actors.back());
   }
-  if (world.particles != nullptr) {
-    for (NxFluid *fluid : std::vector(world.particles->fluids())) {
+  if (world.gpu != nullptr) {
+    for (NxFluid *fluid : std::vector(world.gpu->particles().fluids())) {
       if (fluid != nullptr) {
-        world.particles->remove(*fluid);
+        world.gpu->particles().remove(*fluid);
         module.release(call.process, *fluid);
       }
     }
-    world.particles->report();
+    for (NxCloth *cloth : std::vector(world.gpu->cloths().cloths())) {
+      if (cloth != nullptr) {
+        world.gpu->cloths().remove(*cloth);
+        module.release(call.process, *cloth);
+      }
+    }
+    world.gpu->report();
   }
   while (!world.force_fields.empty()) {
     let_go_force_field(module, call.process, *world.force_fields.back());
@@ -331,8 +340,8 @@ void NxModule::report() const {
   for (const auto &[address, object] : objects_) {
     if (const auto *world = dynamic_cast<const NxWorld *>(object.get())) {
       all.add(world->tally());
-      if (world->particles != nullptr) {
-        world->particles->report();
+      if (world->gpu != nullptr) {
+        world->gpu->report();
       }
     }
   }
