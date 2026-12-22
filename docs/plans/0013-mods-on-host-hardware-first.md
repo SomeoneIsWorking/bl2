@@ -1,7 +1,7 @@
 ---
 id: 0013
 title: Prove the mods on host hardware before more emulation work
-status: in-progress
+status: done
 created: 2026-12-21
 ---
 
@@ -56,9 +56,12 @@ working on real hardware before those emulation fixes continue.
   vehicles.
 - 2026-12-22, cost against retail PhysX, host CPU, same route and scripted play
   ([numbers](../RE/physx.md#cost-against-retail-physx)): Jolt takes under half of PhysX's
-  instructions at rest and a fifth to a third in the busiest second of ragdolls. The scene
-  is the first bullymong wave, a few ragdolls at a time, where PhysX itself peaks at 4% and 10% of
-  what the game executes in its two runs, so no frame-rate gain is claimed. A heavier scene is still to be measured.
+  instructions standing still and a fifth to a third in the busiest second of ragdolls. PhysX
+  itself peaks at 4% and 10% of what the game executes in its two runs, so no frame-rate gain is
+  claimed.
+- 2026-12-22, closed on that fight. The evidence is one wave with a few ragdolls at once, two runs
+  each, and the bodies awake on retail were not counted. Vehicles, cloth, fluids and a heavier scene
+  stay open under S008.
 
 ## Done when
 

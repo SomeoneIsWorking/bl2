@@ -202,8 +202,9 @@ included. Limits:
   worker threads. Kernel time is left out of both.
 - The fights are scripted but not identical: kills land at different times, so the busiest second is
   compared and not the mean.
-- After a kill the cost stayed up for about 4 to 8 s on retail and 3 to 4 s on Jolt. Our ragdolls may
-  rest sooner than retail's; the bodies awake on retail were not counted.
+- After a kill the cost stayed up for about 4 to 8 s on retail and 3 to 4 s on Jolt. If that is our
+  ragdolls resting sooner, it is a possible visible difference from retail, not a saving. The bodies
+  awake on retail were not counted, so it is unconfirmed.
 - PhysX runs its solver on one thread (`guest-10ac` in these runs). Jolt spreads its share over the
   game thread and four workers.
 
