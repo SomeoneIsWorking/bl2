@@ -147,6 +147,7 @@ add_executable(bl2native
   src/title/guest_frame.cpp
   src/title/input_overrides.cpp
   src/title/movie_overrides.cpp
+  src/title/skippable_scenes.cpp
   src/title/startup_overrides.cpp
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)

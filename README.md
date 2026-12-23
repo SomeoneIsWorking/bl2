@@ -15,6 +15,7 @@ Planned enhancements over the original, each an addition rather than original be
 - a boot that does not wait on the DLC checks;
 - resolutions as 720p, 1080p and so on in the screen's own shape, Auto by default (done);
 - a right stick that keeps up while a scope is up, with its own sensitivity slider (done);
+- character introductions and other in-engine scenes that a key or button skips (done for the scenes tried so far);
 - physics that runs well without an NVIDIA GPU (PhysX 2.8.4 replaced behind its own API).
 
 ## Setup
