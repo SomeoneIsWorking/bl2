@@ -55,7 +55,11 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
    pushed in the fight: the masks of the fields at the feet leave those bodies out. For cloth, `gpu_solver_test`
    shows a field pushing it (2026-12-23). The game cannot show it in Windshear Waste: the masks of its ten
    cloths and of the fields leave each other out, even with the character inside a banner. Left: a field
-   pushing a rigid body, seen in the game; both to be looked for in later levels.
+   pushing a rigid body, seen in the game. The packages place such fields in two later levels (read 2026-12-23): in Three Horns
+   (`Ice_P`) a radial one for cloth only, 24 m in radius at -35811 45849 881, which the bridge's explosion switches on
+   ("PhysX Bridge Boom") beside two banners; in Sawtooth Cauldron (`CraterLake_P`) a box for loose bodies
+   only, always on, over a conveyor belt at 24051 25713 10065. Both levels run over Jolt with their cloths. The port logs the
+   first one's sphere as 4 m, not 24 m: to be explained first.
 
 ## Open
 

@@ -91,6 +91,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.silent_movies = read_flag(config, "BL2_SILENT_MOVIES");
   config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");
   config.retail_press_start = read_flag(config, "BL2_RETAIL_PRESS_START");
+  config.retail_scoped_stick = read_flag(config, "BL2_RETAIL_SCOPED_STICK");
   if (const std::string port = read_text(config, "BL2_CONTROL_PORT"); !port.empty()) {
     std::uint16_t value = 0;
     const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);

@@ -19,6 +19,7 @@ vtables follow the slot order of the interface versions the shipped DLL requests
   `GetSteamID` is the fixed `kLocalSteamId` through the caller's hidden return slot, and the persona
   is the guest profile's `Player`. `GetQuota` fails (no cloud), and the friends list and clans are
   empty.
+- Voice is not initialised (`GetAvailableVoice` answers 1), so push-to-talk (T) starts and stops again.
 - `SteamAPI_RegisterCallback` marks the `CCallbackBase` as the real DLL does: flag bit 0 at `+4`, the
   ID at `+8`; the game's unregister paths test that bit. `SteamAPI_RunCallbacks` delivers nothing.
 - `GetDLCCount` and `BGetDLCDataByIndex` answer from the manifest with no IPC behind them.

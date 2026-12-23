@@ -13,6 +13,7 @@ namespace bl2::control {
 // The tools' loopback channel: `GET /status` (frames presented), `GET /screenshot` (the next frame as a PNG),
 // `GET /key?scancode=N` (a press and release of SDL scancode N through the host event queue; `&state=down` or `up`
 // for one of them), `GET /mouse?dx=X&dy=Y` (motion) and `GET /mouse?button=N` (a click, or its `state`),
+// `GET /pad?axis=N&value=V` and `GET /pad?button=N` (a virtual gamepad's, SDL's numbers),
 // `GET /bug-report?summary=S&description=D` (a bug report with those words, the hotkey's path; when
 // the form is open, its report is saved with them).
 class ControlServer {

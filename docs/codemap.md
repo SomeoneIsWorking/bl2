@@ -28,8 +28,8 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `tools/perf_blocks.py` | a `perf record` of `bl2native` charged to guest blocks through the `BL2_PERF_MAP` map | `uv run --no-project python tools/perf_blocks.py perf.data /tmp/perf-<pid>.map` |
-| `tools/place_player.py` | lists the pawns of a running `bl2native` or places the player, through its memory | `python3 tools/place_player.py PID X Y Z YAW` |
-| `tools/upk.py` | the game's cooked UE3 packages: unpack, the name table, exports, `Const` values (the `WPS_*` profile setting IDs), calls and int constants in a script function (`tools/bl2/ue3_package.py`, LZO1X in `tools/bl2/lzo.py`) | `uv run --frozen python tools/upk.py WillowGame consts WPS_` |
+| `tools/place_player.py` | lists the pawns of a running `bl2native`, places the player, or lets the game's console run commands (`--commands`; then `open Ice_P` goes to a level), through its memory | `python3 tools/place_player.py PID X Y Z YAW` |
+| `tools/upk.py` | the game's cooked UE3 packages: unpack, the name table, exports, the properties objects set, `Const` values (the `WPS_*` profile setting IDs), calls and int constants in a script function (`tools/bl2/ue3_package.py`, LZO1X in `tools/bl2/lzo.py`) | `uv run --frozen python tools/upk.py WillowGame consts WPS_` |
 | `tools/profile_bin.py` | the player profile `profile.bin` decoded into its settings, named from WillowGame.upk ([profile](../external/bl2-decomp/docs/notes/profile.md)) | `uv run --frozen python tools/profile_bin.py --names` |
 | `bootstrap.py` | `./run.sh`: build `build/player` and launch | `main` |
 

@@ -8,6 +8,7 @@
 #include "steam/steam_host.hpp"
 #include "title/call_trace.hpp"
 #include "title/dlc_installation.hpp"
+#include "title/input_overrides.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
 #include "title/startup_overrides.hpp"
@@ -77,6 +78,10 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_press_start) {
       options.overrides.push_back(bl2::title::startup_without_press_start_override());
     }
+    if (!config.retail_scoped_stick) {
+      options.overrides.push_back(bl2::title::scoped_stick_override());
+    }
+    options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;
     if (config.nx_census) {
       auto counting = std::make_unique<bl2::physics::NxCensus>(catalog);

@@ -103,6 +103,7 @@ add_executable(bl2native
   src/app/main.cpp
   src/config/run_config.cpp
   src/control/control_server.cpp
+  src/control/virtual_pad.cpp
   src/image/png_image.cpp
   src/physics/guest_values.cpp
   src/physics/jolt_runtime.cpp
@@ -139,6 +140,7 @@ add_executable(bl2native
   src/title/dlc_installation.cpp
   src/title/engine_objects.cpp
   src/title/guest_frame.cpp
+  src/title/input_overrides.cpp
   src/title/movie_overrides.cpp
   src/title/startup_overrides.cpp
   src/title/retail_build.cpp)

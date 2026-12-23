@@ -178,6 +178,20 @@ void answer_false(GuestCall &call, Process & /*process*/) {
   call.ret(0);
 }
 
+// EVoiceResult: without a client Steam's voice never starts. The game's push-to-talk asks after starting to
+// record, and on this answer stops again (`0x00ecd4e0`).
+constexpr std::uint32_t kVoiceNotInitialized = 1;
+
+// (compressed bytes out, uncompressed bytes out, sample rate)
+void user_get_available_voice(GuestCall &call, Process & /*process*/) {
+  for (const unsigned out : {0U, 1U}) {
+    if (call.arg(out) != 0) {
+      win32guest::services::store32(call.memory(), call.arg(out), 0);
+    }
+  }
+  call.ret(kVoiceNotInitialized);
+}
+
 // SteamGameServer: the game never calls SteamGameServer_Init (it runs no dedicated server), so
 // steam_api.dll has no game server interface and answers null; the exit path (`0x004869dc`) then
 // skips SteamGameServer_Shutdown.
@@ -239,6 +253,10 @@ constexpr std::array kServices{
     Service{{"steam_api.dll", "ISteamUtils::GetAPICallFailureReason"}, utils_get_api_call_failure_reason, 2},
     Service{{"steam_api.dll", "ISteamUtils::GetAPICallResult"}, utils_get_api_call_result, 6},
     Service{{"steam_api.dll", "ISteamUser::GetSteamID"}, user_get_steam_id, 1},
+    Service{{"steam_api.dll", "ISteamUser::StartVoiceRecording"}, answer_false, 0},
+    Service{{"steam_api.dll", "ISteamUser::StopVoiceRecording"}, answer_false, 0},
+    Service{{"steam_api.dll", "ISteamUser::GetAvailableVoice"}, user_get_available_voice, 3},
+    Service{{"steam_api.dll", "ISteamFriends::SetInGameVoiceSpeaking"}, answer_false, 3},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaName"}, friends_get_persona_name, 0},
     Service{{"steam_api.dll", "ISteamFriends::GetPersonaState"}, answer_false, 0}, // offline
     Service{{"steam_api.dll", "ISteamFriends::GetFriendCount"}, answer_false, 1},

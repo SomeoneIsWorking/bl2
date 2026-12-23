@@ -1,5 +1,7 @@
 #include "control/control_server.hpp"
 
+#include "control/virtual_pad.hpp"
+
 #include "image/png_image.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -131,13 +133,13 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
       return Response::text(500, "Internal Server Error", std::string(failure.what()) + "\n");
     }
   }
-  if (request.path() == "/key" || request.path() == "/mouse") {
+  if (request.path() == "/key" || request.path() == "/mouse" || request.path() == "/pad") {
     return input(request);
   }
   if (request.path() == "/bug-report") {
     return bug_report(request);
   }
-  return Response::text(404, "Not Found", "routes: /status /screenshot /key /mouse /bug-report\n");
+  return Response::text(404, "Not Found", "routes: /status /screenshot /key /mouse /pad /bug-report\n");
 }
 
 lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
@@ -153,6 +155,16 @@ lucent::http::Response ControlServer::input(const lucent::http::Request &request
     pushed = press(*fields, [&](bool down) {
       return push_key(scancode, down);
     });
+  } else if (request.path() == "/pad") {
+    const std::optional<Fields> fields = number_fields(request.query(), {"axis", "value", "button"});
+    if (!fields || fields->contains("axis") == fields->contains("button") ||
+        fields->contains("axis") != fields->contains("value")) {
+      return Response::text(400, "Bad Request", "usage: /pad?axis=<n>&value=<v> or /pad?button=<n>[&state=down|up]\n");
+    }
+    pushed = fields->contains("axis") ? move_pad_axis({.axis = fields->at("axis"), .value = fields->at("value")})
+                                      : press(*fields, [&](bool down) {
+                                          return press_pad_button(fields->at("button"), down);
+                                        });
   } else {
     std::optional<Fields> fields = number_fields(request.query(), {"dx", "dy", "button"});
     if (!fields || (!fields->contains("dx") && !fields->contains("dy") && !fields->contains("button"))) {
