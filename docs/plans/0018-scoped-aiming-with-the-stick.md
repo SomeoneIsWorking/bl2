@@ -24,6 +24,13 @@ screen at one speed scoped or not. Small stick movements stay as fine as the zoo
 Acceleration and the sensitivity settings count as they do from the hip, and the mouse keeps the game's scale. On by default;
 `BL2_RETAIL_SCOPED_STICK=1` gives the game's own rate.
 
+The game's own controller page has a SCOPE SENSITIVITY slider under SENSITIVITY Y, 1 to 10
+(`title::controller_options`). It scales the zoomed rate alone: 5 is the rate above, 10 twice it. It applies at once
+and is kept in the port's `settings.json`.
+
+Known limit: while buttons are being swapped the page puts its cursor on row 7, a wrong row in retail too
+([options menu](../../external/bl2-decomp/docs/notes/options-menu.md)); with the slider that row is Aim Assist.
+
 ## Progress
 
 2026-12-23, down the pistol's sights (field of view about 0.65 of the hip's), the control channel's virtual gamepad
@@ -33,5 +40,7 @@ holding the stick, degrees a second:
 |---|---|---|---|---|
 | at the edge | 531 to 575 | 77 | 379 | 383 |
 | 60 % | 71 to 72 | 38 | 46 | 48 |
+
+The slider, moved from the pause menu (JIT, stick at the edge, the same sights): 751 at 10, 383 at 5.
 
 Left: a sniper rifle's scope, which takes the same path with a narrower view; and the user's own hands on it.

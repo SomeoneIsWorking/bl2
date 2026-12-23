@@ -101,6 +101,7 @@ target_link_libraries(gpu_solver_test PRIVATE bl2solver)
 
 add_executable(bl2native
   src/app/main.cpp
+  src/config/player_settings.cpp
   src/config/run_config.cpp
   src/control/control_server.cpp
   src/control/virtual_pad.cpp
@@ -137,7 +138,11 @@ add_executable(bl2native
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
   src/title/call_trace.cpp
+  src/title/controller_options.cpp
+  src/title/display_modes.cpp
+  src/title/display_overrides.cpp
   src/title/dlc_installation.cpp
+  src/title/engine_arrays.cpp
   src/title/engine_objects.cpp
   src/title/guest_frame.cpp
   src/title/input_overrides.cpp

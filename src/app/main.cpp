@@ -1,3 +1,4 @@
+#include "config/player_settings.hpp"
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
 #include "physics/nx_census.hpp"
@@ -7,6 +8,9 @@
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
 #include "title/call_trace.hpp"
+#include "title/controller_options.hpp"
+#include "title/display_modes.hpp"
+#include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
 #include "title/movie_overrides.hpp"
@@ -18,19 +22,36 @@
 #include "win32guest/image/image_file.hpp"
 #include "win32guest/process/process.hpp"
 #include "win32guest/services/standard_catalog.hpp"
+#include "win32guest/user/host_windows.hpp"
 
 #include <lucent/log.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace {
+
+// The screen the guest gets: the one asked for, else the display's own in pixels; a hidden run's never depends on the
+// desktop it runs beside.
+void set_screen(win32guest::process::ProcessOptions &options, const bl2::config::RunConfig &config) {
+  if (config.screen) {
+    std::tie(options.screen_width, options.screen_height) = *config.screen;
+  } else if (!config.hidden_windows) {
+    if (const auto pixels = win32guest::user::primary_display_pixels()) {
+      options.screen_width = pixels->x;
+      options.screen_height = pixels->y;
+    }
+  }
+}
 
 int run(std::span<char *const> arguments) {
   try {
@@ -42,7 +63,9 @@ int run(std::span<char *const> arguments) {
     catalog.add(bl2::steam::steam_api_services());
     win32guest::d3d9::add_d3d9_services(catalog);
     const std::filesystem::path install = bl2::title::install_root(config.executable);
+    bl2::config::PlayerSettings settings(config.player_settings);
     win32guest::process::ProcessOptions options;
+    set_screen(options, config);
     auto bridge = std::make_unique<win32guest::d3d9::Bridge>();
     win32guest::d3d9::FrameCapture &frames = bridge->frames();
     options.extensions.push_back(std::move(bridge));
@@ -70,6 +93,14 @@ int run(std::span<char *const> arguments) {
     if (!config.guest_arguments.empty()) {
       options.arguments += " " + config.guest_arguments;
     }
+    if (!config.retail_resolutions) {
+      const bl2::title::DisplayModes modes({options.screen_width, options.screen_height});
+      for (const bl2::title::DisplayModes::Mode &mode : modes.modes()) {
+        options.display_modes.push_back({mode.size.width, mode.size.height});
+      }
+      options.arguments += " " + bl2::title::display_arguments(modes, settings.choices());
+      std::ranges::move(bl2::title::display_overrides(modes, settings), std::back_inserter(options.overrides));
+    }
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
     if (!config.retail_movies) {
@@ -79,7 +110,8 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::startup_without_press_start_override());
     }
     if (!config.retail_scoped_stick) {
-      options.overrides.push_back(bl2::title::scoped_stick_override());
+      options.overrides.push_back(bl2::title::scoped_stick_override(settings));
+      std::ranges::move(bl2::title::scope_sensitivity_slider(settings), std::back_inserter(options.overrides));
     }
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;

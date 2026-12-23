@@ -36,8 +36,13 @@ void store(win32guest::memory::AddressSpace &memory, std::uint32_t address, floa
   }
 }
 
+// The scope sensitivity that keeps the hip's speed across the screen.
+constexpr float kEvenSensitivity = 5;
+
 class ScopedStick {
 public:
+  explicit ScopedStick(const config::PlayerSettings &settings) : settings_(settings) {}
+
   // WillowPlayerInput::ProcessDeviceLookAxes(delta time, field of view, default field of view, zoomed), __thiscall.
   // Zoomed, the game's own unzoomed law runs instead, its sensitivity scaled by the zoom for the call.
   void look(win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
@@ -51,8 +56,9 @@ public:
     const std::array<std::uint32_t, 2> sensitivities = {input + exe::WillowPlayerInput_controllerSensitivityX,
                                                         input + exe::WillowPlayerInput_controllerSensitivityY};
     const std::array<float, 2> set = {load(memory, sensitivities[0]), load(memory, sensitivities[1])};
-    store(memory, sensitivities[0], set[0] * zoom);
-    store(memory, sensitivities[1], set[1] * zoom);
+    const float stick = zoom * static_cast<float>(settings_.choices().scope_sensitivity) / kEvenSensitivity;
+    store(memory, sensitivities[0], set[0] * stick);
+    store(memory, sensitivities[1], set[1] * stick);
     const std::array<std::uint32_t, 4> arguments = {call.arg(0), call.arg(1), call.arg(2), 0};
     inside_ = true;
     static_cast<void>(process.threads()
@@ -68,6 +74,7 @@ public:
   }
 
 private:
+  const config::PlayerSettings &settings_;
   bool inside_ = false; // the call below is entered here again
 };
 
@@ -82,8 +89,8 @@ void is_blocked(win32guest::abi::GuestCall &call, win32guest::process::Process &
 
 } // namespace
 
-win32guest::process::GuestOverride scoped_stick_override() {
-  auto stick = std::make_shared<ScopedStick>();
+win32guest::process::GuestOverride scoped_stick_override(const config::PlayerSettings &settings) {
+  auto stick = std::make_shared<ScopedStick>(settings);
   return {.module = "Borderlands2.exe",
           .address = exe::WillowPlayerInput_ProcessDeviceLookAxes,
           .name = "WillowPlayerInput_ProcessDeviceLookAxes",

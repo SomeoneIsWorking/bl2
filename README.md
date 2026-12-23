@@ -13,6 +13,8 @@ Early. The game boots to its menus and plays its first level, with gaps; see
 Planned enhancements over the original, each an addition rather than original behaviour:
 
 - a boot that does not wait on the DLC checks;
+- resolutions as 720p, 1080p and so on in the screen's own shape, Auto by default (done);
+- a right stick that keeps up while a scope is up, with its own sensitivity slider (done);
 - physics that runs well without an NVIDIA GPU (PhysX 2.8.4 replaced behind its own API).
 
 ## Setup

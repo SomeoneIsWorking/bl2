@@ -48,6 +48,23 @@ std::optional<SDL_Scancode> read_bug_report_key(RunConfig &config) {
   return key;
 }
 
+// BL2_SCREEN: WIDTHxHEIGHT; empty when unset.
+std::optional<std::pair<int, int>> read_screen(RunConfig &config) {
+  const std::string &text = read_text(config, "BL2_SCREEN");
+  if (text.empty()) {
+    return std::nullopt;
+  }
+  std::pair<int, int> screen;
+  const char *const end = text.data() + text.size();
+  const auto width = std::from_chars(text.data(), end, screen.first);
+  const bool separated = width.ec == std::errc() && width.ptr != end && *width.ptr == 'x';
+  const auto height = separated ? std::from_chars(width.ptr + 1, end, screen.second) : width;
+  if (!separated || height.ec != std::errc() || height.ptr != end || screen.first < 640 || screen.second < 480) {
+    throw std::invalid_argument("BL2_SCREEN is not WIDTHxHEIGHT, at least 640x480: " + text);
+  }
+  return screen;
+}
+
 } // namespace
 
 RunConfig load_run_config(std::span<char *const> arguments) {
@@ -92,6 +109,8 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");
   config.retail_press_start = read_flag(config, "BL2_RETAIL_PRESS_START");
   config.retail_scoped_stick = read_flag(config, "BL2_RETAIL_SCOPED_STICK");
+  config.retail_resolutions = read_flag(config, "BL2_RETAIL_RESOLUTIONS");
+  config.screen = read_screen(config);
   if (const std::string port = read_text(config, "BL2_CONTROL_PORT"); !port.empty()) {
     std::uint16_t value = 0;
     const auto parsed = std::from_chars(port.data(), port.data() + port.size(), value);
@@ -123,6 +142,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
     throw std::runtime_error("no user-data directory for bl2 (set HOME or XDG_CONFIG_HOME)");
   }
   config.guest_profile = *user_data / "guest-profile";
+  config.player_settings = *user_data / "settings.json";
   config.bug_reports = *user_data / "bug-reports";
   if (std::string error; !lucent::platform::ensure_user_data_directory(config.guest_profile, error)) {
     throw std::runtime_error("cannot create the guest profile " + config.guest_profile.string() + ": " + error);

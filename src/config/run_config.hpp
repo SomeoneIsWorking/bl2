@@ -47,6 +47,14 @@ struct RunConfig {
   bool retail_press_start = false;
   // The right stick turns at the game's own slow rate with a scope up (`BL2_RETAIL_SCOPED_STICK`), for comparison.
   bool retail_scoped_stick = false;
+  // The game lists the display's own modes and changes them, as the retail game does (`BL2_RETAIL_RESOLUTIONS`), for
+  // comparison.
+  bool retail_resolutions = false;
+  // The screen the game sees, as WIDTHxHEIGHT (`BL2_SCREEN`); empty for the display's own size, or 1920x1080 in a
+  // hidden run.
+  std::optional<std::pair<int, int>> screen;
+  // The settings the port adds to the game's menus: `<user data>/settings.json`.
+  std::filesystem::path player_settings;
   // The tools' HTTP channel listens here on loopback (`BL2_CONTROL_PORT`); empty keeps it closed.
   std::optional<std::uint16_t> control_port;
   // BL2_TRACE_CALLS: Borderlands2.exe functions whose calls are logged (title::call_trace_override),
@@ -70,6 +78,7 @@ struct RunConfig {
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
 // `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_JOLT_PHYSICS`; `BL2_RETAIL_MOVIES`;
 // `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`; `BL2_RETAIL_PRESS_START`; `BL2_RETAIL_SCOPED_STICK`;
+// `BL2_RETAIL_RESOLUTIONS`; `BL2_SCREEN`;
 // `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created here. Throws
 // std::invalid_argument with the usage on a bad command line or a missing variable, std::runtime_error when the profile
 // cannot be made.
