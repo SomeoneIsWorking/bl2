@@ -1,7 +1,7 @@
 ---
 id: 0022
 title: Better lighting and less cel shading
-status: planned
+status: in-progress
 created: 2026-12-23
 ---
 
@@ -16,7 +16,7 @@ Borderlands 4 looks.
 - Which passes draw the look: the outline is likely a post-process over depth and normals; the hatching is likely painted into
   the textures themselves, and no pass can take that out.
 - What the renderer has at hand per frame for new lighting: depth, normals, the sun's direction, the baked light maps.
-- Which high-resolution textures the player uses, and how they reach the game.
+- What the game's own Ultra HD texture pack, the one the player uses, still has painted in. The port loads it.
 
 ## Order
 
@@ -25,3 +25,10 @@ Borderlands 4 looks.
 3. Material response (roughness, highlights) guessed from the textures: the largest step and the least certain.
 
 Each is an option, compared in still pictures of the same place for the player to judge before the next is begun.
+
+## Progress
+
+2026-12-23, step 1: an Outlines slider on the Video options page, 10 (the default, the game's own) to 0 (none), at once and kept
+(`title::outline_strength_override`). The outline is the engine's edge-detection post-process, and the slider scales its four filter
+coefficients. Seen in Windshear Waste at 10, 6, 3 and 0: at 0 no line is left around things, and the black scratches and
+seams that stay are painted into the textures. The player judges the frames before step 2.

@@ -35,9 +35,23 @@ using win32guest::services::store32;
 // The rows' numbers: no profile setting's, and below the system options' 1000.
 constexpr std::uint32_t kScopeSensitivity = 900;
 constexpr std::uint32_t kClaptrap = 901;
-// The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, and the one after the content filter.
+constexpr std::uint32_t kOutlines = 902;
+// The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, the one after the content filter, and the field
+// of view.
 constexpr std::uint32_t kAimAssist = 113;
 constexpr std::uint32_t kGunzerkingAutoSwitch = 159;
+constexpr std::uint32_t kUiSway = 163;
+// The controller page's rows that turn a stick's look, turn, move and strafe around, its first four.
+constexpr std::array<std::uint32_t, 4> kGamepadInverts{2, 154, 155, 156};
+
+// AddProfileSettingListItem's script: a jump to its end when the profile lacks the setting, the token and its target.
+constexpr std::uint32_t kNoSettingJump = 6;
+constexpr std::uint32_t kJumpIfNot = 0x07;
+// The controller page's Populate: the row the cursor goes to while buttons are swapped, a byte constant and its token.
+constexpr std::uint32_t kSwapCursor = 0x6C1;
+constexpr std::uint32_t kByteConstant = 0x2C;
+// The button preset's row, where the swapping starts, as the game has the page.
+constexpr std::uint32_t kPresetRow = 8;
 
 constexpr std::string_view kScopeCaption = "SCOPE SENSITIVITY";
 constexpr std::string_view kScopeDescription =
@@ -47,8 +61,28 @@ constexpr std::string_view kClaptrapCaption = "I DON'T THINK CLAPTRAP IS FUNNY";
 constexpr std::string_view kClaptrapDescription =
     "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when you have to follow him.";
 
-constexpr int kLeast = 1;
-constexpr int kMost = 10;
+// A slider in whole steps over one of the player's choices.
+struct Slider {
+  std::uint32_t row;
+  std::string_view caption;
+  std::string_view description;
+  int config::PlayerChoices::*value;
+  int least;
+  int most;
+};
+constexpr Slider kScopeSlider{.row = kScopeSensitivity,
+                              .caption = kScopeCaption,
+                              .description = kScopeDescription,
+                              .value = &config::PlayerChoices::scope_sensitivity,
+                              .least = 1,
+                              .most = 10};
+constexpr Slider kOutlinesSlider{.row = kOutlines,
+                                 .caption = "OUTLINES",
+                                 .description = "How strong the ink lines around things are. At 0 there are none.",
+                                 .value = &config::PlayerChoices::outlines,
+                                 .least = 0,
+                                 .most = config::kOutlinesAsInTheGame};
+constexpr std::array kSliders{kScopeSlider, kOutlinesSlider};
 
 // Text in guest memory while a script function takes it as a parameter; the function copies what it keeps.
 class ParameterBlock {
@@ -111,13 +145,23 @@ public:
       const auto on_page = [&](std::string_view name) {
         return object_named(memory, load32(memory, page + exe::UObject_class), name);
       };
-      if (shown_.scope_sensitivity && setting == kAimAssist &&
+      if (!shown_.gamepad_inverts && std::ranges::find(kGamepadInverts, setting) != kGamepadInverts.end() &&
           on_page("WillowScrollingListDataProviderGamepadOptions")) {
-        add_scope_slider(process, call.thread_id(), {.page = page, .list = list});
+        leave_out_row(process.memory(), frame);
+        call.ret(0);
+        return;
+      }
+      if (setting == kAimAssist && on_page("WillowScrollingListDataProviderGamepadOptions")) {
+        if (shown_.scope_sensitivity) {
+          add_slider(process, call.thread_id(), {.page = page, .list = list}, kScopeSlider);
+        }
+        aim_swap_cursor(process.memory(), page);
       } else if (shown_.claptrap && setting == kGunzerkingAutoSwitch &&
                  on_page("WillowScrollingListDataProviderGameOptions")) {
         add_claptrap_spinner(process, call.thread_id(), {.page = page, .list = list});
         spinner_changed_ = find_function(memory, list, "OnSpinnerValueChange");
+      } else if (shown_.outlines && setting == kUiSway && on_page("WillowScrollingListDataProviderVideoOptions")) {
+        add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
       }
     }
     continue_past_frame_setup(call, process, exe::PlayerStorage_execGetProfileSettingValueId);
@@ -143,17 +187,42 @@ public:
   // SetProfileSettingValueInt(the row, the value), __thiscall: the page hands every slider's change to the profile,
   // which knows no such setting.
   void value_set(GuestCall &call, Process &process) {
-    if (call.arg(0) != kScopeSensitivity) {
+    const auto *const slider = std::ranges::find(kSliders, call.arg(0), &Slider::row);
+    if (slider == kSliders.end()) {
       continue_past_frame_setup(call, process, exe::PlayerStorage_SetProfileSettingValueInt);
       return;
     }
     config::PlayerChoices choices = settings_.choices();
-    choices.scope_sensitivity = std::clamp(static_cast<int>(call.arg(1)), kLeast, kMost);
+    choices.*(slider->value) = std::clamp(static_cast<int>(call.arg(1)), slider->least, slider->most);
     settings_.choose(choices);
     call.ret(1);
   }
 
 private:
+  // The row's AddProfileSettingListItem, running in `frame`, goes to its end.
+  static void leave_out_row(win32guest::memory::AddressSpace &memory, std::uint32_t frame) {
+    const std::uint32_t script =
+        load32(memory, load32(memory, frame + exe::ScriptFrame_function) + exe::UStruct_script);
+    const std::uint32_t jump = load32(memory, script + kNoSettingJump);
+    if ((jump & 0xFFU) != kJumpIfNot) {
+      throw std::runtime_error("AddProfileSettingListItem does not start as known");
+    }
+    store32(memory, frame + exe::ScriptFrame_code, script + (jump >> 8U & 0xFFFFU));
+  }
+
+  // The game sends it to a fixed row, and we changed how many come before the presets.
+  void aim_swap_cursor(win32guest::memory::AddressSpace &memory, std::uint32_t page) const {
+    const std::uint32_t place =
+        load32(memory, find_function(memory, page, "Populate") + exe::UStruct_script) + kSwapCursor;
+    const std::uint32_t code = load32(memory, place);
+    if ((code & 0xFFU) != kByteConstant) {
+      throw std::runtime_error("the controller page's Populate is not as known");
+    }
+    const std::uint32_t row = kPresetRow + (shown_.scope_sensitivity ? 1U : 0U) -
+                              (shown_.gamepad_inverts ? 0U : static_cast<std::uint32_t>(kGamepadInverts.size()));
+    store32(memory, place, (code & 0xFFFF00FFU) | row << 8U);
+  }
+
   static void run(Process &process,
                   std::uint32_t thread_id,
                   std::uint32_t object,
@@ -179,17 +248,17 @@ private:
     run(process, thread_id, page, "AddDescription", block.put(description));
   }
 
-  void add_scope_slider(Process &process, std::uint32_t thread_id, const Place &place) const {
+  void add_slider(Process &process, std::uint32_t thread_id, const Place &place, const Slider &slider) const {
     ParameterBlock block(process);
     // AddSliderListItem(row, caption, disabled, value, least, most, step)
-    std::vector<std::uint32_t> slider = {kScopeSensitivity};
-    block.add(slider, kScopeCaption);
-    slider.push_back(0);
-    for (const int number : {settings_.choices().scope_sensitivity, kLeast, kMost, 1}) {
-      slider.push_back(std::bit_cast<std::uint32_t>(static_cast<float>(number)));
+    std::vector<std::uint32_t> row = {slider.row};
+    block.add(row, slider.caption);
+    row.push_back(0);
+    for (const int number : {settings_.choices().*(slider.value), slider.least, slider.most, 1}) {
+      row.push_back(std::bit_cast<std::uint32_t>(static_cast<float>(number)));
     }
-    run(process, thread_id, place.list, "AddSliderListItem", block.put(slider));
-    describe(process, thread_id, place.page, block, kScopeSensitivity, kScopeDescription);
+    run(process, thread_id, place.list, "AddSliderListItem", block.put(row));
+    describe(process, thread_id, place.page, block, slider.row, slider.description);
   }
 
   void add_claptrap_spinner(Process &process, std::uint32_t thread_id, const Place &place) const {

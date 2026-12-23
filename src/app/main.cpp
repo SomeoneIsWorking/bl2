@@ -14,6 +14,8 @@
 #include "title/input_overrides.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/option_rows.hpp"
+#include "title/outline_strength.hpp"
+#include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
 #include "title/script_events.hpp"
 #include "title/skippable_scenes.hpp"
@@ -28,6 +30,9 @@
 #include "win32guest/user/host_windows.hpp"
 
 #include <lucent/log.h>
+
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_video.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -54,6 +59,18 @@ void set_screen(win32guest::process::ProcessOptions &options, const bl2::config:
       options.screen_height = pixels->y;
     }
   }
+}
+
+// The primary display's refreshes a second. A hidden run counts on 60, whatever the host's display.
+float display_rate(const bl2::config::RunConfig &config) {
+  constexpr float kUsual = 60.0F;
+  if (config.hidden_windows || !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+    return kUsual;
+  }
+  const SDL_DisplayMode *const mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+  const float rate = mode != nullptr && mode->refresh_rate > 0 ? mode->refresh_rate : kUsual;
+  SDL_QuitSubSystem(SDL_INIT_VIDEO);
+  return rate;
 }
 
 int run(std::span<char *const> arguments) {
@@ -102,7 +119,12 @@ int run(std::span<char *const> arguments) {
         options.display_modes.push_back({mode.size.width, mode.size.height});
       }
       options.arguments += " " + bl2::title::display_arguments(modes, settings.choices());
-      std::ranges::move(bl2::title::display_overrides(modes, settings), std::back_inserter(options.overrides));
+      // A window that is never on screen is told of refreshes only now and then.
+      if (!config.hidden_windows) {
+        options.arguments += " -vsync";
+      }
+      std::ranges::move(bl2::title::display_overrides(modes, bl2::title::FrameRates(display_rate(config)), settings),
+                        std::back_inserter(options.overrides));
     }
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
@@ -124,10 +146,16 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_press_start) {
       listeners.push_back(bl2::title::startup_without_press_start());
     }
-    options.overrides.push_back(bl2::title::script_events_override(std::move(listeners)));
+    std::vector<bl2::title::ScriptEventRefusal> refusals;
+    if (!config.retail_menu_notices) {
+      options.overrides.push_back(bl2::title::menus_without_network_notices_override());
+      refusals.push_back(bl2::title::menus_without_messages());
+    }
+    options.overrides.push_back(bl2::title::script_events_override(std::move(listeners), std::move(refusals)));
     if (!config.retail_scoped_stick) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
+    options.overrides.push_back(bl2::title::outline_strength_override(settings));
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;
     if (config.nx_census) {
