@@ -117,7 +117,22 @@ than that; the 46.7 above is the best case, not the rule.
 A run whose view was turned away was void: hidden runs read the gamepads of whoever was playing beside them.
 win32-guest 07da9b3 gives a hidden run none.
 
+## The sound on a quiet machine (2026-12-23)
+
+40 s standing in the same place, the builds in turn, three runs each, machine load 3 to 8:
+
+| Build (x86port) | Buffers a second | Gaps over 85 ms |
+|---|---|---|
+| eaf4f9e | 49.1, 49.1, 48.7 | 0, 0, 0 |
+| af734c0 | 48.5, 45.7, 48.3 | 0, 4, 1 |
+
+The mixer keeps up with real time (46.9), without a gap. In busier runs before (load 7 to 19) eaf4f9e gave 29.0,
+39.2 and 48.9 with 17, 18 and 0 gaps, and af734c0 35.9 and 48.7 with 4 and 1; single gaps lasted up to 4 s.
+Paging is ruled out for the gaps traced: the game had no major fault in any. In the longest (1.8 s) it used a tenth
+of a core while the disk was busy, which points at a guest thread waiting for a file with the guest lock held.
+That is not shown.
+
 ## Next
 
-- The gaps left in the sound, measured on a quiet machine: which thread holds the guest lock through them.
+- Whether a file read holds the guest lock while it waits for the disk.
 - The code the JIT emits in general: no single loop is worth a form of its own any more.

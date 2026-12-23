@@ -493,8 +493,22 @@ screen ends 16 s after the key press and the level is playable at 20 s. It took 
 movie on 2026-12-15. In a profiled run the game thread did most of the guest's work in the first ten seconds
 (36 G instructions), and DXVK's shader threads another 42 G.
 
+## Wall time on a quiet machine (2026-12-23)
+
+New Game's intro from its frame 300 on, 60 s in four parts, movie sound on, no profiler, the builds in turn:
+
+| Build (x86port) | Frames a second | Machine load at the end |
+|---|---|---|
+| eaf4f9e | 29.6, 29.5, 28.0, 30.0 | 1.8 |
+| af734c0 | 13.2, 12.3, 14.3, 16.6 | 7.4 |
+| eaf4f9e | 21.4, 26.3, 16.4, 10.1 | 14.5 |
+| af734c0 | 11.7, 9.4, 10.4, 19.4 | 13.4 |
+
+So the movie (29.97) plays in real time on this desktop when nothing else runs, in one run, with nothing to
+spare: any other load slows it. The old build was not measured at a load as low.
+
 ## To do
 
-The movie needs 30 frames a second. Measure its wall time on a quiet machine before more code generation:
-the next causes are each a few percent. The game thread's turns under the one-thread rule (10 to 13% of wall
-time) are the other limit. The level load behind the movie, which shares the guest lock with the decoder, is still to be timed.
+- Headroom: a slower machine will not hold the movie's rate. The next causes in the generated code are each a
+  few percent; the game thread's turns under the one-thread rule are 10 to 13% of wall time.
+- The level load behind the movie, which shares the guest lock with the decoder, is still to be timed.
