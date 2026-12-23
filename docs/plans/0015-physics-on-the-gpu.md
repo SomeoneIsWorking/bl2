@@ -52,8 +52,10 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
    the character pushes them ahead when walking through, tearing them (107 tears in one run).
 4. Force fields pushing particles and cloth. Shown for particles 2026-12-22: the fields at a character's feet kick
    the ice chips it walks through. They push rigid bodies too, as the original's do, but none was
-   pushed in the fight: the masks of the fields at the feet leave those bodies out. Left: a field pushing
-   cloth, and one pushing a rigid body, seen in the game.
+   pushed in the fight: the masks of the fields at the feet leave those bodies out. For cloth, `gpu_solver_test`
+   shows a field pushing it (2026-12-23). The game cannot show it in Windshear Waste: the masks of its ten
+   cloths and of the fields leave each other out, even with the character inside a banner. Left: a field
+   pushing a rigid body, seen in the game; both to be looked for in later levels.
 
 ## Open
 

@@ -265,6 +265,8 @@ struct Hanging {
   Real3 push{}; // of every vertex, in the first step
   std::optional<LevelPiece> level;
   MovingShapes moving;
+  ForceFields fields;
+  float lightness = 1;
 };
 
 SolverResults hang(const Hanging &hanging, int steps) {
@@ -273,15 +275,17 @@ SolverResults hang(const Hanging &hanging, int steps) {
   const auto slots = static_cast<std::uint32_t>(hanging.mesh.rest.size());
   ClothEdges edges;
   const std::uint32_t runs = add_in_runs(edges_of(hanging.mesh, {.stretch = 1, .bend = 0.2f}), edges);
-  const ClothSettings settings{.acceleration = {0, -9.81f, 0},
-                               .damping = 0.5f,
-                               .thickness = 0.02f,
-                               .friction = 0.5f,
-                               .level = hanging.level || !hanging.moving.shapes.empty() ? 0 : kNoLevel,
-                               .slots = slots,
-                               .runs = runs};
+  const ClothSettings settings{
+      .acceleration = {0, -9.81f, 0},
+      .damping = 0.5f,
+      .thickness = 0.02f,
+      .friction = 0.5f,
+      .level = hanging.level || !hanging.moving.shapes.empty() || !hanging.fields.fields.empty() ? 0 : kNoLevel,
+      .slots = slots,
+      .runs = runs,
+      .lightness = hanging.lightness};
   for (int i = 0; i < steps; ++i) {
-    SolverStep step{.seconds = kStep, .moving = hanging.moving};
+    SolverStep step{.seconds = kStep, .moving = hanging.moving, .fields = hanging.fields};
     step.cloth.slots = slots;
     step.cloth.cloths = {settings};
     step.cloth.inputs.resize(slots, {.value = i == 0 ? hanging.push : Real3{}});
@@ -349,6 +353,26 @@ void drapes_on_a_ball() {
   check(farthest < 0.45f, "and pushes the cloth to one side", farthest);
 }
 
+// A field pushes sideways at the middle of a hung cloth, whose own weight holds the rest down.
+void blows_in_a_field() {
+  Hanging flag{.mesh = square(6), .fields = field_of({.constant = {0, 0, 5}})};
+  for (std::uint32_t x = 0; x < kAcross; ++x) {
+    flag.held.push_back(x);
+  }
+  const std::size_t middle = (kAcross * kAcross) / 2;
+  const auto swing = [&] {
+    return hang(flag, 30).vertices.at(middle).position[2];
+  };
+  const float once = swing();
+  check(once > 0.1f, "a field pushes a cloth", once);
+  flag.lightness = 2;
+  const float twice = swing();
+  check(twice > 1.5f * once, "a lighter one further", twice);
+  flag.fields.fields[0].levels = 2;
+  const float other = swing();
+  check(std::abs(other) < 1.0e-3f, "and not one it does not act on", other);
+}
+
 void tears_where_told() {
   ClothMesh mesh = square(2);
   const auto hit = hit_by(mesh, mesh.rest, {0.01f, 1.02f, 5}, {0, 0, -2});
@@ -402,6 +426,7 @@ int main() {
     hangs_from_its_top_row();
     falls_on_the_floor();
     drapes_on_a_ball();
+    blows_in_a_field();
   } catch (const std::exception &error) {
     std::printf("FAIL  %s\n", error.what());
     return 1;

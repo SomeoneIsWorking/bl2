@@ -69,7 +69,7 @@ waits for the GPU.
   No scene in the game has shown one yet.
 - **Force fields** near a particle or a cloth are uploaded each step with their shapes (`fields.glsl`): linear ones,
   and the game's radial ones. Walking through settled ice chips kicks them apart, as in the original. A field
-  pushing cloth has not been seen in the game. The radial kernel's torque is not applied to bodies.
+  pushing cloth is shown by `gpu_solver_test`: in Windshear Waste the game's masks keep every field off its cloths. The radial kernel's torque is not applied to bodies.
 - **Not done**: forces given to updateParticles are ignored.
 - `gpu_solver_test` runs the solver against scenes with known answers.
 
