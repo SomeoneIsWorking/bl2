@@ -8,26 +8,25 @@
 namespace bl2::physics {
 
 void read_joint(const NxCall &call, NxJoint &joint, std::uint32_t desc) {
-  namespace at = nx::joint_desc;
-  namespace d6 = nx::d6_desc;
   const GuestValues &guest = call.guest;
   for (std::uint32_t side = 0; side < 2; ++side) {
-    joint.actors.at(side) = call.module.object_or_null<NxActor>(guest.word(desc + at::kActors + side * 4));
-    const JPH::Vec3 axis = guest.vec3(desc + at::kLocalAxes + side * 12).NormalizedOr(JPH::Vec3::sAxisX());
-    const JPH::Vec3 given = guest.vec3(desc + at::kLocalNormals + side * 12);
+    joint.actors.at(side) = call.module.object_or_null<NxActor>(guest.word(desc + abi::NxJointDesc_actors + side * 4));
+    const JPH::Vec3 axis = guest.vec3(desc + abi::NxJointDesc_localAxes + side * 12).NormalizedOr(JPH::Vec3::sAxisX());
+    const JPH::Vec3 given = guest.vec3(desc + abi::NxJointDesc_localNormals + side * 12);
     const JPH::Vec3 normal = (given - axis * axis.Dot(given)).NormalizedOr(axis.GetNormalizedPerpendicular());
     const JPH::Mat44 frame(
         JPH::Vec4(axis, 0), JPH::Vec4(normal, 0), JPH::Vec4(axis.Cross(normal), 0), JPH::Vec4(0, 0, 0, 1));
-    joint.frames.at(side) = {frame.GetQuaternion().Normalized(), guest.vec3(desc + at::kLocalAnchors + side * 12)};
+    joint.frames.at(side) = {frame.GetQuaternion().Normalized(),
+                             guest.vec3(desc + abi::NxJointDesc_localAnchors + side * 12)};
   }
-  joint.max_force = guest.real(desc + at::kMaxForce);
-  joint.max_torque = guest.real(desc + at::kMaxTorque);
-  joint.name = guest.word(desc + at::kName);
-  joint.flags = guest.word(desc + at::kJointFlags);
+  joint.max_force = guest.real(desc + abi::NxJointDesc_maxForce);
+  joint.max_torque = guest.real(desc + abi::NxJointDesc_maxTorque);
+  joint.name = guest.word(desc + abi::NxJointDesc_name);
+  joint.flags = guest.word(desc + abi::NxJointDesc_jointFlags);
   if (joint.type != nx::JointType::kD6) {
     return;
   }
-  joint.desc.resize(d6::kEnd);
+  joint.desc.resize(abi::NxD6JointDesc_size);
   guest.bytes(desc, joint.desc);
   const auto motion = [&](std::uint32_t field) {
     return static_cast<nx::Motion>(guest.word(desc + field));
@@ -45,25 +44,25 @@ void read_joint(const NxCall &call, NxJoint &joint, std::uint32_t desc) {
                    guest.real(desc + field + 12)};
   };
   for (std::uint32_t axis = 0; axis < 3; ++axis) {
-    joint.linear.at(axis) = motion(d6::kLinearMotion + axis * 4);
-    joint.linear_drive.at(axis) = drive(d6::kLinearDrive + axis * 16);
+    joint.linear.at(axis) = motion(abi::NxD6JointDesc_linearMotion + axis * 4);
+    joint.linear_drive.at(axis) = drive(abi::NxD6JointDesc_linearDrive + axis * 16);
   }
-  joint.swing1 = motion(d6::kSwing1Motion);
-  joint.swing2 = motion(d6::kSwing2Motion);
-  joint.twist = motion(d6::kTwistMotion);
-  joint.linear_limit = limit(d6::kLinearLimit);
-  joint.swing1_limit = limit(d6::kSwing1Limit);
-  joint.swing2_limit = limit(d6::kSwing2Limit);
-  joint.twist_low = limit(d6::kTwistLow);
-  joint.twist_high = limit(d6::kTwistHigh);
-  joint.swing_drive = drive(d6::kSwingDrive);
-  joint.twist_drive = drive(d6::kTwistDrive);
-  joint.slerp_drive = drive(d6::kSlerpDrive);
-  joint.drive_position = guest.vec3(desc + d6::kDrivePosition);
-  joint.drive_orientation = guest.quat(desc + d6::kDriveOrientation);
-  joint.drive_linear_velocity = guest.vec3(desc + d6::kDriveLinearVelocity);
-  joint.drive_angular_velocity = guest.vec3(desc + d6::kDriveAngularVelocity);
-  joint.d6_flags = guest.word(desc + d6::kFlags);
+  joint.swing1 = motion(abi::NxD6JointDesc_swing1Motion);
+  joint.swing2 = motion(abi::NxD6JointDesc_swing2Motion);
+  joint.twist = motion(abi::NxD6JointDesc_twistMotion);
+  joint.linear_limit = limit(abi::NxD6JointDesc_linearLimit);
+  joint.swing1_limit = limit(abi::NxD6JointDesc_swing1Limit);
+  joint.swing2_limit = limit(abi::NxD6JointDesc_swing2Limit);
+  joint.twist_low = limit(abi::NxD6JointDesc_twistLow);
+  joint.twist_high = limit(abi::NxD6JointDesc_twistHigh);
+  joint.swing_drive = drive(abi::NxD6JointDesc_swingDrive);
+  joint.twist_drive = drive(abi::NxD6JointDesc_twistDrive);
+  joint.slerp_drive = drive(abi::NxD6JointDesc_slerpDrive);
+  joint.drive_position = guest.vec3(desc + abi::NxD6JointDesc_drivePosition);
+  joint.drive_orientation = guest.quat(desc + abi::NxD6JointDesc_driveOrientation);
+  joint.drive_linear_velocity = guest.vec3(desc + abi::NxD6JointDesc_driveLinearVelocity);
+  joint.drive_angular_velocity = guest.vec3(desc + abi::NxD6JointDesc_driveAngularVelocity);
+  joint.d6_flags = guest.word(desc + abi::NxD6JointDesc_flags);
 }
 
 namespace {
@@ -134,20 +133,18 @@ void load_desc(NxCall &call) {
 }
 // The game does this to switch a joint's drives on or off: it changes what it gets and loads it back.
 void save_desc(NxCall &call) {
-  namespace at = nx::joint_desc;
-  namespace d6 = nx::d6_desc;
   const auto &joint = call.self<NxJoint>();
   const std::uint32_t desc = call.arg(0);
   // The first word is the descriptor's own vtable.
-  call.guest.put_bytes(desc + at::kType, std::span(joint.desc).subspan(at::kType));
+  call.guest.put_bytes(desc + abi::NxJointDesc_type, std::span(joint.desc).subspan(abi::NxJointDesc_type));
   // What has setters of its own.
-  call.guest.put_real(desc + at::kMaxForce, joint.max_force);
-  call.guest.put_real(desc + at::kMaxTorque, joint.max_torque);
-  call.guest.put_word(desc + at::kName, joint.name);
-  call.guest.put_vec3(desc + d6::kDrivePosition, joint.drive_position);
-  call.guest.put_quat(desc + d6::kDriveOrientation, joint.drive_orientation);
-  call.guest.put_vec3(desc + d6::kDriveLinearVelocity, joint.drive_linear_velocity);
-  call.guest.put_vec3(desc + d6::kDriveAngularVelocity, joint.drive_angular_velocity);
+  call.guest.put_real(desc + abi::NxJointDesc_maxForce, joint.max_force);
+  call.guest.put_real(desc + abi::NxJointDesc_maxTorque, joint.max_torque);
+  call.guest.put_word(desc + abi::NxJointDesc_name, joint.name);
+  call.guest.put_vec3(desc + abi::NxD6JointDesc_drivePosition, joint.drive_position);
+  call.guest.put_quat(desc + abi::NxD6JointDesc_driveOrientation, joint.drive_orientation);
+  call.guest.put_vec3(desc + abi::NxD6JointDesc_driveLinearVelocity, joint.drive_linear_velocity);
+  call.guest.put_vec3(desc + abi::NxD6JointDesc_driveAngularVelocity, joint.drive_angular_velocity);
 }
 JPH::SixDOFConstraint *six_axes(const NxJoint &joint) {
   return static_cast<JPH::SixDOFConstraint *>(joint.constraint.GetPtr());
@@ -194,28 +191,28 @@ void set_drive_angular_velocity(NxCall &call) {
 
 std::vector<NxSlot> joint_slots() {
   return {
-      slot<get_actors>(0x04, "getActors", 2),
-      slot<get_anchor>(0x10, "getGlobalAnchor", 1),
-      slot<get_axis>(0x14, "getGlobalAxis", 1),
-      slot<get_state>(0x18, "getState"),
-      slot<set_breakable>(0x1c, "setBreakable", 2),
-      slot<get_breakable>(0x20, "getBreakable", 2),
-      slot<get_type>(0x50, "getType"),
-      slot<is>(0x54, "is", 1),
-      slot<set_name>(0x58, "setName", 1),
-      slot<get_name>(0x5c, "getName"),
-      slot<scene_of>(0x60, "getScene"),
+      slot<get_actors>(abi::NxJoint_vt_getActors, "getActors", 2),
+      slot<get_anchor>(abi::NxJoint_vt_getGlobalAnchor, "getGlobalAnchor", 1),
+      slot<get_axis>(abi::NxJoint_vt_getGlobalAxis, "getGlobalAxis", 1),
+      slot<get_state>(abi::NxJoint_vt_getState, "getState"),
+      slot<set_breakable>(abi::NxJoint_vt_setBreakable, "setBreakable", 2),
+      slot<get_breakable>(abi::NxJoint_vt_getBreakable, "getBreakable", 2),
+      slot<get_type>(abi::NxJoint_vt_getType, "getType"),
+      slot<is>(abi::NxJoint_vt_is, "is", 1),
+      slot<set_name>(abi::NxJoint_vt_setName, "setName", 1),
+      slot<get_name>(abi::NxJoint_vt_getName, "getName"),
+      slot<scene_of>(abi::NxJoint_vt_getScene, "getScene"),
   };
 }
 
 std::vector<NxSlot> d6_slots() {
   return {
-      slot<load_desc>(0x64, "loadFromDesc", 1),
-      slot<save_desc>(0x68, "saveToDesc", 1),
-      slot<set_drive_position>(0x6c, "setDrivePosition", 1),
-      slot<set_drive_orientation>(0x70, "setDriveOrientation", 1),
-      slot<set_drive_linear_velocity>(0x74, "setDriveLinearVelocity", 1),
-      slot<set_drive_angular_velocity>(0x78, "setDriveAngularVelocity", 1),
+      slot<load_desc>(abi::NxD6Joint_vt_loadFromDesc, "loadFromDesc", 1),
+      slot<save_desc>(abi::NxD6Joint_vt_saveToDesc, "saveToDesc", 1),
+      slot<set_drive_position>(abi::NxD6Joint_vt_setDrivePosition, "setDrivePosition", 1),
+      slot<set_drive_orientation>(abi::NxD6Joint_vt_setDriveOrientation, "setDriveOrientation", 1),
+      slot<set_drive_linear_velocity>(abi::NxD6Joint_vt_setDriveLinearVelocity, "setDriveLinearVelocity", 1),
+      slot<set_drive_angular_velocity>(abi::NxD6Joint_vt_setDriveAngularVelocity, "setDriveAngularVelocity", 1),
   };
 }
 

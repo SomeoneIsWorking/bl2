@@ -33,15 +33,16 @@ std::uint32_t shapes_field(NxCall &call) {
 
 // What a kernel of the game's own does; null for one we have not read.
 std::shared_ptr<const ForceLaw> law_of_games(const NxCall &call, std::uint32_t kernel) {
-  namespace at = nx::radial_kernel;
-  if (call.guest.word(kernel) != at::kVtable) {
+  if (call.guest.word(kernel) != exe::RadialForceFieldKernel_vtable) {
     call.module.not_simulated("a force field's kernel other than the linear and the radial one");
     return nullptr;
   }
   return std::make_shared<const ForceLaw>(
-      ForceLaw{.constant = {call.guest.real(kernel + at::kStrength), 0, 0},
-               .radius = call.guest.real(kernel + at::kRadius),
-               .fade = call.guest.byte(kernel + at::kFades) != 0 ? call.guest.real(kernel + at::kFade) : 0,
+      ForceLaw{.constant = {call.guest.real(kernel + exe::RadialForceFieldKernel_strength), 0, 0},
+               .radius = call.guest.real(kernel + exe::RadialForceFieldKernel_radius),
+               .fade = call.guest.byte(kernel + exe::RadialForceFieldKernel_fades) != 0
+                           ? call.guest.real(kernel + exe::RadialForceFieldKernel_fade)
+                           : 0,
                .radial = 1});
 }
 
@@ -61,20 +62,19 @@ void set_groups_mask(NxCall &call) {
 
 // The game is content with null for the shape.
 std::uint32_t create_shape(NxCall &call) {
-  namespace at = nx::force_field_shape_desc;
   const std::uint32_t desc = call.arg(0);
   auto shape = std::make_unique<NxShape>();
-  shape->type = static_cast<nx::ShapeType>(call.guest.word(desc + at::kType));
-  shape->local = call.guest.pose(desc + at::kPose);
+  shape->type = static_cast<nx::ShapeType>(call.guest.word(desc + abi::NxForceFieldShapeDesc_type));
+  shape->local = call.guest.pose(desc + abi::NxForceFieldShapeDesc_pose);
   switch (shape->type) {
   case nx::ShapeType::kBox:
-    shape->size = call.guest.vec3(desc + at::kOwn);
+    shape->size = call.guest.vec3(desc + abi::NxForceFieldShapeDesc_size);
     break;
   case nx::ShapeType::kCapsule:
-    shape->height = call.guest.real(desc + at::kOwn + 4);
+    shape->height = call.guest.real(desc + abi::NxForceFieldShapeDesc_capsuleHeight);
     [[fallthrough]];
   case nx::ShapeType::kSphere:
-    shape->size = JPH::Vec3::sReplicate(call.guest.real(desc + at::kOwn));
+    shape->size = JPH::Vec3::sReplicate(call.guest.real(desc + abi::NxForceFieldShapeDesc_size));
     break;
   default:
     call.module.not_simulated("a force field shape other than a sphere, box or capsule");
@@ -121,26 +121,27 @@ void set_torus_radius(NxCall & /*call*/) {}
 } // namespace
 
 std::uint32_t create_force_field(NxCall &call) {
-  namespace at = nx::force_field_desc;
   auto &world = call.self<NxWorld>();
   NxModule::Interfaces &interfaces = call.module.interfaces();
   const std::uint32_t desc = call.arg(0);
-  NxForceField &field = call.module.adopt(
-      call.process, std::make_unique<NxForceField>(), interfaces.force_field, call.guest.word(desc + at::kUserData));
+  NxForceField &field = call.module.adopt(call.process,
+                                          std::make_unique<NxForceField>(),
+                                          interfaces.force_field,
+                                          call.guest.word(desc + abi::NxForceFieldDesc_userData));
   field.world = &world;
-  field.pose = call.guest.pose(desc + at::kPose);
-  field.group = call.guest.half(desc + at::kGroup);
+  field.pose = call.guest.pose(desc + abi::NxForceFieldDesc_pose);
+  field.group = call.guest.half(desc + abi::NxForceFieldDesc_group);
   for (std::uint32_t i = 0; i < field.mask.size(); ++i) {
-    field.mask.at(i) = call.guest.word(desc + at::kGroupsMask + (i * 4));
+    field.mask.at(i) = call.guest.word(desc + abi::NxForceFieldDesc_groupsMask + (i * 4));
   }
-  field.moves_fluid = call.guest.word(desc + at::kFluidType) != nx::kFieldNoInteraction;
-  field.moves_cloth = call.guest.word(desc + at::kClothType) != nx::kFieldNoInteraction;
-  field.moves_bodies = call.guest.word(desc + at::kBodyType) != nx::kFieldNoInteraction;
-  if (call.guest.word(desc + at::kActor) != 0) {
+  field.moves_fluid = call.guest.word(desc + abi::NxForceFieldDesc_fluidType) != nx::kFieldNoInteraction;
+  field.moves_cloth = call.guest.word(desc + abi::NxForceFieldDesc_clothType) != nx::kFieldNoInteraction;
+  field.moves_bodies = call.guest.word(desc + abi::NxForceFieldDesc_bodyType) != nx::kFieldNoInteraction;
+  if (call.guest.word(desc + abi::NxForceFieldDesc_actor) != 0) {
     call.module.not_simulated("a force field that follows an actor");
   }
-  field.kernel = call.guest.word(desc + at::kKernel);
-  const std::uint32_t coordinates = call.guest.word(desc + at::kCoordinates);
+  field.kernel = call.guest.word(desc + abi::NxForceFieldDesc_kernel);
+  const std::uint32_t coordinates = call.guest.word(desc + abi::NxForceFieldDesc_coordinates);
   if (const auto *kernel = call.module.try_object<NxLinearKernel>(field.kernel)) {
     if (coordinates == nx::kFieldCartesian) {
       field.law = kernel->law;
@@ -179,33 +180,38 @@ void release_linear_kernel(NxCall &call) {
 
 std::vector<NxSlot> force_field_slots() {
   return {
-      slot<set_pose>(0x0c, "setPose", 1),
-      slot<field_kernel>(0x1c, "getForceFieldKernel"),
-      slot<field_shapes>(0x20, "getIncludeShapeGroup"),
-      slot<set_groups_mask>(0x44, "setGroupsMask", 4),
-      slot<field_scene>(0x84, "getScene"),
+      slot<set_pose>(abi::NxForceField_vt_setPose, "setPose", 1),
+      slot<field_kernel>(abi::NxForceField_vt_getForceFieldKernel, "getForceFieldKernel"),
+      slot<field_shapes>(abi::NxForceField_vt_getIncludeShapeGroup, "getIncludeShapeGroup"),
+      slot<set_groups_mask>(abi::NxForceField_vt_setGroupsMask, "setGroupsMask", 4),
+      slot<field_scene>(abi::NxForceField_vt_getScene, "getScene"),
   };
 }
 
 std::vector<NxSlot> force_field_shapes_slots() {
   return {
-      slot<create_shape>(0x04, "createShape", 1),
-      slot<shapes_field>(0x18, "getForceField"),
+      slot<create_shape>(abi::NxForceFieldShapeGroup_vt_createShape, "createShape", 1),
+      slot<shapes_field>(abi::NxForceFieldShapeGroup_vt_getForceField, "getForceField"),
   };
 }
 
 std::vector<NxSlot> linear_kernel_slots() {
   return {
-      slot<none>(0x0c, "getType"),
-      slot<set_vector<&ForceLaw::constant>>(0x20, "setConstant", 1),
-      slot<set_matrix<&ForceLaw::position_by>>(0x28, "setPositionMultiplier", 1),
-      slot<set_matrix<&ForceLaw::velocity_by>>(0x30, "setVelocityMultiplier", 1),
-      slot<set_vector<&ForceLaw::position_target>>(0x38, "setPositionTarget", 1),
-      slot<set_vector<&ForceLaw::velocity_target>>(0x40, "setVelocityTarget", 1),
-      slot<set_vector<&ForceLaw::falloff>>(0x48, "setFalloffLinear", 1),
-      slot<set_vector<&ForceLaw::falloff_squared>>(0x50, "setFalloffQuadratic", 1),
-      slot<set_noise>(0x58, "setNoise", 1),
-      slot<set_torus_radius>(0x60, "setTorusRadius", 1),
+      slot<none>(abi::NxForceFieldLinearKernel_vt_getType, "getType"),
+      slot<set_vector<&ForceLaw::constant>>(abi::NxForceFieldLinearKernel_vt_setConstant, "setConstant", 1),
+      slot<set_matrix<&ForceLaw::position_by>>(
+          abi::NxForceFieldLinearKernel_vt_setPositionMultiplier, "setPositionMultiplier", 1),
+      slot<set_matrix<&ForceLaw::velocity_by>>(
+          abi::NxForceFieldLinearKernel_vt_setVelocityMultiplier, "setVelocityMultiplier", 1),
+      slot<set_vector<&ForceLaw::position_target>>(
+          abi::NxForceFieldLinearKernel_vt_setPositionTarget, "setPositionTarget", 1),
+      slot<set_vector<&ForceLaw::velocity_target>>(
+          abi::NxForceFieldLinearKernel_vt_setVelocityTarget, "setVelocityTarget", 1),
+      slot<set_vector<&ForceLaw::falloff>>(abi::NxForceFieldLinearKernel_vt_setFalloffLinear, "setFalloffLinear", 1),
+      slot<set_vector<&ForceLaw::falloff_squared>>(
+          abi::NxForceFieldLinearKernel_vt_setFalloffQuadratic, "setFalloffQuadratic", 1),
+      slot<set_noise>(abi::NxForceFieldLinearKernel_vt_setNoise, "setNoise", 1),
+      slot<set_torus_radius>(abi::NxForceFieldLinearKernel_vt_setTorusRadius, "setTorusRadius", 1),
   };
 }
 

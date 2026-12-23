@@ -1,5 +1,6 @@
 #include "physics/nx_census.hpp"
 
+#include "physics/nx_abi.hpp"
 #include "title/guest_frame.hpp"
 
 #include "win32guest/image/image_file.hpp"
@@ -24,8 +25,6 @@ namespace {
 using win32guest::abi::GuestCall;
 using win32guest::process::Process;
 
-// The exe's scene creation ("Creating Primary PhysX Scene."), after the PhysX modules have loaded.
-constexpr std::uint32_t kCreateScene = 0x00b3a0a0;
 constexpr std::string_view kThunkModule = "nx-census";
 constexpr std::array<std::string_view, 3> kModules = {"PhysXCore.dll", "PhysXCooking.dll", "PhysXExtensions.dll"};
 // More than the slots those modules hold (about 10,400).
@@ -71,12 +70,12 @@ NxCensus::NxCensus(win32guest::imports::Catalog &catalog) {
 
 win32guest::process::GuestOverride NxCensus::install_override() {
   return {.module = "Borderlands2.exe",
-          .address = kCreateScene,
+          .address = exe::PhysX_CreateScene,
           .name = "PhysX scene creation",
           .handler =
               [](GuestCall &call, Process &process) {
                 process.extension<NxCensus>().install(process);
-                title::continue_past_frame_setup(call, process, kCreateScene);
+                title::continue_past_frame_setup(call, process, exe::PhysX_CreateScene);
               },
           .stdcall_arguments = 0};
 }

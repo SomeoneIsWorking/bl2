@@ -19,13 +19,6 @@ namespace {
 using win32guest::abi::GuestCall;
 using win32guest::process::Process;
 
-// The exe's scene creation ("Creating Primary PhysX Scene."), after the PhysX modules have loaded.
-constexpr std::uint32_t kCreateScene = 0x00b3a0a0;
-// Where the exe keeps its NxPhysicsSDK, and the two methods of it that make and end scenes.
-constexpr std::uint32_t kSdkPointer = 0x01aae060;
-constexpr std::uint32_t kSdkCreateScene = 0x10;
-constexpr std::uint32_t kSdkReleaseScene = 0x14;
-
 // Our guest object: its vtable, two words that are the game's, a spare one.
 constexpr std::uint32_t kObjectBytes = 0x10;
 
@@ -54,29 +47,30 @@ NxInterface &NxModule::Interfaces::shape(nx::ShapeType type) {
 }
 
 NxModule::NxModule(win32guest::imports::Catalog &catalog)
-    : interfaces_(new Interfaces{.sdk = {"sdk",
-                                         38,
-                                         {{slot<&NxModule::create_scene>(kSdkCreateScene, "createScene", 1),
-                                           slot<&NxModule::release_scene>(kSdkReleaseScene, "releaseScene", 1)}}},
-                                 .scene = {"scene", 173, {scene_slots(), scene_filter_slots()}},
-                                 .actor = {"actor", 103, {actor_slots(), actor_body_slots()}},
-                                 .plane = {"plane-shape", 43, {shape_slots()}},
-                                 .sphere = {"sphere-shape", 44, {shape_slots(), sphere_slots()}},
-                                 .box = {"box-shape", 44, {shape_slots(), box_slots()}},
-                                 .capsule = {"capsule-shape", 47, {shape_slots(), capsule_slots()}},
-                                 .wheel = {"wheel-shape", 66, {shape_slots()}},
-                                 .convex = {"convex-shape", 43, {shape_slots(), convex_slots()}},
-                                 .mesh = {"triangle-mesh-shape", 49, {shape_slots(), mesh_slots()}},
-                                 .height_field = {"height-field-shape", 62, {shape_slots(), height_field_slots()}},
-                                 .joint = {"joint", 40, {joint_slots()}},
-                                 .d6 = {"d6-joint", 32, {joint_slots(), d6_slots()}},
-                                 .material = {"material", 23, {material_slots()}},
-                                 .compartment = {"compartment", 14, {compartment_slots()}},
-                                 .fluid = {"fluid", 81, {fluid_slots()}},
-                                 .cloth = {"cloth", 107, {cloth_slots(), cloth_trait_slots()}},
-                                 .force_field = {"force-field", 36, {force_field_slots()}},
-                                 .force_field_shapes = {"force-field-shapes", 13, {force_field_shapes_slots()}},
-                                 .linear_kernel = {"linear-kernel", 29, {linear_kernel_slots()}}}) {
+    : interfaces_(new Interfaces{
+          .sdk = {"sdk",
+                  38,
+                  {{slot<&NxModule::create_scene>(abi::NxPhysicsSDK_vt_createScene, "createScene", 1),
+                    slot<&NxModule::release_scene>(abi::NxPhysicsSDK_vt_releaseScene, "releaseScene", 1)}}},
+          .scene = {"scene", 173, {scene_slots(), scene_filter_slots()}},
+          .actor = {"actor", 103, {actor_slots(), actor_body_slots()}},
+          .plane = {"plane-shape", 43, {shape_slots()}},
+          .sphere = {"sphere-shape", 44, {shape_slots(), sphere_slots()}},
+          .box = {"box-shape", 44, {shape_slots(), box_slots()}},
+          .capsule = {"capsule-shape", 47, {shape_slots(), capsule_slots()}},
+          .wheel = {"wheel-shape", 66, {shape_slots()}},
+          .convex = {"convex-shape", 43, {shape_slots(), convex_slots()}},
+          .mesh = {"triangle-mesh-shape", 49, {shape_slots(), mesh_slots()}},
+          .height_field = {"height-field-shape", 62, {shape_slots(), height_field_slots()}},
+          .joint = {"joint", 40, {joint_slots()}},
+          .d6 = {"d6-joint", 32, {joint_slots(), d6_slots()}},
+          .material = {"material", 23, {material_slots()}},
+          .compartment = {"compartment", 14, {compartment_slots()}},
+          .fluid = {"fluid", 81, {fluid_slots()}},
+          .cloth = {"cloth", 107, {cloth_slots(), cloth_trait_slots()}},
+          .force_field = {"force-field", 36, {force_field_slots()}},
+          .force_field_shapes = {"force-field-shapes", 13, {force_field_shapes_slots()}},
+          .linear_kernel = {"linear-kernel", 29, {linear_kernel_slots()}}}) {
   Interfaces &all = *interfaces_;
   for (const NxInterface *interface : {&all.sdk,
                                        &all.scene,
@@ -111,12 +105,12 @@ NxModule::~NxModule() {
 
 win32guest::process::GuestOverride NxModule::install_override() {
   return {.module = "Borderlands2.exe",
-          .address = kCreateScene,
+          .address = exe::PhysX_CreateScene,
           .name = "PhysX scene creation",
           .handler =
               [](GuestCall &call, Process &process) {
                 process.extension<NxModule>().install(process);
-                title::continue_past_frame_setup(call, process, kCreateScene);
+                title::continue_past_frame_setup(call, process, exe::PhysX_CreateScene);
               },
           .stdcall_arguments = 0};
 }
@@ -126,14 +120,14 @@ void NxModule::install(Process &process) {
     return;
   }
   const GuestValues guest(process.memory());
-  const std::uint32_t sdk = guest.word(kSdkPointer);
+  const std::uint32_t sdk = guest.word(exe::g_PhysicsSdk);
   if (sdk == 0) {
     lucent::warn("physics", "the game has no PhysX SDK; it makes no scenes");
     return;
   }
   const std::uint32_t vtable = guest.word(sdk);
   const std::uint32_t ours = interfaces_->sdk.vtable(process);
-  for (const std::uint32_t offset : {kSdkCreateScene, kSdkReleaseScene}) {
+  for (const std::uint32_t offset : {abi::NxPhysicsSDK_vt_createScene, abi::NxPhysicsSDK_vt_releaseScene}) {
     guest.put_word(vtable + offset, guest.word(ours + offset));
   }
   installed_ = true;
@@ -151,7 +145,7 @@ void NxModule::enter(Process &process,
   }
   const GuestValues guest(process.memory());
   guest.put_word(*block, vtable);
-  guest.put_word(*block + nx::object::kUserData, user_data);
+  guest.put_word(*block + abi::NxObject_userData, user_data);
   made->address = *block;
   objects_[*block] = std::move(made);
 }
@@ -216,47 +210,46 @@ void NxModule::release_actor(Process &process, NxActor &actor) {
 }
 
 NxShape &NxModule::make_shape(const NxCall &call, NxActor &actor, std::uint32_t desc) {
-  namespace at = nx::shape_desc;
   const GuestValues &guest = call.guest;
   auto made = std::make_unique<NxShape>();
   NxShape &shape = *made;
   shape.actor = &actor;
-  shape.type = static_cast<nx::ShapeType>(guest.word(desc + at::kType));
-  shape.local = guest.pose(desc + at::kLocalPose);
-  shape.flags = guest.word(desc + at::kFlags);
-  shape.group = guest.half(desc + at::kGroup);
-  shape.material = guest.half(desc + at::kMaterial);
-  shape.ccd_skeleton = guest.word(desc + at::kCcdSkeleton);
-  shape.density = guest.real(desc + at::kDensity);
-  shape.mass = guest.real(desc + at::kMass);
-  shape.skin_width = guest.real(desc + at::kSkinWidth);
-  shape.name = guest.word(desc + at::kName);
+  shape.type = static_cast<nx::ShapeType>(guest.word(desc + abi::NxShapeDesc_type));
+  shape.local = guest.pose(desc + abi::NxShapeDesc_localPose);
+  shape.flags = guest.word(desc + abi::NxShapeDesc_flags);
+  shape.group = guest.half(desc + abi::NxShapeDesc_group);
+  shape.material = guest.half(desc + abi::NxShapeDesc_material);
+  shape.ccd_skeleton = guest.word(desc + abi::NxShapeDesc_ccdSkeleton);
+  shape.density = guest.real(desc + abi::NxShapeDesc_density);
+  shape.mass = guest.real(desc + abi::NxShapeDesc_mass);
+  shape.skin_width = guest.real(desc + abi::NxShapeDesc_skinWidth);
+  shape.name = guest.word(desc + abi::NxShapeDesc_name);
   for (std::uint32_t i = 0; i < shape.mask.size(); ++i) {
-    shape.mask.at(i) = guest.word(desc + at::kGroupsMask + i * 4);
+    shape.mask.at(i) = guest.word(desc + abi::NxShapeDesc_groupsMask + i * 4);
   }
   switch (shape.type) {
   case nx::ShapeType::kPlane:
-    shape.size = guest.vec3(desc + at::kOwn);
-    shape.height = guest.real(desc + at::kOwn + 0xc);
+    shape.size = guest.vec3(desc + abi::NxPlaneShapeDesc_normal);
+    shape.height = guest.real(desc + abi::NxPlaneShapeDesc_distance);
     break;
   case nx::ShapeType::kBox:
-    shape.size = guest.vec3(desc + at::kOwn);
+    shape.size = guest.vec3(desc + abi::NxBoxShapeDesc_dimensions);
     break;
   case nx::ShapeType::kCapsule:
-    shape.height = guest.real(desc + at::kOwn + 4);
+    shape.height = guest.real(desc + abi::NxCapsuleShapeDesc_height);
     [[fallthrough]];
   case nx::ShapeType::kSphere:
-  case nx::ShapeType::kWheel:
-    shape.size = JPH::Vec3::sReplicate(guest.real(desc + at::kOwn));
+  case nx::ShapeType::kWheel: // a radius comes first in all three
+    shape.size = JPH::Vec3::sReplicate(guest.real(desc + abi::NxSphereShapeDesc_radius));
     break;
   case nx::ShapeType::kHeightField:
-    shape.size = guest.vec3(desc + at::kOwn + 4);
-    shape.material_bits = guest.half(desc + at::kOwn + 0x10);
-    shape.hole_material = guest.half(desc + at::kOwn + 0x12);
+    shape.size = guest.vec3(desc + abi::NxHeightFieldShapeDesc_scale);
+    shape.material_bits = guest.half(desc + abi::NxHeightFieldShapeDesc_materialHighBits);
+    shape.hole_material = guest.half(desc + abi::NxHeightFieldShapeDesc_holeMaterial);
     [[fallthrough]];
   case nx::ShapeType::kConvex:
   case nx::ShapeType::kMesh:
-    shape.mesh = guest.word(desc + at::kOwn);
+    shape.mesh = guest.word(desc + abi::NxMeshShapeDesc_mesh);
     geometry_.hold(guest, shape.mesh);
     break;
   }
@@ -264,7 +257,7 @@ NxShape &NxModule::make_shape(const NxCall &call, NxActor &actor, std::uint32_t 
     not_simulated("a wheel");
   }
   shape.geometry = geometry_.make(call, shape);
-  adopt(call.process, std::move(made), interfaces_->shape(shape.type), guest.word(desc + at::kUserData));
+  adopt(call.process, std::move(made), interfaces_->shape(shape.type), guest.word(desc + abi::NxShapeDesc_userData));
   actor.shapes.push_back(&shape);
   return shape;
 }
@@ -275,16 +268,15 @@ void NxModule::reshape(const NxCall &call, NxShape &shape) {
 }
 
 std::uint32_t NxModule::create_scene(NxCall &call) {
-  namespace at = nx::scene_desc;
   const std::uint32_t desc = call.arg(0);
   NxModule &module = call.module;
   NxWorld &world = module.adopt(call.process, std::make_unique<NxWorld>(), module.interfaces_->scene, 0);
   world.world = &world;
-  world.system().SetGravity(call.guest.vec3(desc + at::kGravity));
-  world.user_notify = call.guest.word(desc + at::kUserNotify);
-  world.contact_report = call.guest.word(desc + at::kContactReport);
-  world.timing.max_step = call.guest.real(desc + at::kMaxTimestep);
-  world.timing.max_iterations = call.guest.word(desc + at::kMaxIterations);
+  world.system().SetGravity(call.guest.vec3(desc + abi::NxSceneDesc_gravity));
+  world.user_notify = call.guest.word(desc + abi::NxSceneDesc_userNotify);
+  world.contact_report = call.guest.word(desc + abi::NxSceneDesc_contactReport);
+  world.timing.max_step = call.guest.real(desc + abi::NxSceneDesc_maxTimestep);
+  world.timing.max_iterations = call.guest.word(desc + abi::NxSceneDesc_maxIterations);
   // Every scene has a default material, index 0.
   auto material = std::make_unique<NxMaterial>();
   material->world = &world;

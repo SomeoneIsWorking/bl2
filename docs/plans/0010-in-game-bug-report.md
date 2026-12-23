@@ -62,7 +62,7 @@ re-harness `tools/feedback_inbox.py` lists it.
   form open committed a second. Each folder under `~/.config/bl2/bug-reports/<stamp>-<slug>/` held
   `report.json` (`bug-report/1`), `README.md`, a 640x480 `screen.png` of the main menu, `bl2native.log`
   and `Launch.log`, the facts (game and `bl2native` SHA-256, uptime, frames presented, worlds
-  `Engine, menumap` from GObjects, 197,533 objects, the run's variables) and the reproduction command.
+  `Engine, menumap` from g_Objects, 197,533 objects, the run's variables) and the reproduction command.
   Afterwards the menu moved on Down, Quit and Yes ended the process with exit code 0, and re-harness
   `feedback_inbox.py list` listed both reports (deleted after).
 - Shown, on win32-guest's pausable guest clock, in one hidden run: the guest's counters stand

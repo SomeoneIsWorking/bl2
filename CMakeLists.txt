@@ -11,7 +11,7 @@ include(CheckPIESupported)
 check_pie_supported()
 
 # Shared repositories and the DXVK prefix are resolved by tools/bl2/shared_repos.py and passed in; there is no default.
-foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_WIN32GUEST_DIR)
+foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_WIN32GUEST_DIR BL2_SYMBOL_CONSTANTS_DIR)
   if(NOT ${dir} OR NOT EXISTS "${${dir}}/CMakeLists.txt")
     message(FATAL_ERROR "${dir} is not set to a checkout. Configure through "
                         "`uv run --frozen python tools/build.py`, which resolves the pinned shared repositories.")
@@ -23,6 +23,11 @@ set(X86PORT_JITCOMMON_DIR "${BL2_JITCOMMON_DIR}" CACHE PATH "jit-common checkout
 add_subdirectory("${BL2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM_ALL)
 add_subdirectory("${BL2_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
 add_subdirectory("${BL2_WIN32GUEST_DIR}" "${CMAKE_BINARY_DIR}/win32guest" EXCLUDE_FROM_ALL)
+
+# The game's addresses and structure offsets, from the decomp's maps (plan 0016): bl2::symbols::<image>.
+include("${BL2_SYMBOL_CONSTANTS_DIR}/cmake/symbol_constants.cmake")
+symbol_constants(bl2_symbols IMAGES "${CMAKE_CURRENT_SOURCE_DIR}/external/bl2-decomp/config/images.toml"
+                 NAMESPACE bl2::symbols)
 
 # Jolt Physics, the solver behind the game's PhysX interface. SSE4.2 is the least a player's CPU needs.
 if(NOT BL2_JOLT_DIR OR NOT EXISTS "${BL2_JOLT_DIR}/Build/CMakeLists.txt")
@@ -139,7 +144,7 @@ add_executable(bl2native
   src/title/retail_build.cpp)
 target_include_directories(bl2native PRIVATE src)
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
-target_link_libraries(bl2native PRIVATE win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE bl2_symbols win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

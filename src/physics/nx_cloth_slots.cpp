@@ -15,8 +15,6 @@
 namespace bl2::physics {
 namespace {
 
-// NxClothMesh::saveToDesc(NxClothMeshDesc &).
-constexpr std::uint32_t kSaveMesh = 0x04;
 // The hardest one call may drive a vertex, metres a second: a bullet's impulse lands on a few light vertices.
 constexpr float kHardestPush = 40.0f;
 constexpr float kFrame = 1.0f / 60.0f; // what a force acts for
@@ -29,18 +27,20 @@ JPH::Vec3 vec3(const Real3 &v) {
 }
 
 ClothMesh surface_of(const NxCall &call, std::uint32_t mesh) {
-  namespace at = nx::cloth_mesh_desc;
   const GuestValues &guest = call.guest;
-  const std::uint32_t desc = call.module.scratch(call.process, at::kEnd / 4);
+  const std::uint32_t desc = call.module.scratch(call.process, abi::NxClothMeshDesc_size / 4);
   const std::array<std::uint32_t, 1> arguments{desc};
-  if ((call.call_slot(mesh, kSaveMesh, arguments) & 0xffu) == 0) {
+  if ((call.call_slot(mesh, abi::NxClothMesh_vt_saveToDesc, arguments) & 0xffu) == 0) {
     throw std::runtime_error("a PhysX cloth mesh does not describe itself");
   }
-  const std::uint32_t count = guest.word(desc + at::kVertices);
+  const std::uint32_t count = guest.word(desc + abi::NxClothMeshDesc_vertices);
   ClothMesh surface;
-  surface.rest = get_all<Real3>(guest, guest_array(guest, desc + at::kPoints, desc + at::kPointStride), count);
+  surface.rest = get_all<Real3>(
+      guest, guest_array(guest, desc + abi::NxClothMeshDesc_points, desc + abi::NxClothMeshDesc_pointStride), count);
   surface.triangles = get_all<Corner3>(
-      guest, guest_array(guest, desc + at::kIndices, desc + at::kTriangleStride), guest.word(desc + at::kTriangles));
+      guest,
+      guest_array(guest, desc + abi::NxClothMeshDesc_indices, desc + abi::NxClothMeshDesc_triangleStride),
+      guest.word(desc + abi::NxClothMeshDesc_triangles));
   for (std::uint32_t i = 0; i < count; ++i) {
     surface.parents.push_back(i);
   }
@@ -53,16 +53,15 @@ ClothMesh surface_of(const NxCall &call, std::uint32_t mesh) {
 }
 
 ClothBuffers buffers_of(const GuestValues &guest, std::uint32_t data) {
-  namespace at = nx::mesh_data;
-  return {.position = guest_array(guest, data + at::kPositions, data + at::kPositionStride),
-          .normal = guest_array(guest, data + at::kNormals, data + at::kNormalStride),
-          .index = guest_array(guest, data + at::kIndices, data + at::kIndexStride),
-          .parent = guest_array(guest, data + at::kParents, data + at::kParentStride),
-          .vertex_count = guest.word(data + at::kVertexCount),
-          .index_count = guest.word(data + at::kIndexCount),
-          .parent_count = guest.word(data + at::kParentCount),
-          .dirty_flags = guest.word(data + at::kDirtyFlags),
-          .most_vertices = guest.word(data + at::kMaxVertices)};
+  return {.position = guest_array(guest, data + abi::NxMeshData_positions, data + abi::NxMeshData_positionStride),
+          .normal = guest_array(guest, data + abi::NxMeshData_normals, data + abi::NxMeshData_normalStride),
+          .index = guest_array(guest, data + abi::NxMeshData_indices, data + abi::NxMeshData_indexStride),
+          .parent = guest_array(guest, data + abi::NxMeshData_parents, data + abi::NxMeshData_parentStride),
+          .vertex_count = guest.word(data + abi::NxMeshData_vertexCount),
+          .index_count = guest.word(data + abi::NxMeshData_indexCount),
+          .parent_count = guest.word(data + abi::NxMeshData_parentCount),
+          .dirty_flags = guest.word(data + abi::NxMeshData_dirtyFlags),
+          .most_vertices = guest.word(data + abi::NxMeshData_maxVertices)};
 }
 
 float area_of(const ClothMesh &mesh) {
@@ -383,34 +382,35 @@ void describe(const NxCloth &cloth) {
 } // namespace
 
 std::uint32_t create_cloth(NxCall &call) {
-  namespace at = nx::cloth_desc;
   auto &world = call.self<NxWorld>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
   NxGpuScene *gpu = NxGpuScene::of(world);
-  const std::uint32_t mesh = guest.word(desc + at::kMesh);
+  const std::uint32_t mesh = guest.word(desc + abi::NxClothDesc_mesh);
   if (gpu == nullptr || mesh == 0) {
     return 0;
   }
   ClothMesh surface = surface_of(call, mesh);
-  NxCloth &cloth = call.module.adopt(
-      call.process, std::make_unique<NxCloth>(), call.module.interfaces().cloth, guest.word(desc + at::kUserData));
+  NxCloth &cloth = call.module.adopt(call.process,
+                                     std::make_unique<NxCloth>(),
+                                     call.module.interfaces().cloth,
+                                     guest.word(desc + abi::NxClothDesc_userData));
   cloth.world = &world;
   cloth.mesh = mesh;
   cloth.surface = std::move(surface);
-  cloth.buffers = buffers_of(guest, desc + at::kMeshData);
-  cloth.flags = guest.word(desc + at::kFlags);
-  cloth.group = guest.half(desc + at::kGroup);
+  cloth.buffers = buffers_of(guest, desc + abi::NxClothDesc_meshData);
+  cloth.flags = guest.word(desc + abi::NxClothDesc_flags);
+  cloth.group = guest.half(desc + abi::NxClothDesc_group);
   for (std::uint32_t i = 0; i < cloth.mask.size(); ++i) {
-    cloth.mask.at(i) = guest.word(desc + at::kGroupsMask + (i * 4));
+    cloth.mask.at(i) = guest.word(desc + abi::NxClothDesc_groupsMask + (i * 4));
   }
-  cloth.traits.density = guest.real(desc + at::kDensity);
+  cloth.traits.density = guest.real(desc + abi::NxClothDesc_density);
   const std::size_t count = cloth.surface.rest.size();
   cloth.limit = static_cast<std::uint32_t>(std::max<std::size_t>(count, cloth.buffers.most_vertices));
   constexpr float kLightest = 1.0e-4f; // kg
   cloth.vertex_mass = std::max(
       cloth.traits.density * area_of(cloth.surface) / static_cast<float>(std::max<std::size_t>(count, 1)), kLightest);
-  const Pose pose = guest.pose(desc + at::kPose);
+  const Pose pose = guest.pose(desc + abi::NxClothDesc_pose);
   for (const Real3 &place : cloth.surface.rest) {
     cloth.vertices.push_back({.position = real3(pose.apply(vec3(place)))});
   }
@@ -448,95 +448,115 @@ void report_cloths(NxCall &call, NxCloths &cloths) {
 
 std::vector<NxSlot> cloth_slots() {
   return {
-      slot<get_mesh>(0x08, "getClothMesh"),
-      slot<get_world_bounds>(0x74, "getWorldBounds", 1),
-      slot<attach_to_shape>(0x78, "attachToShape", 2),
-      slot<attach_to_shape>(0x7c, "attachToCollidingShapes", 1),
-      slot<attach_to_shape>(0x80, "detachFromShape", 1),
-      slot<attach_vertex_to_shape>(0x84, "attachVertexToShape", 4),
-      slot<attach_vertex>(0x88, "attachVertexToGlobalPosition", 2),
-      slot<free_vertex>(0x8c, "freeVertex", 1),
-      slot<tear_vertex>(0xa4, "tearVertex", 2),
-      slot<raycast>(0xa8, "raycast", 3),
-      slot<set_group>(0xac, "setGroup", 1),
-      slot<get_group>(0xb0, "getGroup"),
-      slot<set_mask>(0xb4, "setGroupsMask", 1),
-      slot<set_mesh_data>(0xbc, "setMeshData", 1),
-      slot<set_valid_bounds>(0xcc, "setValidBounds", 1),
-      slot<get_valid_bounds>(0xd0, "getValidBounds", 1),
-      slot<set_position>(0xd4, "setPosition", 2),
-      slot<set_positions>(0xd8, "setPositions", 2),
-      slot<get_position>(0xdc, "getPosition", 2),
-      slot<get_positions>(0xe0, "getPositions", 2),
-      slot<set_velocity>(0xe4, "setVelocity", 2),
-      slot<set_velocities>(0xe8, "setVelocities", 2),
-      slot<get_velocity>(0xec, "getVelocity", 2),
-      slot<get_velocities>(0xf0, "getVelocities", 2),
-      slot<constrain>(0xf4, "setConstrainPositions", 2),
-      slot<constrain>(0xf8, "setConstrainNormals", 2),
-      slot<constrain>(0xfc, "setConstrainCoefficients", 2),
-      slot<vertex_count>(0x100, "getNumberOfParticles"),
-      slot<set_vector<&NxCloth::external>>(0x14c, "setExternalAcceleration", 3),
-      slot<get_vector<&NxCloth::external>>(0x150, "getExternalAcceleration", 1),
-      slot<set_wind>(0x15c, "setWindAcceleration", 3),
-      slot<get_vector<&NxCloth::wind>>(0x160, "getWindAcceleration", 1),
-      slot<is_sleeping>(0x164, "isSleeping"),
-      slot<wake_up>(0x170, "wakeUp", 1),
-      slot<put_to_sleep>(0x174, "putToSleep"),
-      slot<set_flags>(0x178, "setFlags", 1),
-      slot<get_flags>(0x17c, "getFlags"),
-      slot<set_name>(0x180, "setName", 1),
-      slot<add_force_at_vertex>(0x184, "addForceAtVertex", 3),
-      slot<add_force_at_position>(0x188, "addForceAtPos", 4),
-      slot<add_directed_force_at_position>(0x18c, "addDirectedForceAtPos", 4),
-      slot<get_scene>(0x194, "getScene"),
+      slot<get_mesh>(abi::NxCloth_vt_getClothMesh, "getClothMesh"),
+      slot<get_world_bounds>(abi::NxCloth_vt_getWorldBounds, "getWorldBounds", 1),
+      slot<attach_to_shape>(abi::NxCloth_vt_attachToShape, "attachToShape", 2),
+      slot<attach_to_shape>(abi::NxCloth_vt_attachToCollidingShapes, "attachToCollidingShapes", 1),
+      slot<attach_to_shape>(abi::NxCloth_vt_detachFromShape, "detachFromShape", 1),
+      slot<attach_vertex_to_shape>(abi::NxCloth_vt_attachVertexToShape, "attachVertexToShape", 4),
+      slot<attach_vertex>(abi::NxCloth_vt_attachVertexToGlobalPosition, "attachVertexToGlobalPosition", 2),
+      slot<free_vertex>(abi::NxCloth_vt_freeVertex, "freeVertex", 1),
+      slot<tear_vertex>(abi::NxCloth_vt_tearVertex, "tearVertex", 2),
+      slot<raycast>(abi::NxCloth_vt_raycast, "raycast", 3),
+      slot<set_group>(abi::NxCloth_vt_setGroup, "setGroup", 1),
+      slot<get_group>(abi::NxCloth_vt_getGroup, "getGroup"),
+      slot<set_mask>(abi::NxCloth_vt_setGroupsMask, "setGroupsMask", 1),
+      slot<set_mesh_data>(abi::NxCloth_vt_setMeshData, "setMeshData", 1),
+      slot<set_valid_bounds>(abi::NxCloth_vt_setValidBounds, "setValidBounds", 1),
+      slot<get_valid_bounds>(abi::NxCloth_vt_getValidBounds, "getValidBounds", 1),
+      slot<set_position>(abi::NxCloth_vt_setPosition, "setPosition", 2),
+      slot<set_positions>(abi::NxCloth_vt_setPositions, "setPositions", 2),
+      slot<get_position>(abi::NxCloth_vt_getPosition, "getPosition", 2),
+      slot<get_positions>(abi::NxCloth_vt_getPositions, "getPositions", 2),
+      slot<set_velocity>(abi::NxCloth_vt_setVelocity, "setVelocity", 2),
+      slot<set_velocities>(abi::NxCloth_vt_setVelocities, "setVelocities", 2),
+      slot<get_velocity>(abi::NxCloth_vt_getVelocity, "getVelocity", 2),
+      slot<get_velocities>(abi::NxCloth_vt_getVelocities, "getVelocities", 2),
+      slot<constrain>(abi::NxCloth_vt_setConstrainPositions, "setConstrainPositions", 2),
+      slot<constrain>(abi::NxCloth_vt_setConstrainNormals, "setConstrainNormals", 2),
+      slot<constrain>(abi::NxCloth_vt_setConstrainCoefficients, "setConstrainCoefficients", 2),
+      slot<vertex_count>(abi::NxCloth_vt_getNumberOfParticles, "getNumberOfParticles"),
+      slot<set_vector<&NxCloth::external>>(abi::NxCloth_vt_setExternalAcceleration, "setExternalAcceleration", 3),
+      slot<get_vector<&NxCloth::external>>(abi::NxCloth_vt_getExternalAcceleration, "getExternalAcceleration", 1),
+      slot<set_wind>(abi::NxCloth_vt_setWindAcceleration, "setWindAcceleration", 3),
+      slot<get_vector<&NxCloth::wind>>(abi::NxCloth_vt_getWindAcceleration, "getWindAcceleration", 1),
+      slot<is_sleeping>(abi::NxCloth_vt_isSleeping, "isSleeping"),
+      slot<wake_up>(abi::NxCloth_vt_wakeUp, "wakeUp", 1),
+      slot<put_to_sleep>(abi::NxCloth_vt_putToSleep, "putToSleep"),
+      slot<set_flags>(abi::NxCloth_vt_setFlags, "setFlags", 1),
+      slot<get_flags>(abi::NxCloth_vt_getFlags, "getFlags"),
+      slot<set_name>(abi::NxCloth_vt_setName, "setName", 1),
+      slot<add_force_at_vertex>(abi::NxCloth_vt_addForceAtVertex, "addForceAtVertex", 3),
+      slot<add_force_at_position>(abi::NxCloth_vt_addForceAtPos, "addForceAtPos", 4),
+      slot<add_directed_force_at_position>(abi::NxCloth_vt_addDirectedForceAtPos, "addDirectedForceAtPos", 4),
+      slot<get_scene>(abi::NxCloth_vt_getScene, "getScene"),
   };
 }
 
 std::vector<NxSlot> cloth_trait_slots() {
   using Traits = ClothTraits;
   return {
-      slot<set_trait<&Traits::bending_stiffness>>(0x0c, "setBendingStiffness", 1),
-      slot<get_trait<&Traits::bending_stiffness>>(0x10, "getBendingStiffness"),
-      slot<set_trait<&Traits::stretching_stiffness>>(0x14, "setStretchingStiffness", 1),
-      slot<get_trait<&Traits::stretching_stiffness>>(0x18, "getStretchingStiffness"),
-      slot<set_trait<&Traits::hard_stretch>>(0x1c, "setHardStretchLimitationFactor", 1),
-      slot<get_trait<&Traits::hard_stretch>>(0x20, "getHardStretchLimitationFactor"),
-      slot<set_trait<&Traits::damping>>(0x24, "setDampingCoefficient", 1),
-      slot<get_trait<&Traits::damping>>(0x28, "getDampingCoefficient"),
-      slot<set_trait<&Traits::friction>>(0x2c, "setFriction", 1),
-      slot<get_trait<&Traits::friction>>(0x30, "getFriction"),
-      slot<set_trait<&Traits::pressure>>(0x34, "setPressure", 1),
-      slot<get_trait<&Traits::pressure>>(0x38, "getPressure"),
-      slot<set_trait<&Traits::tear_factor>>(0x3c, "setTearFactor", 1),
-      slot<get_trait<&Traits::tear_factor>>(0x40, "getTearFactor"),
-      slot<set_trait<&Traits::attachment_tear_factor>>(0x44, "setAttachmentTearFactor", 1),
-      slot<get_trait<&Traits::attachment_tear_factor>>(0x48, "getAttachmentTearFactor"),
-      slot<set_trait<&Traits::thickness>>(0x4c, "setThickness", 1),
-      slot<get_trait<&Traits::thickness>>(0x50, "getThickness"),
-      slot<set_trait<&Traits::self_collision_thickness>>(0x54, "setSelfCollisionThickness", 1),
-      slot<get_trait<&Traits::self_collision_thickness>>(0x58, "getSelfCollisionThickness"),
-      slot<get_trait<&Traits::density>>(0x5c, "getDensity"),
-      slot<get_word<&NxCloth::solver_iterations>>(0x64, "getSolverIterations"),
-      slot<get_word<&NxCloth::hierarchical_iterations>>(0x68, "getHierarchicalSolverIterations"),
-      slot<set_word<&NxCloth::solver_iterations>>(0x6c, "setSolverIterations", 1),
-      slot<set_word<&NxCloth::hierarchical_iterations>>(0x70, "setHierarchicalSolverIterations", 1),
-      slot<set_trait<&Traits::collision_response>>(0x11c, "setCollisionResponseCoefficient", 1),
-      slot<get_trait<&Traits::collision_response>>(0x120, "getCollisionResponseCoefficient"),
-      slot<set_trait<&Traits::attachment_response>>(0x124, "setAttachmentResponseCoefficient", 1),
-      slot<get_trait<&Traits::attachment_response>>(0x128, "getAttachmentResponseCoefficient"),
-      slot<set_trait<&Traits::from_fluid_response>>(0x12c, "setFromFluidResponseCoefficient", 1),
-      slot<get_trait<&Traits::from_fluid_response>>(0x130, "getFromFluidResponseCoefficient"),
-      slot<set_trait<&Traits::to_fluid_response>>(0x134, "setToFluidResponseCoefficient", 1),
-      slot<get_trait<&Traits::to_fluid_response>>(0x138, "getToFluidResponseCoefficient"),
-      slot<set_trait<&Traits::compression_limit>>(0x13c, "setCompressionLimit", 1),
-      slot<get_trait<&Traits::compression_limit>>(0x140, "getCompressionLimit"),
-      slot<set_trait<&Traits::compression_stiffness>>(0x144, "setCompressionStiffness", 1),
-      slot<get_trait<&Traits::compression_stiffness>>(0x148, "getCompressionStiffness"),
-      slot<set_trait<&Traits::min_adhere_velocity>>(0x154, "setMinAdhereVelocity", 1),
-      slot<get_trait<&Traits::min_adhere_velocity>>(0x158, "getMinAdhereVelocity"),
-      slot<get_trait<&Traits::sleep_linear_velocity>>(0x168, "getSleepLinearVelocity"),
-      slot<set_trait<&Traits::sleep_linear_velocity>>(0x16c, "setSleepLinearVelocity", 1),
+      slot<set_trait<&Traits::bending_stiffness>>(abi::NxCloth_vt_setBendingStiffness, "setBendingStiffness", 1),
+      slot<get_trait<&Traits::bending_stiffness>>(abi::NxCloth_vt_getBendingStiffness, "getBendingStiffness"),
+      slot<set_trait<&Traits::stretching_stiffness>>(
+          abi::NxCloth_vt_setStretchingStiffness, "setStretchingStiffness", 1),
+      slot<get_trait<&Traits::stretching_stiffness>>(abi::NxCloth_vt_getStretchingStiffness, "getStretchingStiffness"),
+      slot<set_trait<&Traits::hard_stretch>>(
+          abi::NxCloth_vt_setHardStretchLimitationFactor, "setHardStretchLimitationFactor", 1),
+      slot<get_trait<&Traits::hard_stretch>>(abi::NxCloth_vt_getHardStretchLimitationFactor,
+                                             "getHardStretchLimitationFactor"),
+      slot<set_trait<&Traits::damping>>(abi::NxCloth_vt_setDampingCoefficient, "setDampingCoefficient", 1),
+      slot<get_trait<&Traits::damping>>(abi::NxCloth_vt_getDampingCoefficient, "getDampingCoefficient"),
+      slot<set_trait<&Traits::friction>>(abi::NxCloth_vt_setFriction, "setFriction", 1),
+      slot<get_trait<&Traits::friction>>(abi::NxCloth_vt_getFriction, "getFriction"),
+      slot<set_trait<&Traits::pressure>>(abi::NxCloth_vt_setPressure, "setPressure", 1),
+      slot<get_trait<&Traits::pressure>>(abi::NxCloth_vt_getPressure, "getPressure"),
+      slot<set_trait<&Traits::tear_factor>>(abi::NxCloth_vt_setTearFactor, "setTearFactor", 1),
+      slot<get_trait<&Traits::tear_factor>>(abi::NxCloth_vt_getTearFactor, "getTearFactor"),
+      slot<set_trait<&Traits::attachment_tear_factor>>(
+          abi::NxCloth_vt_setAttachmentTearFactor, "setAttachmentTearFactor", 1),
+      slot<get_trait<&Traits::attachment_tear_factor>>(abi::NxCloth_vt_getAttachmentTearFactor,
+                                                       "getAttachmentTearFactor"),
+      slot<set_trait<&Traits::thickness>>(abi::NxCloth_vt_setThickness, "setThickness", 1),
+      slot<get_trait<&Traits::thickness>>(abi::NxCloth_vt_getThickness, "getThickness"),
+      slot<set_trait<&Traits::self_collision_thickness>>(
+          abi::NxCloth_vt_setSelfCollisionThickness, "setSelfCollisionThickness", 1),
+      slot<get_trait<&Traits::self_collision_thickness>>(abi::NxCloth_vt_getSelfCollisionThickness,
+                                                         "getSelfCollisionThickness"),
+      slot<get_trait<&Traits::density>>(abi::NxCloth_vt_getDensity, "getDensity"),
+      slot<get_word<&NxCloth::solver_iterations>>(abi::NxCloth_vt_getSolverIterations, "getSolverIterations"),
+      slot<get_word<&NxCloth::hierarchical_iterations>>(abi::NxCloth_vt_getHierarchicalSolverIterations,
+                                                        "getHierarchicalSolverIterations"),
+      slot<set_word<&NxCloth::solver_iterations>>(abi::NxCloth_vt_setSolverIterations, "setSolverIterations", 1),
+      slot<set_word<&NxCloth::hierarchical_iterations>>(
+          abi::NxCloth_vt_setHierarchicalSolverIterations, "setHierarchicalSolverIterations", 1),
+      slot<set_trait<&Traits::collision_response>>(
+          abi::NxCloth_vt_setCollisionResponseCoefficient, "setCollisionResponseCoefficient", 1),
+      slot<get_trait<&Traits::collision_response>>(abi::NxCloth_vt_getCollisionResponseCoefficient,
+                                                   "getCollisionResponseCoefficient"),
+      slot<set_trait<&Traits::attachment_response>>(
+          abi::NxCloth_vt_setAttachmentResponseCoefficient, "setAttachmentResponseCoefficient", 1),
+      slot<get_trait<&Traits::attachment_response>>(abi::NxCloth_vt_getAttachmentResponseCoefficient,
+                                                    "getAttachmentResponseCoefficient"),
+      slot<set_trait<&Traits::from_fluid_response>>(
+          abi::NxCloth_vt_setFromFluidResponseCoefficient, "setFromFluidResponseCoefficient", 1),
+      slot<get_trait<&Traits::from_fluid_response>>(abi::NxCloth_vt_getFromFluidResponseCoefficient,
+                                                    "getFromFluidResponseCoefficient"),
+      slot<set_trait<&Traits::to_fluid_response>>(
+          abi::NxCloth_vt_setToFluidResponseCoefficient, "setToFluidResponseCoefficient", 1),
+      slot<get_trait<&Traits::to_fluid_response>>(abi::NxCloth_vt_getToFluidResponseCoefficient,
+                                                  "getToFluidResponseCoefficient"),
+      slot<set_trait<&Traits::compression_limit>>(abi::NxCloth_vt_setCompressionLimit, "setCompressionLimit", 1),
+      slot<get_trait<&Traits::compression_limit>>(abi::NxCloth_vt_getCompressionLimit, "getCompressionLimit"),
+      slot<set_trait<&Traits::compression_stiffness>>(
+          abi::NxCloth_vt_setCompressionStiffness, "setCompressionStiffness", 1),
+      slot<get_trait<&Traits::compression_stiffness>>(abi::NxCloth_vt_getCompressionStiffness,
+                                                      "getCompressionStiffness"),
+      slot<set_trait<&Traits::min_adhere_velocity>>(abi::NxCloth_vt_setMinAdhereVelocity, "setMinAdhereVelocity", 1),
+      slot<get_trait<&Traits::min_adhere_velocity>>(abi::NxCloth_vt_getMinAdhereVelocity, "getMinAdhereVelocity"),
+      slot<get_trait<&Traits::sleep_linear_velocity>>(abi::NxCloth_vt_getSleepLinearVelocity, "getSleepLinearVelocity"),
+      slot<set_trait<&Traits::sleep_linear_velocity>>(
+          abi::NxCloth_vt_setSleepLinearVelocity, "setSleepLinearVelocity", 1),
   };
 }
 

@@ -28,21 +28,7 @@ namespace {
 constexpr float kEdgeRadius = 0.02f;
 constexpr float kSmallestSize = 1.0e-3f;
 constexpr float kPlaneExtent = 2000.0f;
-// The retail mesh's own reference count (NxConvexMesh and NxTriangleMesh::getReferenceCount).
-constexpr std::uint32_t kReferences = 0x04;
-
-// NxConvexMesh's and NxTriangleMesh's accessors share their slots.
-constexpr std::uint32_t kGetCount = 0x08;
-constexpr std::uint32_t kGetBase = 0x10;
-constexpr std::uint32_t kGetStride = 0x14;
 enum class Array : std::uint8_t { kTriangles, kVertices };
-
-namespace height_field {
-constexpr std::uint32_t kGetRows = 0x0c;
-constexpr std::uint32_t kGetColumns = 0x10;
-constexpr std::uint32_t kGetStride = 0x18;
-constexpr std::uint32_t kGetCells = 0x30;
-} // namespace height_field
 
 struct MeshArray {
   std::uint32_t count = 0;
@@ -50,14 +36,15 @@ struct MeshArray {
   std::vector<std::uint8_t> bytes;
 };
 
+// NxConvexMesh and NxTriangleMesh share these slots.
 MeshArray array_of(const NxCall &call, std::uint32_t mesh, Array which) {
   const std::array<std::uint32_t, 2> arguments{0, static_cast<std::uint32_t>(which)};
   MeshArray array;
-  array.count = call.call_slot(mesh, kGetCount, arguments);
-  array.stride = call.call_slot(mesh, kGetStride, arguments);
+  array.count = call.call_slot(mesh, abi::NxTriangleMesh_vt_getCount, arguments);
+  array.stride = call.call_slot(mesh, abi::NxTriangleMesh_vt_getStride, arguments);
   array.bytes.resize(static_cast<std::size_t>(array.count) * array.stride);
   if (!array.bytes.empty()) {
-    call.guest.bytes(call.call_slot(mesh, kGetBase, arguments), array.bytes);
+    call.guest.bytes(call.call_slot(mesh, abi::NxTriangleMesh_vt_getBase, arguments), array.bytes);
   }
   return array;
 }
@@ -122,11 +109,11 @@ JPH::ShapeSettings::ShapeResult triangle_mesh(const NxCall &call, std::uint32_t 
 // material for each of its cell's two triangles; the first one's top bit says which diagonal the cell is cut along.
 // Each triangle keeps its material as its user data.
 JPH::ShapeSettings::ShapeResult height_mesh(const NxCall &call, const NxShape &shape, std::uint32_t hole_material) {
-  const std::uint32_t rows = call.call_slot(shape.mesh, height_field::kGetRows, {});
-  const std::uint32_t columns = call.call_slot(shape.mesh, height_field::kGetColumns, {});
-  const std::uint32_t stride = call.call_slot(shape.mesh, height_field::kGetStride, {});
+  const std::uint32_t rows = call.call_slot(shape.mesh, abi::NxHeightField_vt_getNbRows, {});
+  const std::uint32_t columns = call.call_slot(shape.mesh, abi::NxHeightField_vt_getNbColumns, {});
+  const std::uint32_t stride = call.call_slot(shape.mesh, abi::NxHeightField_vt_getSampleStride, {});
   std::vector<std::uint8_t> samples(static_cast<std::size_t>(rows) * columns * stride);
-  call.guest.bytes(call.call_slot(shape.mesh, height_field::kGetCells, {}), samples);
+  call.guest.bytes(call.call_slot(shape.mesh, abi::NxHeightField_vt_getCells, {}), samples);
   const auto sample = [&](std::uint32_t row, std::uint32_t column) {
     return (static_cast<std::size_t>(row) * columns + column) * stride;
   };
@@ -257,7 +244,7 @@ void NxGeometry::next_frame() {
 
 void NxGeometry::hold(const GuestValues &guest, std::uint32_t mesh) {
   ++meshes_[mesh].holders;
-  guest.put_word(mesh + kReferences, guest.word(mesh + kReferences) + 1);
+  guest.put_word(mesh + abi::NxMesh_references, guest.word(mesh + abi::NxMesh_references) + 1);
 }
 
 void NxGeometry::let_go(const GuestValues &guest, std::uint32_t mesh) {
@@ -265,7 +252,7 @@ void NxGeometry::let_go(const GuestValues &guest, std::uint32_t mesh) {
   if (held == meshes_.end()) {
     return;
   }
-  guest.put_word(mesh + kReferences, guest.word(mesh + kReferences) - 1);
+  guest.put_word(mesh + abi::NxMesh_references, guest.word(mesh + abi::NxMesh_references) - 1);
   if (--held->second.holders == 0) {
     meshes_.erase(held);
   }

@@ -4,19 +4,8 @@
 #include <utility>
 
 namespace bl2::title {
-namespace {
-
-// GNames, the TArray<FNameEntry*> (bl2-decomp docs/notes/engine-anchors.md); its data pointer comes first.
-constexpr std::uint32_t kNames = 0x01a407f4;
-// GObjects, the TArray<UObject*> (bl2-decomp docs/notes/engine-anchors.md): data pointer, then count.
-constexpr std::uint32_t kObjects = 0x01a82bd0;
-// FNameEntry's ANSI text follows its flags, index and hash link.
-constexpr std::uint32_t kNameEntryText = 0x10;
-
-} // namespace
-
 std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &memory, std::uint32_t index) {
-  const std::optional<std::uint32_t> names = memory.read32(kNames);
+  const std::optional<std::uint32_t> names = memory.read32(exe::g_Names);
   if (!names || *names == 0) {
     return std::nullopt;
   }
@@ -24,11 +13,11 @@ std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &m
   if (!entry || *entry == 0) {
     return std::nullopt;
   }
-  return memory.read_string(*entry + kNameEntryText);
+  return memory.read_string(*entry + exe::NameEntry_text);
 }
 
 bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
-  const std::optional<std::uint32_t> index = memory.read32(object + ue3::kObjectName);
+  const std::optional<std::uint32_t> index = memory.read32(object + exe::UObject_name);
   if (!index) {
     return false;
   }
@@ -38,23 +27,23 @@ bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t 
 
 std::uint32_t
 find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
-  std::optional<std::uint32_t> type = memory.read32(object + ue3::kObjectClass);
+  std::optional<std::uint32_t> type = memory.read32(object + exe::UObject_class);
   while (type && *type != 0) {
-    std::optional<std::uint32_t> field = memory.read32(*type + ue3::kStructChildren);
+    std::optional<std::uint32_t> field = memory.read32(*type + exe::UStruct_children);
     while (field && *field != 0) {
       if (object_named(memory, *field, name)) {
         return *field;
       }
-      field = memory.read32(*field + ue3::kFieldNext);
+      field = memory.read32(*field + exe::UField_next);
     }
-    type = memory.read32(*type + ue3::kStructSuper);
+    type = memory.read32(*type + exe::UStruct_super);
   }
   return 0;
 }
 
 std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpace &memory) {
-  const std::optional<std::uint32_t> data = memory.read32(kObjects);
-  const std::optional<std::uint32_t> count = memory.read32(kObjects + 4);
+  const std::optional<std::uint32_t> data = memory.read32(exe::g_Objects);
+  const std::optional<std::uint32_t> count = memory.read32(exe::g_Objects + 4);
   if (!data || !count || *data == 0) {
     return std::nullopt;
   }
@@ -65,7 +54,7 @@ std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpa
     if (!object || *object == 0) {
       continue;
     }
-    const std::optional<std::uint32_t> type = memory.read32(*object + ue3::kObjectClass);
+    const std::optional<std::uint32_t> type = memory.read32(*object + exe::UObject_class);
     if (!type || *type == 0) {
       continue;
     }
@@ -76,9 +65,9 @@ std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpa
     if (!known->second) {
       continue;
     }
-    const std::optional<std::uint32_t> outer = memory.read32(*object + ue3::kObjectOuter);
+    const std::optional<std::uint32_t> outer = memory.read32(*object + exe::UObject_outer);
     const std::optional<std::uint32_t> name =
-        outer && *outer != 0 ? memory.read32(*outer + ue3::kObjectName) : std::nullopt;
+        outer && *outer != 0 ? memory.read32(*outer + exe::UObject_name) : std::nullopt;
     if (std::optional<std::string> package = name ? engine_name(memory, *name) : std::nullopt) {
       loaded.worlds.push_back(std::move(*package));
     }

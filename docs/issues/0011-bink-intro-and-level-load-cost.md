@@ -409,7 +409,7 @@ These are the threads that take turns, at Run B's rates, and why each one wakes:
 - **The game thread (`0x1004`)**:
   - It runs 156 to 186 run budgets a second, of about 0.6 ms each.
   - It waits 15 to 23 times a second in `0x004ce441`, signalled, for the render thread.
-  - It calls Sleep about 30 times a second, through `0x004ce8c1`, the `appSleep(seconds)` wrapper.
+  - It calls Sleep about 30 times a second, through `0x004ce8c1`, in the wrapper that takes seconds.
     Sleep(0) makes up most of those calls, and a few Sleep(n) calls time out.
   - A `perf record` of it over the same frames found 8.9 G instructions spread over the game's code,
     with the hottest block at 2.7%. That is game work, not a poll.

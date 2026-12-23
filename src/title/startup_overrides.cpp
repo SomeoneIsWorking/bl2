@@ -21,11 +21,9 @@
 namespace bl2::title {
 namespace {
 
-// UObject::ProcessEvent(UFunction *function, void *parameters, void *result), __thiscall.
-constexpr std::uint32_t kProcessEvent = 0x00592bd0;
-
 class PressStartSkip {
 public:
+  // UObject_ProcessEvent(function, parameters, result), __thiscall.
   void process_event(win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
     win32guest::memory::AddressSpace &memory = process.memory();
     const X86pCpu &cpu = call.cpu();
@@ -42,15 +40,15 @@ public:
       step_ = Step::kDone;
       begin_startup(process, call.thread_id());
     }
-    continue_past_frame_setup(call, process, kProcessEvent);
+    continue_past_frame_setup(call, process, exe::UObject_ProcessEvent);
   }
 
 private:
   enum class Step : std::uint8_t { kWaitForTitle, kWaitForReturn, kDone };
 
-  // WillowGFxMoviePressStart.extBeginWait, cached by its GNames index.
+  // WillowGFxMoviePressStart.extBeginWait, cached by its g_Names index.
   bool is_begin_wait(const win32guest::memory::AddressSpace &memory, std::uint32_t function) {
-    const std::optional<std::uint32_t> index = memory.read32(function + ue3::kObjectName);
+    const std::optional<std::uint32_t> index = memory.read32(function + exe::UObject_name);
     if (!index) {
       return false;
     }
@@ -61,7 +59,7 @@ private:
     if (!known->second) {
       return false;
     }
-    const std::optional<std::uint32_t> owner = memory.read32(function + ue3::kObjectOuter);
+    const std::optional<std::uint32_t> owner = memory.read32(function + exe::UObject_outer);
     return owner && object_named(memory, *owner, "WillowGFxMoviePressStart");
   }
 
@@ -72,12 +70,12 @@ private:
       throw std::runtime_error("the title screen's class declares no BeginStartupProcess");
     }
     std::array<std::uint8_t, 2> parms_size{};
-    if (!memory.read(function + ue3::kFunctionParmsSize, parms_size) || parms_size != std::array<std::uint8_t, 2>{}) {
+    if (!memory.read(function + exe::UFunction_parmsSize, parms_size) || parms_size != std::array<std::uint8_t, 2>{}) {
       throw std::runtime_error("BeginStartupProcess takes parameters");
     }
     lucent::info("title", "the title screen is ready; BeginStartupProcess runs without a key press");
     const std::array<std::uint32_t, 3> arguments = {function, 0, 0};
-    static_cast<void>(process.threads().running(thread_id).call_member(kProcessEvent, movie_, arguments));
+    static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_ProcessEvent, movie_, arguments));
   }
 
   Step step_ = Step::kWaitForTitle;
@@ -92,7 +90,7 @@ private:
 win32guest::process::GuestOverride startup_without_press_start_override() {
   auto skip = std::make_shared<PressStartSkip>();
   return {.module = "Borderlands2.exe",
-          .address = kProcessEvent,
+          .address = exe::UObject_ProcessEvent,
           .name = "UObject::ProcessEvent",
           .handler =
               [skip](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {

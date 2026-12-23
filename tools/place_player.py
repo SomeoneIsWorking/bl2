@@ -10,15 +10,25 @@ nothing between the two places is touched.
 """
 
 import argparse
+import re
 import struct
 from pathlib import Path
 
-# bl2-decomp docs/notes/engine-anchors.md
-NAMES = 0x01A407F4
-OBJECTS = 0x01A82BD0
+DECOMP = Path(__file__).resolve().parent.parent / "external" / "bl2-decomp"
+
+
+def constants(*maps: str) -> dict[str, int]:
+    """Every name in the decomp's maps with its address or offset."""
+    lines = (line for path in maps for line in (DECOMP / "config" / path).read_text().splitlines())
+    found = (re.match(r"([\w.]+)\s*=\s*(0x[0-9A-Fa-f]+);", line) for line in lines)
+    return {match[1]: int(match[2], 16) for match in found if match}
+
+
+MAP = constants("symbols/borderlands2.txt", "layouts/borderlands2.txt")
+NAMES, OBJECTS = MAP["g_Names"], MAP["g_Objects"]
 IMAGE = 0x00400000
-OUTER, NAME, CLASS = 0x28, 0x2C, 0x34
-LOCATION, ROTATION = 0x60, 0x6C  # of an Actor
+NAME, CLASS = MAP["UObject.name"], MAP["UObject.class"]
+LOCATION, ROTATION = MAP["AActor.location"], MAP["AActor.rotation"]
 SHOWN = ("KActor", "SkeletalMeshActor", "Vehicle", "Cloth")
 
 
@@ -53,7 +63,7 @@ class Guest:
 
     def name(self, index: int) -> str:
         entry = self.words(self.words(NAMES, 1)[0] + index * 4, 1)[0]
-        return self.read(entry + 0x10, 64).split(b"\0")[0].decode("latin-1") if entry else ""
+        return self.read(entry + MAP["NameEntry.text"], 64).split(b"\0")[0].decode("latin-1") if entry else ""
 
     def objects(self):
         """Every object that is not a class default, with its class's name and its own."""

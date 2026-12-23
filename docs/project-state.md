@@ -10,8 +10,8 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 ## Decomp
 
 [bl2-decomp](https://github.com/SomeoneIsWorking/bl2-decomp), ours, pinned at `external/bl2-decomp`: the
-symbol map, the RE notes and the RE frontier of this exact build. The port still writes its guest addresses by hand
-([0016](plans/0016-addresses-from-the-decomp-symbol-map.md)).
+symbol map, the RE notes and the RE frontier of this exact build. The build generates the port's guest
+addresses and offsets from its maps ([0016](plans/0016-addresses-from-the-decomp-symbol-map.md)).
 
 ## Current focus
 
@@ -157,7 +157,7 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
   ROL in an unrolled SHA-1 (`0x0047e8bd`..`0x0047fc65`) whose flags the dead-flag scan cannot prove
   dead past its memory stores.
 - S005: on bl2 fa8cbb1, Options > Audio > Music Volume set to 7 in one run (saved to `profile.bin`) reads 7 after Quit and relaunch ([0009](issues/0009-nothing-written-to-my-documents.md)).
-- S005: the "Searching..." dialog for original Borderlands saves is the game's own first-launch step, not a port defect: `FrontendGFxMovie.ConditionalLookForCrossTitleSaveGames` (WillowGame.upk script) starts the search only while profile setting 150 (`WPS_CheckedForPreviousGame`; Music Volume is 107) is 0, and `WillowPlayerController.EndGetNumCrossTitleSaveGames` sets it and asks for a profile write. The native list (`FUN_011c0430`, `GetCrossTitleSaveGameList`) only finds `Save*.sav` under `../../SaveData` and `../../Binaries/SaveData` through GFileManager, with no registry or Steam query. It ran on every launch before 0009 because no `profile.bin` was kept; the `profile.bin` written since holds 150 = 1, so later launches skip it.
+- S005: the "Searching..." dialog for original Borderlands saves is the game's own first-launch step, not a port defect: `FrontendGFxMovie.ConditionalLookForCrossTitleSaveGames` (WillowGame.upk script) starts the search only while profile setting 150 (`WPS_CheckedForPreviousGame`; Music Volume is 107) is 0, and `WillowPlayerController.EndGetNumCrossTitleSaveGames` sets it and asks for a profile write. The native list (`FUN_011c0430`, `GetCrossTitleSaveGameList`) only finds `Save*.sav` under `../../SaveData` and `../../Binaries/SaveData` through g_FileManager, with no registry or Steam query. It ran on every launch before 0009 because no `profile.bin` was kept; the `profile.bin` written since holds 150 = 1, so later launches skip it.
 - S005: on bl2 a770cca, screenshots every second show the main menu at 55-57 s after launch
   (two runs); the frame hold ends at 53 s, and the 53 s figures below are that hold. In other
   runs the "Searching... save data from the original Borderlands" dialog shows from about 52 s
@@ -189,7 +189,7 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
   `*_Startup_SF` packages from 60 s to 75 s, and Enter presses reach New Game (`Glacial_P.upk`) at
   80 s. The retail asynchronous mode in the same conditions took 80 s to 155 s for them and reached
   New Game at 170 s. The title screen holds its last frame while they load.
-- S010: on win32-guest af13767, the GameThreadPlayMovie override logs `play mode 0x400 leaves skipping
+- S010: on win32-guest af13767, the FullScreenMovie_Play override logs `play mode 0x400 leaves skipping
   to SkippableMovies` when New Game starts MegaIntro, and one Escape through `/key?scancode=41` ends
   it on Class Select. Before it, the same Escape did nothing.
 - S005, S010: with `BL2_RETAIL_MOVIES=1`, the first New Game of a profile plays MegaIntro unskippable (mode 0x400, about 60 min to Class Select under load 20-95). The game then saves `WPS_IntroMovieViewed` = 1, and the next New Game skips it on Escape once the level has loaded (about 5.5 min to Class Select) ([0008](issues/0008-new-game-level-load-stalls.md)).

@@ -45,16 +45,16 @@ template <GroupsMask MaskFilter::*Constant> void set_constant(NxCall &call) {
 
 std::vector<NxSlot> scene_filter_slots() {
   return {
-      slot<set_actor_pair>(0xa4, "setActorPairFlags", 3),
-      slot<get_actor_pair>(0xa8, "getActorPairFlags", 2),
-      slot<set_group_collision>(0xbc, "setGroupCollisionFlag", 3),
-      slot<get_group_collision>(0xc0, "getGroupCollisionFlag", 2),
-      slot<set_actor_groups>(0xcc, "setActorGroupPairFlags", 3),
-      slot<get_actor_groups>(0xd0, "getActorGroupPairFlags", 2),
-      slot<set_ops>(0xdc, "setFilterOps", 3),
-      slot<set_result>(0xe0, "setFilterBool", 1),
-      slot<set_constant<&MaskFilter::constant0>>(0xe4, "setFilterConstant0", 1),
-      slot<set_constant<&MaskFilter::constant1>>(0xe8, "setFilterConstant1", 1),
+      slot<set_actor_pair>(abi::NxScene_vt_setActorPairFlags, "setActorPairFlags", 3),
+      slot<get_actor_pair>(abi::NxScene_vt_getActorPairFlags, "getActorPairFlags", 2),
+      slot<set_group_collision>(abi::NxScene_vt_setGroupCollisionFlag, "setGroupCollisionFlag", 3),
+      slot<get_group_collision>(abi::NxScene_vt_getGroupCollisionFlag, "getGroupCollisionFlag", 2),
+      slot<set_actor_groups>(abi::NxScene_vt_setActorGroupPairFlags, "setActorGroupPairFlags", 3),
+      slot<get_actor_groups>(abi::NxScene_vt_getActorGroupPairFlags, "getActorGroupPairFlags", 2),
+      slot<set_ops>(abi::NxScene_vt_setFilterOps, "setFilterOps", 3),
+      slot<set_result>(abi::NxScene_vt_setFilterBool, "setFilterBool", 1),
+      slot<set_constant<&MaskFilter::constant0>>(abi::NxScene_vt_setFilterConstant0, "setFilterConstant0", 1),
+      slot<set_constant<&MaskFilter::constant1>>(abi::NxScene_vt_setFilterConstant1, "setFilterConstant1", 1),
   };
 }
 

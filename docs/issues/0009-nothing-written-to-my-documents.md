@@ -34,7 +34,7 @@ as 66 s after launch.
   show it is in use.
 - The install's `DefaultEngine.ini` has no `DirsToCreateAtStartup=`, so that loop in
   `FUN_00413ce0` creates nothing on Windows either.
-- `FUN_004b2380` (`FOutputDeviceFile::Serialize`) opens the log through `GFileManager`
+- `FUN_004b2380` (`LogFile_Write`) opens the log through `g_FileManager`
   (`DAT_019dffa4`, vtable `+0xc`) when `DAT_019e800c` (set by the critical-error paths
   `FUN_004abcd0` and `FUN_004ae5a0`) is 0 or `DAT_01a82d00` is set, and `FUN_00463430()`
   returns 0. On the port no path under `Documents\My Games\Borderlands 2\WillowGame\Logs`
@@ -43,7 +43,7 @@ as 66 s after launch.
 ## Root cause
 
 `BL2_TRACE_CALLS=4b2380,40e210,463430,40a4b0,4b20e0` shows the game does try:
-`CreateFileWriter` (`FUN_0040e210`, `GFileManager` vtable `0x017d9f00 + 0xc`) is called for every
+`FileManager_OpenForWriting` (`FUN_0040e210`, `g_FileManager` vtable `0x017d9f00 + 0xc`) is called for every
 `..\..\WillowGame\Config\Willow*.ini` and for `Launch.log`, and passes each to the writer
 `FUN_0040a4b0` as `C:\Users\Player\Documents\My Games\Borderlands 2\Binaries\Win32\..\..\WillowGame\...`.
 The writer first calls `MakeDirectory(folder, tree)` (vtable `+0x2c`, `FUN_00409aa0`), which walks

@@ -15,7 +15,7 @@ updated: 2026-12-08
 0x1050 at `USER32.dll!LoadImageW: LoadImageW(type 0, flags 0x10) is not modelled`, the moment the
 splash thread starts.
 
-**Cause.** `FUN_0068b950` (UE3's `appShowSplash`) skips the splash only on `-NOSPLASH`; otherwise it
+**Cause.** `Splash_Show` (`FUN_0068b950`) skips the splash only on `-NOSPLASH`; otherwise it
 starts `FUN_0068b330` on its own thread. That thread registers `SplashScreenClass`
 (`FUN_006800e0` as its procedure, a stock brush), loads `WillowGame\Splash\PC\Splash.bmp` with
 `LoadImageW(0, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE)`, reads its size with `GetObjectW`,

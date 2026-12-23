@@ -35,10 +35,12 @@ SHARED_REPOS = (
                "5fe4610482aed7cfa9d1a5918faf9f7147906720", "src/win32guest/process/process.hpp"),
     SharedRepo("jolt", "https://github.com/jrouwe/JoltPhysics.git",
                "cf16769bb0ede9c45d57d06068ff0689e9702f5c", "Jolt/Jolt.h"),
+    SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
+               "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
 )
 
 
-def _git(arguments: list[str], cwd: Path | None = None) -> str:
+def git(arguments: list[str], cwd: Path | None = None) -> str:
     result = subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:
         refuse(f"git {' '.join(arguments)} failed: {result.stderr.strip()}")
@@ -68,14 +70,14 @@ def _ensure_vendor_clone(repo: SharedRepo) -> None:
     target = VENDOR_SHARED / repo.name
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
-        _git(["clone", "--quiet", repo.url, str(target)])
-    if _git(["rev-parse", "HEAD"], target) != repo.revision:
-        if _git(["status", "--porcelain"], target):
+        git(["clone", "--quiet", repo.url, str(target)])
+    if git(["rev-parse", "HEAD"], target) != repo.revision:
+        if git(["status", "--porcelain"], target):
             refuse(f"{target} has local changes; vendor clones are never edited. "
                    f"Change the dev checkout under ~/repo/shared/{repo.name} instead.")
-        _git(["fetch", "--quiet", "origin"], target)
-        _git(["checkout", "--quiet", "--detach", repo.revision], target)
-    _git(["submodule", "--quiet", "update", "--init", "--recursive"], target)
+        git(["fetch", "--quiet", "origin"], target)
+        git(["checkout", "--quiet", "--detach", repo.revision], target)
+    git(["submodule", "--quiet", "update", "--init", "--recursive"], target)
 
 
 def ensure() -> dict[str, Path]:
@@ -86,7 +88,7 @@ def ensure() -> dict[str, Path]:
         if override is None:
             _ensure_vendor_clone(repo)
         path = resolve(repo)
-        revision = _git(["rev-parse", "HEAD"], path)
+        revision = git(["rev-parse", "HEAD"], path)
         note = "" if revision == repo.revision else f" (pin is {repo.revision[:12]})"
         print(f"bl2: {repo.name} {revision[:12]} at {path}{note}")
         resolved[repo.name] = path

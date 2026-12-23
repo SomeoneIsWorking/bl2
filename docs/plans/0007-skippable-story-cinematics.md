@@ -22,7 +22,7 @@ movies) are not listed.
 1. Make the game's own skip work in the port. The skip input does reach the movie: its InputKey
    (`FUN_005ab2b0`) skips on a release of Escape, LeftMouseButton or XboxTypeS_Back/A/Start (not
    Enter). It ignores them because the game plays MegaIntro with mode bit 0x400, which makes
-   GameThreadPlayMovie (`FUN_005b0b30`) leave the skippable flag `[movie+0x64]` clear even for a
+   FullScreenMovie_Play (`FUN_005b0b30`) leave the skippable flag `[movie+0x64]` clear even for a
    listed movie (issue 0008). The bit comes from the native at `0x0116deb0`, whose fourth argument
    sets it. The port has to clear that bit for the story movies: an override at the play call,
    not an edit of the install.
@@ -32,7 +32,7 @@ movies) are not listed.
 ## Progress
 
 - Step 1 shown (win32-guest af13767): `bl2::title::skippable_movies_override` owns
-  GameThreadPlayMovie's skip decision. It clears mode bit 0x400, so `SkippableMovies` alone decides,
+  FullScreenMovie_Play's skip decision. It clears mode bit 0x400, so `SkippableMovies` alone decides,
   and Escape ends MegaIntro on Class Select. `BL2_RETAIL_MOVIES=1` runs without it.
 - Step 2 open: add the unlisted story movies.
 - The game's own rule (issue 0008): `ClientPlayIntroMovie` plays MegaIntro unskippable only while

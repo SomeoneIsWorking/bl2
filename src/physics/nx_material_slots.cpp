@@ -50,34 +50,38 @@ void set_compartment_flags(NxCall & /*call*/) {}
 
 std::vector<NxSlot> material_slots() {
   return {
-      slot<index_of>(0x04, "getMaterialIndex"),
-      slot<scene_of>(0x10, "getScene"),
-      slot<set_real<&NxMaterial::dynamic_friction>>(0x14, "setDynamicFriction", 1),
-      slot<get_real<&NxMaterial::dynamic_friction>>(0x18, "getDynamicFriction"),
-      slot<set_real<&NxMaterial::static_friction>>(0x1c, "setStaticFriction", 1),
-      slot<get_real<&NxMaterial::static_friction>>(0x20, "getStaticFriction"),
-      slot<set_real<&NxMaterial::restitution>>(0x24, "setRestitution", 1),
-      slot<get_real<&NxMaterial::restitution>>(0x28, "getRestitution"),
-      slot<set_anisotropic>(0x2c, "setDynamicFrictionV", 1),
-      slot<set_anisotropic>(0x34, "setStaticFrictionV", 1),
-      slot<set_anisotropic>(0x3c, "setDirOfAnisotropy", 1),
-      slot<set_flags>(0x44, "setFlags", 1),
-      slot<get_flags>(0x48, "getFlags"),
-      slot<set_combine<&NxMaterial::friction_combine>>(0x4c, "setFrictionCombineMode", 1),
-      slot<get_combine<&NxMaterial::friction_combine>>(0x50, "getFrictionCombineMode"),
-      slot<set_combine<&NxMaterial::restitution_combine>>(0x54, "setRestitutionCombineMode", 1),
-      slot<get_combine<&NxMaterial::restitution_combine>>(0x58, "getRestitutionCombineMode"),
+      slot<index_of>(abi::NxMaterial_vt_getMaterialIndex, "getMaterialIndex"),
+      slot<scene_of>(abi::NxMaterial_vt_getScene, "getScene"),
+      slot<set_real<&NxMaterial::dynamic_friction>>(abi::NxMaterial_vt_setDynamicFriction, "setDynamicFriction", 1),
+      slot<get_real<&NxMaterial::dynamic_friction>>(abi::NxMaterial_vt_getDynamicFriction, "getDynamicFriction"),
+      slot<set_real<&NxMaterial::static_friction>>(abi::NxMaterial_vt_setStaticFriction, "setStaticFriction", 1),
+      slot<get_real<&NxMaterial::static_friction>>(abi::NxMaterial_vt_getStaticFriction, "getStaticFriction"),
+      slot<set_real<&NxMaterial::restitution>>(abi::NxMaterial_vt_setRestitution, "setRestitution", 1),
+      slot<get_real<&NxMaterial::restitution>>(abi::NxMaterial_vt_getRestitution, "getRestitution"),
+      slot<set_anisotropic>(abi::NxMaterial_vt_setDynamicFrictionV, "setDynamicFrictionV", 1),
+      slot<set_anisotropic>(abi::NxMaterial_vt_setStaticFrictionV, "setStaticFrictionV", 1),
+      slot<set_anisotropic>(abi::NxMaterial_vt_setDirOfAnisotropy, "setDirOfAnisotropy", 1),
+      slot<set_flags>(abi::NxMaterial_vt_setFlags, "setFlags", 1),
+      slot<get_flags>(abi::NxMaterial_vt_getFlags, "getFlags"),
+      slot<set_combine<&NxMaterial::friction_combine>>(
+          abi::NxMaterial_vt_setFrictionCombineMode, "setFrictionCombineMode", 1),
+      slot<get_combine<&NxMaterial::friction_combine>>(abi::NxMaterial_vt_getFrictionCombineMode,
+                                                       "getFrictionCombineMode"),
+      slot<set_combine<&NxMaterial::restitution_combine>>(
+          abi::NxMaterial_vt_setRestitutionCombineMode, "setRestitutionCombineMode", 1),
+      slot<get_combine<&NxMaterial::restitution_combine>>(abi::NxMaterial_vt_getRestitutionCombineMode,
+                                                          "getRestitutionCombineMode"),
   };
 }
 
 std::vector<NxSlot> compartment_slots() {
   return {
-      slot<compartment_type>(0x00, "getType"),
-      slot<device_code>(0x04, "getDeviceCode"),
-      slot<set_compartment_timing>(0x18, "setTiming", 3),
-      slot<results_ready>(0x20, "checkResults", 1),
-      slot<results_ready>(0x24, "fetchResults", 1),
-      slot<set_compartment_flags>(0x2c, "setFlags", 1),
+      slot<compartment_type>(abi::NxCompartment_vt_getType, "getType"),
+      slot<device_code>(abi::NxCompartment_vt_getDeviceCode, "getDeviceCode"),
+      slot<set_compartment_timing>(abi::NxCompartment_vt_setTiming, "setTiming", 3),
+      slot<results_ready>(abi::NxCompartment_vt_checkResults, "checkResults", 1),
+      slot<results_ready>(abi::NxCompartment_vt_fetchResults, "fetchResults", 1),
+      slot<set_compartment_flags>(abi::NxCompartment_vt_setFlags, "setFlags", 1),
   };
 }
 

@@ -24,20 +24,19 @@ std::uint32_t get_gravity(NxCall &call) {
 
 // NxBodyDesc's fields into `actor`; its mass is settled once the shapes are known.
 void read_body(const GuestValues &guest, NxActor &actor, std::uint32_t desc) {
-  namespace at = nx::body_desc;
   actor.dynamic = true;
-  actor.mass = guest.real(desc + at::kMass);
-  actor.inertia = guest.vec3(desc + at::kInertia);
-  actor.mass_pose = guest.pose(desc + at::kMassPose);
-  actor.body_flags = guest.word(desc + at::kFlags);
-  actor.ccd_threshold = guest.real(desc + at::kCcdThreshold);
-  actor.contact_threshold = guest.real(desc + at::kContactThreshold);
-  actor.sleep_angular = guest.real(desc + at::kSleepAngular);
-  actor.sleep_linear = guest.real(desc + at::kSleepLinear);
-  actor.sleep_energy = guest.real(desc + at::kSleepEnergy);
-  actor.sleep_damping = guest.real(desc + at::kSleepDamping);
-  actor.solver_iterations = guest.word(desc + at::kSolverIterations);
-  if (const float most = guest.real(desc + at::kMaxAngularVelocity); most > 0) {
+  actor.mass = guest.real(desc + abi::NxBodyDesc_mass);
+  actor.inertia = guest.vec3(desc + abi::NxBodyDesc_inertia);
+  actor.mass_pose = guest.pose(desc + abi::NxBodyDesc_massPose);
+  actor.body_flags = guest.word(desc + abi::NxBodyDesc_flags);
+  actor.ccd_threshold = guest.real(desc + abi::NxBodyDesc_ccdThreshold);
+  actor.contact_threshold = guest.real(desc + abi::NxBodyDesc_contactThreshold);
+  actor.sleep_angular = guest.real(desc + abi::NxBodyDesc_sleepAngular);
+  actor.sleep_linear = guest.real(desc + abi::NxBodyDesc_sleepLinear);
+  actor.sleep_energy = guest.real(desc + abi::NxBodyDesc_sleepEnergy);
+  actor.sleep_damping = guest.real(desc + abi::NxBodyDesc_sleepDamping);
+  actor.solver_iterations = guest.word(desc + abi::NxBodyDesc_solverIterations);
+  if (const float most = guest.real(desc + abi::NxBodyDesc_maxAngularVelocity); most > 0) {
     actor.max_angular_velocity = most;
   }
 }
@@ -58,32 +57,34 @@ void settle_mass(NxActor &actor) {
 }
 
 std::uint32_t create_actor(NxCall &call) {
-  namespace at = nx::actor_desc;
   auto &world = call.self<NxWorld>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
-  NxActor &actor = call.module.adopt(
-      call.process, std::make_unique<NxActor>(), call.module.interfaces().actor, guest.word(desc + at::kUserData));
-  actor.flags = guest.word(desc + at::kFlags);
-  actor.density = guest.real(desc + at::kDensity);
-  actor.group = guest.half(desc + at::kGroup);
-  actor.dominance_group = guest.half(desc + at::kDominanceGroup);
-  actor.contact_report_flags = guest.word(desc + at::kContactReportFlags);
-  actor.force_field_material = guest.half(desc + at::kForceFieldMaterial);
-  actor.name = guest.word(desc + at::kName);
-  actor.compartment = call.module.object_or_null<NxCompartment>(guest.word(desc + at::kCompartment));
-  const std::uint32_t body = guest.word(desc + at::kBody);
+  NxActor &actor = call.module.adopt(call.process,
+                                     std::make_unique<NxActor>(),
+                                     call.module.interfaces().actor,
+                                     guest.word(desc + abi::NxActorDesc_userData));
+  actor.flags = guest.word(desc + abi::NxActorDesc_flags);
+  actor.density = guest.real(desc + abi::NxActorDesc_density);
+  actor.group = guest.half(desc + abi::NxActorDesc_group);
+  actor.dominance_group = guest.half(desc + abi::NxActorDesc_dominanceGroup);
+  actor.contact_report_flags = guest.word(desc + abi::NxActorDesc_contactReportFlags);
+  actor.force_field_material = guest.half(desc + abi::NxActorDesc_forceFieldMaterial);
+  actor.name = guest.word(desc + abi::NxActorDesc_name);
+  actor.compartment = call.module.object_or_null<NxCompartment>(guest.word(desc + abi::NxActorDesc_compartment));
+  const std::uint32_t body = guest.word(desc + abi::NxActorDesc_body);
   if (body != 0) {
     read_body(guest, actor, body);
   }
-  for (std::uint32_t shape = guest.word(desc + at::kShapesBegin); shape != guest.word(desc + at::kShapesEnd);
+  for (std::uint32_t shape = guest.word(desc + abi::NxActorDesc_shapesBegin);
+       shape != guest.word(desc + abi::NxActorDesc_shapesEnd);
        shape += 4) {
     call.module.make_shape(call, actor, guest.word(shape));
   }
   if (actor.dynamic) {
     settle_mass(actor);
   }
-  world.add(actor, guest.pose(desc + at::kPose));
+  world.add(actor, guest.pose(desc + abi::NxActorDesc_pose));
   if (actor.dynamic) {
     lucent::debug(
         "physics",
@@ -94,19 +95,19 @@ std::uint32_t create_actor(NxCall &call) {
         actor.sleep_linear,
         actor.sleep_angular,
         actor.sleep_energy,
-        guest.real(body + nx::body_desc::kLinearDamping),
-        guest.real(body + nx::body_desc::kAngularDamping),
+        guest.real(body + abi::NxBodyDesc_linearDamping),
+        guest.real(body + abi::NxBodyDesc_angularDamping),
         actor.solver_iterations);
   }
   if (body != 0) {
     JPH::MotionProperties &motion = *actor.body->GetMotionPropertiesUnchecked();
-    motion.SetLinearDamping(guest.real(body + nx::body_desc::kLinearDamping));
-    motion.SetAngularDamping(guest.real(body + nx::body_desc::kAngularDamping));
+    motion.SetLinearDamping(guest.real(body + abi::NxBodyDesc_linearDamping));
+    motion.SetAngularDamping(guest.real(body + abi::NxBodyDesc_angularDamping));
     if (!actor.kinematic()) {
       world.bodies().SetLinearAndAngularVelocity(actor.body->GetID(),
-                                                 guest.vec3(body + nx::body_desc::kLinearVelocity),
-                                                 guest.vec3(body + nx::body_desc::kAngularVelocity));
-      if (guest.real(body + nx::body_desc::kWakeUpCounter) > 0) {
+                                                 guest.vec3(body + abi::NxBodyDesc_linearVelocity),
+                                                 guest.vec3(body + abi::NxBodyDesc_angularVelocity));
+      if (guest.real(body + abi::NxBodyDesc_wakeUpCounter) > 0) {
         world.wake(actor);
       }
     }
@@ -122,11 +123,11 @@ std::uint32_t create_joint(NxCall &call) {
   auto &world = call.self<NxWorld>();
   Interfaces &interfaces = call.module.interfaces();
   const std::uint32_t desc = call.arg(0);
-  const auto type = static_cast<nx::JointType>(call.guest.word(desc + nx::joint_desc::kType));
+  const auto type = static_cast<nx::JointType>(call.guest.word(desc + abi::NxJointDesc_type));
   NxJoint &joint = call.module.adopt(call.process,
                                      std::make_unique<NxJoint>(),
                                      type == nx::JointType::kD6 ? interfaces.d6 : interfaces.joint,
-                                     call.guest.word(desc + nx::joint_desc::kUserData));
+                                     call.guest.word(desc + abi::NxJointDesc_userData));
   joint.type = type;
   read_joint(call, joint, desc);
   world.refresh(joint);
@@ -145,7 +146,6 @@ void release_joint(NxCall &call) {
 }
 
 std::uint32_t create_material(NxCall &call) {
-  namespace at = nx::material_desc;
   auto &world = call.self<NxWorld>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
@@ -153,12 +153,12 @@ std::uint32_t create_material(NxCall &call) {
       call.module.adopt(call.process, std::make_unique<NxMaterial>(), call.module.interfaces().material, 0);
   material.world = &world;
   material.index = static_cast<std::uint16_t>(world.materials.size());
-  material.dynamic_friction = guest.real(desc + at::kDynamicFriction);
-  material.static_friction = guest.real(desc + at::kStaticFriction);
-  material.restitution = guest.real(desc + at::kRestitution);
-  material.flags = guest.word(desc + at::kFlags);
-  material.friction_combine = static_cast<nx::Combine>(guest.word(desc + at::kFrictionCombine));
-  material.restitution_combine = static_cast<nx::Combine>(guest.word(desc + at::kRestitutionCombine));
+  material.dynamic_friction = guest.real(desc + abi::NxMaterialDesc_dynamicFriction);
+  material.static_friction = guest.real(desc + abi::NxMaterialDesc_staticFriction);
+  material.restitution = guest.real(desc + abi::NxMaterialDesc_restitution);
+  material.flags = guest.word(desc + abi::NxMaterialDesc_flags);
+  material.friction_combine = static_cast<nx::Combine>(guest.word(desc + abi::NxMaterialDesc_frictionCombine));
+  material.restitution_combine = static_cast<nx::Combine>(guest.word(desc + abi::NxMaterialDesc_restitutionCombine));
   world.materials.push_back(&material);
   return material.address;
 }
@@ -281,44 +281,44 @@ std::uint32_t create_effector(NxCall &call) {
 
 std::vector<NxSlot> scene_slots() {
   return {
-      slot<set_gravity>(0x14, "setGravity", 1),
-      slot<get_gravity>(0x18, "getGravity", 1),
-      slot<create_actor>(0x1c, "createActor", 1),
-      slot<release_actor>(0x20, "releaseActor", 1),
-      slot<create_joint>(0x24, "createJoint", 1),
-      slot<release_joint>(0x28, "releaseJoint", 1),
-      slot<create_effector>(0x2c, "createSpringAndDamperEffector", 1),
-      slot<create_force_field>(0x38, "createForceField", 1),
-      slot<release_force_field>(0x3c, "releaseForceField", 1),
-      slot<force_field_count>(0x40, "getNbForceFields"),
-      slot<create_linear_kernel>(0x48, "createForceFieldLinearKernel", 1),
-      slot<release_linear_kernel>(0x4c, "releaseForceFieldLinearKernel", 1),
-      slot<create_material>(0x90, "createMaterial", 1),
-      slot<release_material>(0x94, "releaseMaterial", 1),
-      slot<create_compartment>(0x98, "createCompartment", 1),
-      slot<actor_count>(0xfc, "getNbActors"),
-      slot<actor_array>(0x100, "getActors"),
-      slot<highest_material>(0x13c, "getHighestMaterialIndex"),
-      slot<material_at>(0x140, "getMaterialFromIndex", 1),
-      slot<nothing>(0x144, "flushStream"),
-      slot<set_timing>(0x148, "setTiming", 3),
-      slot<get_timing>(0x14c, "getTiming", 4),
-      slot<set_user_notify>(0x16c, "setUserNotify", 1),
-      slot<get_user_notify>(0x170, "getUserNotify"),
-      slot<set_contact_report>(0x19c, "setUserContactReport", 1),
-      slot<get_contact_report>(0x1a0, "getUserContactReport"),
-      slot<create_fluid>(0x1fc, "createFluid", 1),
-      slot<release_fluid>(0x200, "releaseFluid", 1),
-      slot<fluid_count>(0x204, "getNbFluids"),
-      slot<create_cloth>(0x210, "createCloth", 1),
-      slot<release_cloth>(0x214, "releaseCloth", 1),
-      slot<cloth_count>(0x218, "getNbCloths"),
-      slot<create_soft_body>(0x220, "createSoftBody", 1),
-      slot<none>(0x228, "getNbSoftBodies"),
-      slot<always>(0x230, "isWritable"),
-      slot<simulate>(0x234, "simulate", 1),
-      slot<check_results>(0x238, "checkResults", 2),
-      slot<fetch_results>(0x23c, "fetchResults", 3),
+      slot<set_gravity>(abi::NxScene_vt_setGravity, "setGravity", 1),
+      slot<get_gravity>(abi::NxScene_vt_getGravity, "getGravity", 1),
+      slot<create_actor>(abi::NxScene_vt_createActor, "createActor", 1),
+      slot<release_actor>(abi::NxScene_vt_releaseActor, "releaseActor", 1),
+      slot<create_joint>(abi::NxScene_vt_createJoint, "createJoint", 1),
+      slot<release_joint>(abi::NxScene_vt_releaseJoint, "releaseJoint", 1),
+      slot<create_effector>(abi::NxScene_vt_createSpringAndDamperEffector, "createSpringAndDamperEffector", 1),
+      slot<create_force_field>(abi::NxScene_vt_createForceField, "createForceField", 1),
+      slot<release_force_field>(abi::NxScene_vt_releaseForceField, "releaseForceField", 1),
+      slot<force_field_count>(abi::NxScene_vt_getNbForceFields, "getNbForceFields"),
+      slot<create_linear_kernel>(abi::NxScene_vt_createForceFieldLinearKernel, "createForceFieldLinearKernel", 1),
+      slot<release_linear_kernel>(abi::NxScene_vt_releaseForceFieldLinearKernel, "releaseForceFieldLinearKernel", 1),
+      slot<create_material>(abi::NxScene_vt_createMaterial, "createMaterial", 1),
+      slot<release_material>(abi::NxScene_vt_releaseMaterial, "releaseMaterial", 1),
+      slot<create_compartment>(abi::NxScene_vt_createCompartment, "createCompartment", 1),
+      slot<actor_count>(abi::NxScene_vt_getNbActors, "getNbActors"),
+      slot<actor_array>(abi::NxScene_vt_getActors, "getActors"),
+      slot<highest_material>(abi::NxScene_vt_getHighestMaterialIndex, "getHighestMaterialIndex"),
+      slot<material_at>(abi::NxScene_vt_getMaterialFromIndex, "getMaterialFromIndex", 1),
+      slot<nothing>(abi::NxScene_vt_flushStream, "flushStream"),
+      slot<set_timing>(abi::NxScene_vt_setTiming, "setTiming", 3),
+      slot<get_timing>(abi::NxScene_vt_getTiming, "getTiming", 4),
+      slot<set_user_notify>(abi::NxScene_vt_setUserNotify, "setUserNotify", 1),
+      slot<get_user_notify>(abi::NxScene_vt_getUserNotify, "getUserNotify"),
+      slot<set_contact_report>(abi::NxScene_vt_setUserContactReport, "setUserContactReport", 1),
+      slot<get_contact_report>(abi::NxScene_vt_getUserContactReport, "getUserContactReport"),
+      slot<create_fluid>(abi::NxScene_vt_createFluid, "createFluid", 1),
+      slot<release_fluid>(abi::NxScene_vt_releaseFluid, "releaseFluid", 1),
+      slot<fluid_count>(abi::NxScene_vt_getNbFluids, "getNbFluids"),
+      slot<create_cloth>(abi::NxScene_vt_createCloth, "createCloth", 1),
+      slot<release_cloth>(abi::NxScene_vt_releaseCloth, "releaseCloth", 1),
+      slot<cloth_count>(abi::NxScene_vt_getNbCloths, "getNbCloths"),
+      slot<create_soft_body>(abi::NxScene_vt_createSoftBody, "createSoftBody", 1),
+      slot<none>(abi::NxScene_vt_getNbSoftBodies, "getNbSoftBodies"),
+      slot<always>(abi::NxScene_vt_isWritable, "isWritable"),
+      slot<simulate>(abi::NxScene_vt_simulate, "simulate", 1),
+      slot<check_results>(abi::NxScene_vt_checkResults, "checkResults", 2),
+      slot<fetch_results>(abi::NxScene_vt_fetchResults, "fetchResults", 3),
   };
 }
 

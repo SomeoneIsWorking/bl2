@@ -252,7 +252,7 @@ void BugReports::capture(Draft &draft,
     draft.add_fact("worlds", loaded->worlds.empty() ? std::string("none loaded") : joined(loaded->worlds, ", "));
     draft.add_fact("objects", std::to_string(loaded->count));
   } else {
-    draft.add_fact("worlds", "GObjects is not set up yet");
+    draft.add_fact("worlds", "g_Objects is not set up yet");
   }
   draft.add_fact("hidden window", config_.hidden_windows ? "yes" : "no");
   draft.add_fact("game arguments", config_.guest_arguments.empty() ? std::string("none") : config_.guest_arguments);

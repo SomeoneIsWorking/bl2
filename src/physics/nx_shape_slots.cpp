@@ -169,64 +169,68 @@ template <int Axis> float get_scale(NxCall &call) {
 
 std::vector<NxSlot> shape_slots() {
   return {
-      slot<actor_of>(0x04, "getActor"),
-      slot<set_half<&NxShape::group>>(0x08, "setGroup", 1),
-      slot<get_half<&NxShape::group>>(0x0c, "getGroup"),
-      slot<world_bounds>(0x10, "getWorldBounds", 1),
-      slot<set_flag>(0x14, "setFlag", 2),
-      slot<get_flag>(0x18, "getFlag", 1),
-      slot<set_local_pose>(0x1c, "setLocalPose", 1),
-      slot<set_local_position>(0x20, "setLocalPosition", 1),
-      slot<set_local_orientation>(0x24, "setLocalOrientation", 1),
-      slot<get_local_pose>(0x28, "getLocalPose", 1),
-      slot<get_local_position>(0x2c, "getLocalPosition", 1),
-      slot<get_local_orientation>(0x30, "getLocalOrientation", 1),
-      slot<set_global_pose>(0x34, "setGlobalPose", 1),
-      slot<set_global_position>(0x38, "setGlobalPosition", 1),
-      slot<set_global_orientation>(0x3c, "setGlobalOrientation", 1),
-      slot<get_global_pose>(0x40, "getGlobalPose", 1),
-      slot<get_global_position>(0x44, "getGlobalPosition", 1),
-      slot<get_global_orientation>(0x48, "getGlobalOrientation", 1),
-      slot<set_half<&NxShape::material>>(0x4c, "setMaterial", 1),
-      slot<get_half<&NxShape::material>>(0x50, "getMaterial"),
-      slot<set_skin_width>(0x54, "setSkinWidth", 1),
-      slot<get_skin_width>(0x58, "getSkinWidth"),
-      slot<get_type>(0x5c, "getType"),
-      slot<set_ccd_skeleton>(0x60, "setCCDSkeleton", 1),
-      slot<get_ccd_skeleton>(0x64, "getCCDSkeleton"),
-      slot<is>(0x68, "is", 1),
-      slot<is>(0x6c, "is (const)", 1),
-      slot<set_name>(0x70, "setName", 1),
-      slot<get_name>(0x74, "getName"),
-      slot<set_mask>(0x8c, "setGroupsMask", 1),
-      slot<get_mask>(0x90, "getGroupsMask", 1),
+      slot<actor_of>(abi::NxShape_vt_getActor, "getActor"),
+      slot<set_half<&NxShape::group>>(abi::NxShape_vt_setGroup, "setGroup", 1),
+      slot<get_half<&NxShape::group>>(abi::NxShape_vt_getGroup, "getGroup"),
+      slot<world_bounds>(abi::NxShape_vt_getWorldBounds, "getWorldBounds", 1),
+      slot<set_flag>(abi::NxShape_vt_setFlag, "setFlag", 2),
+      slot<get_flag>(abi::NxShape_vt_getFlag, "getFlag", 1),
+      slot<set_local_pose>(abi::NxShape_vt_setLocalPose, "setLocalPose", 1),
+      slot<set_local_position>(abi::NxShape_vt_setLocalPosition, "setLocalPosition", 1),
+      slot<set_local_orientation>(abi::NxShape_vt_setLocalOrientation, "setLocalOrientation", 1),
+      slot<get_local_pose>(abi::NxShape_vt_getLocalPose, "getLocalPose", 1),
+      slot<get_local_position>(abi::NxShape_vt_getLocalPosition, "getLocalPosition", 1),
+      slot<get_local_orientation>(abi::NxShape_vt_getLocalOrientation, "getLocalOrientation", 1),
+      slot<set_global_pose>(abi::NxShape_vt_setGlobalPose, "setGlobalPose", 1),
+      slot<set_global_position>(abi::NxShape_vt_setGlobalPosition, "setGlobalPosition", 1),
+      slot<set_global_orientation>(abi::NxShape_vt_setGlobalOrientation, "setGlobalOrientation", 1),
+      slot<get_global_pose>(abi::NxShape_vt_getGlobalPose, "getGlobalPose", 1),
+      slot<get_global_position>(abi::NxShape_vt_getGlobalPosition, "getGlobalPosition", 1),
+      slot<get_global_orientation>(abi::NxShape_vt_getGlobalOrientation, "getGlobalOrientation", 1),
+      slot<set_half<&NxShape::material>>(abi::NxShape_vt_setMaterial, "setMaterial", 1),
+      slot<get_half<&NxShape::material>>(abi::NxShape_vt_getMaterial, "getMaterial"),
+      slot<set_skin_width>(abi::NxShape_vt_setSkinWidth, "setSkinWidth", 1),
+      slot<get_skin_width>(abi::NxShape_vt_getSkinWidth, "getSkinWidth"),
+      slot<get_type>(abi::NxShape_vt_getType, "getType"),
+      slot<set_ccd_skeleton>(abi::NxShape_vt_setCCDSkeleton, "setCCDSkeleton", 1),
+      slot<get_ccd_skeleton>(abi::NxShape_vt_getCCDSkeleton, "getCCDSkeleton"),
+      slot<is>(abi::NxShape_vt_is, "is", 1),
+      slot<is>(abi::NxShape_vt_is_const, "is (const)", 1),
+      slot<set_name>(abi::NxShape_vt_setName, "setName", 1),
+      slot<get_name>(abi::NxShape_vt_getName, "getName"),
+      slot<set_mask>(abi::NxShape_vt_setGroupsMask, "setGroupsMask", 1),
+      slot<get_mask>(abi::NxShape_vt_getGroupsMask, "getGroupsMask", 1),
   };
 }
 
 std::vector<NxSlot> box_slots() {
-  return {slot<set_box>(0x9c, "setDimensions", 1), slot<get_box>(0xa0, "getDimensions", 1)};
+  return {slot<set_box>(abi::NxBoxShape_vt_setDimensions, "setDimensions", 1),
+          slot<get_box>(abi::NxBoxShape_vt_getDimensions, "getDimensions", 1)};
 }
 std::vector<NxSlot> sphere_slots() {
-  return {slot<set_radius>(0x9c, "setRadius", 1), slot<get_radius>(0xa0, "getRadius")};
+  return {slot<set_radius>(abi::NxSphereShape_vt_setRadius, "setRadius", 1),
+          slot<get_radius>(abi::NxSphereShape_vt_getRadius, "getRadius")};
 }
 std::vector<NxSlot> capsule_slots() {
-  return {slot<set_capsule>(0x9c, "setDimensions", 2),
-          slot<set_radius>(0xa0, "setRadius", 1),
-          slot<get_radius>(0xa4, "getRadius"),
-          slot<set_height>(0xa8, "setHeight", 1),
-          slot<get_height>(0xac, "getHeight")};
+  return {slot<set_capsule>(abi::NxCapsuleShape_vt_setDimensions, "setDimensions", 2),
+          slot<set_radius>(abi::NxCapsuleShape_vt_setRadius, "setRadius", 1),
+          slot<get_radius>(abi::NxCapsuleShape_vt_getRadius, "getRadius"),
+          slot<set_height>(abi::NxCapsuleShape_vt_setHeight, "setHeight", 1),
+          slot<get_height>(abi::NxCapsuleShape_vt_getHeight, "getHeight")};
 }
 std::vector<NxSlot> convex_slots() {
-  return {slot<get_mesh>(0xa0, "getConvexMesh"), slot<get_mesh>(0xa4, "getConvexMesh (const)")};
+  return {slot<get_mesh>(abi::NxConvexShape_vt_getConvexMesh, "getConvexMesh"),
+          slot<get_mesh>(abi::NxConvexShape_vt_getConvexMesh_const, "getConvexMesh (const)")};
 }
 std::vector<NxSlot> mesh_slots() {
-  return {slot<get_mesh>(0xa0, "getTriangleMesh"), slot<get_mesh>(0xa4, "getTriangleMesh (const)")};
+  return {slot<get_mesh>(abi::NxTriangleMeshShape_vt_getTriangleMesh, "getTriangleMesh"),
+          slot<get_mesh>(abi::NxTriangleMeshShape_vt_getTriangleMesh_const, "getTriangleMesh (const)")};
 }
 std::vector<NxSlot> height_field_slots() {
-  return {slot<get_mesh>(0xa0, "getHeightField"),
-          slot<get_scale<0>>(0xa4, "getHeightScale"),
-          slot<get_scale<1>>(0xa8, "getRowScale"),
-          slot<get_scale<2>>(0xac, "getColumnScale")};
+  return {slot<get_mesh>(abi::NxHeightFieldShape_vt_getHeightField, "getHeightField"),
+          slot<get_scale<0>>(abi::NxHeightFieldShape_vt_getHeightScale, "getHeightScale"),
+          slot<get_scale<1>>(abi::NxHeightFieldShape_vt_getRowScale, "getRowScale"),
+          slot<get_scale<2>>(abi::NxHeightFieldShape_vt_getColumnScale, "getColumnScale")};
 }
 
 } // namespace bl2::physics

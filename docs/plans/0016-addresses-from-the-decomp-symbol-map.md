@@ -1,7 +1,7 @@
 ---
 id: 0016
 title: A decomp for this build, and guest addresses from its symbol map
-status: in-progress
+status: done
 created: 2026-12-23
 ---
 
@@ -15,32 +15,23 @@ frontier, prior art. The port reads every guest address, structure size and fiel
 constants generated from `external/bl2-decomp/config/`, never a hand copy. A finding is
 committed to the decomp first; the port bumps the submodule in the change that uses it.
 
-## Stages
+## What was done (2026-12-23)
 
-1. **The split** (done 2026-12-23): bl2-decomp is public and pinned as a submodule. `docs/RE/`,
-   the frontier and prior art moved there and left pointers. How our replacements work stays here
-   ([physics](../physics.md), [audio](../audio.md), [Steam](../steam.md)).
-2. **Generated constants.** symbol-constants, pinned in `tools/bl2/shared_repos.py` at
-   3c19601628f6f4a6293016c6e0721fb8dc85b5eb, generates `bl2::symbols::<image>` into the build tree and
-   checks the maps against `config/images.toml` on every build. `bootstrap.py` and `tools/build.py` fetch
-   the submodule when it is absent, since the build then needs it.
-3. **Named addresses**, in this order. Each takes the map's name
-   ([the differences](../../external/bl2-decomp/docs/our-names.md)):
-   1. `src/title/engine_objects.cpp`: `g_Names`, `g_Objects`
-   2. `src/title/startup_overrides.cpp`: `UObject_ProcessEvent`
-   3. `src/title/movie_overrides.cpp`: `FullScreenMovie_Play`; `GameThreadPlayMovie` and
-      `FFullScreenMovieBink` go from the code, the log and the docs, since the game's own files do not
-      hold those names
-   4. `src/title/dlc_installation.cpp`: `g_DlcAsynchronousInstallation`
-   5. `src/physics/nx_module.cpp`, `src/physics/nx_census.cpp`: `PhysX_CreateScene`, `g_PhysicsSdk`
-   6. `src/physics/nx_abi.hpp`: `RadialForceFieldKernel_vtable`
-   7. `tools/place_player.py`: `g_Names`, `g_Objects`, read from the symbol file
-4. **Layouts.** `src/title/engine_objects.hpp` and `src/physics/nx_abi.hpp` take their field offsets from
-   the decomp's `config/layouts/`, which already holds them; the flags and types stay in `nx_abi.hpp`.
+1. **The split.** bl2-decomp is public and pinned as a submodule. `docs/RE/`, the frontier and prior
+   art moved there and left pointers. How our replacements work stays here ([physics](../physics.md),
+   [audio](../audio.md), [Steam](../steam.md)).
+2. **Generated constants.** symbol-constants, pinned in `tools/bl2/shared_repos.py`, generates
+   `bl2::symbols::<image>` into the build tree and checks the maps against `config/images.toml` on every
+   build. `tools/bl2/decomp.py` checks the submodule out at its pin, and leaves one with newer work alone.
+3. **Addresses, field offsets and PhysX vtable slots** in `src/title/`, `src/physics/` and
+   `tools/place_player.py` come from the maps. PhysX's types and flags stay in `nx_abi.hpp`.
+4. **Names.** The names that are not in the game's own files are gone from the code, the log and the
+   docs, old issues included; ours say what the function does.
 
-Until stage 3 reaches a file, a new address still goes to the symbol map first.
+Proof: the 19 changed source files that compile were built from the old and the new source with the same
+flags. 17 give the same machine code and data. The other two, `movie_overrides.cpp` and `bug_reports.cpp`,
+had text renamed. In runs, Continue loads Windshear Waste over Jolt on the host CPU and `place_player.py`
+moves the player; on the JIT with a fresh profile Escape skips New Game's intro, Class Select follows, and
+Quit exits with 0.
 
-## Done when
-
-No guest address or field offset is a literal in `src/` or `tools/` outside generated code, and the
-boot, Continue, a skipped intro and the Jolt level still work.
+A new address or offset is named in the decomp's maps first and used through the generated constant.

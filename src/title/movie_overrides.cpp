@@ -2,6 +2,7 @@
 
 #include "title/guest_frame.hpp"
 
+#include "borderlands2_symbols.hpp"
 #include "win32guest/process/process.hpp"
 
 #include <lucent/log.h>
@@ -14,8 +15,7 @@
 namespace bl2::title {
 namespace {
 
-constexpr std::uint32_t kGameThreadPlayMovie = 0x005b0b30;
-// The mode bit GameThreadPlayMovie reads as "never skippable" (its `test [ebp+8], 0x400`).
+// The mode bit FullScreenMovie_Play reads as "never skippable" (its `test [ebp+8], 0x400`).
 constexpr std::uint32_t kUnskippable = 0x400;
 
 void play_movie(win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
@@ -28,15 +28,15 @@ void play_movie(win32guest::abi::GuestCall &call, win32guest::process::Process &
     }
     lucent::info("movie", "play mode {:#x} leaves skipping to SkippableMovies", mode);
   }
-  continue_past_frame_setup(call, process, kGameThreadPlayMovie);
+  continue_past_frame_setup(call, process, symbols::borderlands2::FullScreenMovie_Play);
 }
 
 } // namespace
 
 win32guest::process::GuestOverride skippable_movies_override() {
   return {.module = "Borderlands2.exe",
-          .address = kGameThreadPlayMovie,
-          .name = "GameThreadPlayMovie",
+          .address = symbols::borderlands2::FullScreenMovie_Play,
+          .name = "FullScreenMovie_Play",
           .handler = play_movie,
           .stdcall_arguments = 0};
 }

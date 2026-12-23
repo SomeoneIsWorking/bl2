@@ -31,26 +31,24 @@ Real3 real3(JPH::Vec3Arg v) {
 }
 
 FluidBuffers buffers_of(const GuestValues &guest, std::uint32_t desc) {
-  namespace at = nx::fluid_desc;
-  namespace data = nx::particle_data;
-  const std::uint32_t write = desc + at::kParticles;
+  const std::uint32_t write = desc + abi::NxFluidDesc_particles;
   const auto array = [&](std::uint32_t pointer, std::uint32_t stride) {
     return guest_array(guest, pointer, stride);
   };
-  return {.count = guest.word(write + data::kCount),
-          .position = array(write + data::kPosition, write + data::kPositionStride),
-          .velocity = array(write + data::kVelocity, write + data::kVelocityStride),
-          .life = array(write + data::kLife, write + data::kLifeStride),
-          .density = array(write + data::kDensity, write + data::kDensityStride),
-          .id = array(write + data::kId, write + data::kIdStride),
-          .flags = array(write + data::kFlags, write + data::kFlagsStride),
-          .normal = array(write + data::kNormal, write + data::kNormalStride),
-          .created_count = guest.word(desc + at::kCreatedCount),
-          .created = array(desc + at::kCreatedIds, desc + at::kCreatedStride),
-          .deleted_count = guest.word(desc + at::kDeletedCount),
-          .deleted = array(desc + at::kDeletedIds, desc + at::kDeletedStride),
-          .packet_count = guest.word(desc + at::kPacketCount),
-          .packets = guest.word(desc + at::kPackets)};
+  return {.count = guest.word(write + abi::NxParticleData_count),
+          .position = array(write + abi::NxParticleData_position, write + abi::NxParticleData_positionStride),
+          .velocity = array(write + abi::NxParticleData_velocity, write + abi::NxParticleData_velocityStride),
+          .life = array(write + abi::NxParticleData_life, write + abi::NxParticleData_lifeStride),
+          .density = array(write + abi::NxParticleData_density, write + abi::NxParticleData_densityStride),
+          .id = array(write + abi::NxParticleData_id, write + abi::NxParticleData_idStride),
+          .flags = array(write + abi::NxParticleData_flags, write + abi::NxParticleData_flagsStride),
+          .normal = array(write + abi::NxParticleData_normal, write + abi::NxParticleData_normalStride),
+          .created_count = guest.word(desc + abi::NxFluidDesc_createdCount),
+          .created = array(desc + abi::NxFluidDesc_createdIds, desc + abi::NxFluidDesc_createdStride),
+          .deleted_count = guest.word(desc + abi::NxFluidDesc_deletedCount),
+          .deleted = array(desc + abi::NxFluidDesc_deletedIds, desc + abi::NxFluidDesc_deletedStride),
+          .packet_count = guest.word(desc + abi::NxFluidDesc_packetCount),
+          .packets = guest.word(desc + abi::NxFluidDesc_packets)};
 }
 
 // Particles from `from` on, as the game's elements from `first` on.
@@ -112,21 +110,21 @@ void put_packet(const GuestValues &guest, const NxFluid &fluid) {
 // addParticles(const NxParticleData &, bool append): the new particles' IDs, and the particles at the end of the
 // game's own, are read as soon as this returns.
 void add_particles(NxCall &call) {
-  namespace data = nx::particle_data;
   auto &fluid = call.self<NxFluid>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
-  const std::uint32_t wanted = guest.word(guest.word(desc + data::kCount));
-  const std::uint32_t positions = guest.word(desc + data::kPosition);
-  const std::uint32_t velocities = guest.word(desc + data::kVelocity);
-  const std::uint32_t lives = guest.word(desc + data::kLife);
+  const std::uint32_t wanted = guest.word(guest.word(desc + abi::NxParticleData_count));
+  const std::uint32_t positions = guest.word(desc + abi::NxParticleData_position);
+  const std::uint32_t velocities = guest.word(desc + abi::NxParticleData_velocity);
+  const std::uint32_t lives = guest.word(desc + abi::NxParticleData_life);
   const std::size_t before = fluid.particles.size();
   for (std::uint32_t i = 0; i < wanted; ++i) {
-    const JPH::Vec3 position = guest.vec3(positions + (i * guest.word(desc + data::kPositionStride)));
+    const JPH::Vec3 position = guest.vec3(positions + (i * guest.word(desc + abi::NxParticleData_positionStride)));
     const JPH::Vec3 velocity =
-        velocities == 0 ? JPH::Vec3::sZero() : guest.vec3(velocities + (i * guest.word(desc + data::kVelocityStride)));
-    const float life =
-        lives == 0 ? std::numeric_limits<float>::max() : guest.real(lives + (i * guest.word(desc + data::kLifeStride)));
+        velocities == 0 ? JPH::Vec3::sZero()
+                        : guest.vec3(velocities + (i * guest.word(desc + abi::NxParticleData_velocityStride)));
+    const float life = lives == 0 ? std::numeric_limits<float>::max()
+                                  : guest.real(lives + (i * guest.word(desc + abi::NxParticleData_lifeStride)));
     if (fluid.world->gpu->particles().spawn(fluid, real3(position), real3(velocity), life) == nullptr) {
       break;
     }
@@ -155,14 +153,13 @@ void remove_all_particles(NxCall &call) {
 
 // updateParticles(const NxParticleUpdateData &): a push and flags for each particle named by ID.
 void update_particles(NxCall &call) {
-  namespace at = nx::particle_update;
   auto &fluid = call.self<NxFluid>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
-  const std::uint32_t count = guest.word(desc + at::kCount);
-  const std::uint32_t forces = guest.word(desc + at::kForces);
-  const std::uint32_t flags = guest.word(desc + at::kFlags);
-  const std::uint32_t ids = guest.word(desc + at::kIds);
+  const std::uint32_t count = guest.word(desc + abi::NxParticleUpdateData_count);
+  const std::uint32_t forces = guest.word(desc + abi::NxParticleUpdateData_forces);
+  const std::uint32_t flags = guest.word(desc + abi::NxParticleUpdateData_flags);
+  const std::uint32_t ids = guest.word(desc + abi::NxParticleUpdateData_ids);
   if (forces != 0) {
     call.module.not_simulated("a force on a fluid's particles");
   }
@@ -170,8 +167,10 @@ void update_particles(NxCall &call) {
     return;
   }
   for (std::uint32_t i = 0; i < count; ++i) {
-    if ((guest.word(flags + (i * guest.word(desc + at::kFlagsStride))) & nx::kParticleDelete) != 0) {
-      fluid.world->gpu->particles().erase(fluid, guest.word(ids + (i * guest.word(desc + at::kIdsStride))));
+    if ((guest.word(flags + (i * guest.word(desc + abi::NxParticleUpdateData_flagsStride))) & nx::kParticleDelete) !=
+        0) {
+      fluid.world->gpu->particles().erase(
+          fluid, guest.word(ids + (i * guest.word(desc + abi::NxParticleUpdateData_idsStride))));
     }
   }
 }
@@ -183,7 +182,6 @@ std::uint32_t get_scene(NxCall &call) {
 } // namespace
 
 std::uint32_t create_fluid(NxCall &call) {
-  namespace at = nx::fluid_desc;
   auto &world = call.self<NxWorld>();
   const GuestValues &guest = call.guest;
   const std::uint32_t desc = call.arg(0);
@@ -191,35 +189,38 @@ std::uint32_t create_fluid(NxCall &call) {
   if (gpu == nullptr) {
     return 0;
   }
-  NxFluid &fluid = call.module.adopt(
-      call.process, std::make_unique<NxFluid>(), call.module.interfaces().fluid, guest.word(desc + at::kUserData));
+  NxFluid &fluid = call.module.adopt(call.process,
+                                     std::make_unique<NxFluid>(),
+                                     call.module.interfaces().fluid,
+                                     guest.word(desc + abi::NxFluidDesc_userData));
   fluid.world = &world;
-  fluid.limit = guest.word(desc + at::kMaxParticles);
-  const std::uint32_t flags = guest.word(desc + at::kFlags);
-  fluid.reserve = (flags & nx::kFluidPriority) != 0 ? guest.word(desc + at::kReserve) : 0;
-  fluid.rest_density = guest.real(desc + at::kRestDensity);
+  fluid.limit = guest.word(desc + abi::NxFluidDesc_maxParticles);
+  const std::uint32_t flags = guest.word(desc + abi::NxFluidDesc_flags);
+  fluid.reserve = (flags & nx::kFluidPriority) != 0 ? guest.word(desc + abi::NxFluidDesc_reserve) : 0;
+  fluid.rest_density = guest.real(desc + abi::NxFluidDesc_restDensity);
   fluid.weightless = (flags & nx::kFluidNoGravity) != 0;
-  fluid.external = real3(guest.vec3(desc + at::kAcceleration));
+  fluid.external = real3(guest.vec3(desc + abi::NxFluidDesc_acceleration));
   fluid.buffers = buffers_of(guest, desc);
-  const float spacing = 1.0f / positive(guest.real(desc + at::kRestParticlesPerMeter), 50.0f);
-  const std::uint32_t method = guest.word(desc + at::kSimulationMethod);
-  const bool meets_level = (guest.word(desc + at::kCollisionMethod) & nx::kFluidMeetsStatic) != 0;
+  const float spacing = 1.0f / positive(guest.real(desc + abi::NxFluidDesc_restParticlesPerMeter), 50.0f);
+  const std::uint32_t method = guest.word(desc + abi::NxFluidDesc_simulationMethod);
+  const bool meets_level = (guest.word(desc + abi::NxFluidDesc_collisionMethod) & nx::kFluidMeetsStatic) != 0;
   GroupsMask mask{};
   for (std::uint32_t i = 0; i < mask.size(); ++i) {
-    mask.at(i) = guest.word(desc + at::kGroupsMask + (i * 4));
+    mask.at(i) = guest.word(desc + abi::NxFluidDesc_groupsMask + (i * 4));
   }
-  const float viscosity = guest.real(desc + at::kViscosity);
-  fluid.settings = {.acceleration = {},
-                    .damping = guest.real(desc + at::kDamping),
-                    .radius = std::max(guest.real(desc + at::kCollisionDistance) * spacing, kSmallestRadius),
-                    .restitution = guest.real(desc + at::kRestitution),
-                    .dynamic_friction = guest.real(desc + at::kDynamicFriction),
-                    .static_friction =
-                        std::max(guest.real(desc + at::kStaticFriction), guest.real(desc + at::kDynamicFriction)),
-                    .motion_limit = positive(guest.real(desc + at::kMotionLimit), 3.0f) * spacing,
-                    .reach = method == nx::kFluidNoInteraction ? 0 : kReach * spacing,
-                    .viscosity = viscosity / (viscosity + kHalfViscosity),
-                    .level = meets_level ? gpu->level().level_for(guest.half(desc + at::kGroup), mask) : kNoLevel};
+  const float viscosity = guest.real(desc + abi::NxFluidDesc_viscosity);
+  fluid.settings = {
+      .acceleration = {},
+      .damping = guest.real(desc + abi::NxFluidDesc_damping),
+      .radius = std::max(guest.real(desc + abi::NxFluidDesc_collisionDistance) * spacing, kSmallestRadius),
+      .restitution = guest.real(desc + abi::NxFluidDesc_restitution),
+      .dynamic_friction = guest.real(desc + abi::NxFluidDesc_dynamicFriction),
+      .static_friction = std::max(guest.real(desc + abi::NxFluidDesc_staticFriction),
+                                  guest.real(desc + abi::NxFluidDesc_dynamicFriction)),
+      .motion_limit = positive(guest.real(desc + abi::NxFluidDesc_motionLimit), 3.0f) * spacing,
+      .reach = method == nx::kFluidNoInteraction ? 0 : kReach * spacing,
+      .viscosity = viscosity / (viscosity + kHalfViscosity),
+      .level = meets_level ? gpu->level().level_for(guest.half(desc + abi::NxFluidDesc_group), mask) : kNoLevel};
   gpu->particles().add(fluid);
   lucent::debug("physics",
                 "fluid {:#x}: {} particles, {} in reserve, {} m apart, method {}, collides {:#x}, flags {:#x}, radius "
@@ -229,7 +230,7 @@ std::uint32_t create_fluid(NxCall &call) {
                 fluid.reserve,
                 spacing,
                 method,
-                guest.word(desc + at::kCollisionMethod),
+                guest.word(desc + abi::NxFluidDesc_collisionMethod),
                 flags,
                 fluid.settings.radius,
                 fluid.settings.motion_limit,
@@ -274,10 +275,10 @@ void report_fluids(NxCall &call, NxParticles &particles) {
 
 std::vector<NxSlot> fluid_slots() {
   return {
-      slot<add_particles>(0x14, "addParticles", 2),
-      slot<remove_all_particles>(0x18, "removeAllParticles"),
-      slot<update_particles>(0x44, "updateParticles", 1),
-      slot<get_scene>(0xe8, "getScene"),
+      slot<add_particles>(abi::NxFluid_vt_addParticles, "addParticles", 2),
+      slot<remove_all_particles>(abi::NxFluid_vt_removeAllParticles, "removeAllParticles"),
+      slot<update_particles>(abi::NxFluid_vt_updateParticles, "updateParticles", 1),
+      slot<get_scene>(abi::NxFluid_vt_getScene, "getScene"),
   };
 }
 

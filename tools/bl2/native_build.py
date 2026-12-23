@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 
-from bl2 import dxvk_native, shared_repos
+from bl2 import decomp, dxvk_native, shared_repos
 from bl2.paths import BUILD, ROOT
 from bl2.refusal import refuse
 
@@ -40,6 +40,7 @@ def build(tree_name: str) -> Path:
     if tree_name not in TREES:
         refuse(f"unknown build tree {tree_name}; the trees are {', '.join(TREES)}")
     shared = shared_repos.ensure()
+    decomp.ensure()
     cc, cxx = _require_clang()
     dxvk = dxvk_native.provision(cc, cxx)
     tree = BUILD / tree_name
@@ -54,6 +55,7 @@ def build(tree_name: str) -> Path:
         f"-DBL2_LUCENT_DIR={shared['lucent']}",
         f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
         f"-DBL2_JOLT_DIR={shared['jolt']}",
+        f"-DBL2_SYMBOL_CONSTANTS_DIR={shared['symbol-constants']}",
         f"-DCMAKE_PREFIX_PATH={dxvk}",
     ]
     if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:

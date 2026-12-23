@@ -10,8 +10,6 @@ namespace bl2::physics {
 namespace {
 
 // The one method of NxUserContactReport, and NxUserNotify's first.
-constexpr std::uint32_t kOnContactNotify = 0x00;
-constexpr std::uint32_t kOnJointBreak = 0x00;
 
 class ContactStream {
 public:
@@ -79,21 +77,21 @@ void report_contacts(const NxCall &call, NxWorld &world) {
     const ContactStream stream = stream_of(std::span(contacts).subspan(begin, end - begin));
     begin = end;
 
-    constexpr std::uint32_t kPairWords = nx::contact_pair::kBytes / 4;
+    constexpr std::uint32_t kPairWords = abi::NxContactPair_bytes / 4;
     const auto words = static_cast<std::uint32_t>(stream.words().size());
     const std::uint32_t pair = call.module.scratch(call.process, kPairWords + words);
-    const std::uint32_t data = pair + nx::contact_pair::kBytes;
-    call.guest.put_word(pair + nx::contact_pair::kActors, first.address);
-    call.guest.put_word(pair + nx::contact_pair::kActors + 4, second.address);
-    call.guest.put_word(pair + nx::contact_pair::kStream, data);
-    call.guest.put_vec3(pair + nx::contact_pair::kNormalForce, normal_force);
-    call.guest.put_vec3(pair + nx::contact_pair::kFrictionForce, friction_force);
-    call.guest.put_word(pair + nx::contact_pair::kDeleted, 0);
+    const std::uint32_t data = pair + abi::NxContactPair_bytes;
+    call.guest.put_word(pair + abi::NxContactPair_actors, first.address);
+    call.guest.put_word(pair + abi::NxContactPair_actors + 4, second.address);
+    call.guest.put_word(pair + abi::NxContactPair_stream, data);
+    call.guest.put_vec3(pair + abi::NxContactPair_normalForce, normal_force);
+    call.guest.put_vec3(pair + abi::NxContactPair_frictionForce, friction_force);
+    call.guest.put_word(pair + abi::NxContactPair_deleted, 0);
     for (std::uint32_t i = 0; i < words; ++i) {
       call.guest.put_word(data + i * 4, stream.words()[i]);
     }
     const std::array<std::uint32_t, 2> arguments{pair, events_of(world, first, second)};
-    call.call_slot(world.contact_report, kOnContactNotify, arguments);
+    call.call_slot(world.contact_report, abi::NxUserContactReport_vt_onContactNotify, arguments);
   }
 }
 
@@ -103,7 +101,7 @@ void report_broken_joints(const NxCall &call, NxWorld &world) {
       continue;
     }
     const std::array<std::uint32_t, 2> arguments{std::bit_cast<std::uint32_t>(impulse), joint->address};
-    if ((call.call_slot(world.user_notify, kOnJointBreak, arguments) & 0xffu) != 0) {
+    if ((call.call_slot(world.user_notify, abi::NxUserNotify_vt_onJointBreak, arguments) & 0xffu) != 0) {
       world.remove(*joint);
       call.module.release(call.process, *joint);
     }
