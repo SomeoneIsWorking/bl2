@@ -3,9 +3,11 @@
 
     python3 tools/place_player.py PID                  where the player and the loaded cloths and vehicles are
     python3 tools/place_player.py PID --show Den       where the player and the enemy dens are
+    python3 tools/place_player.py PID --commands       let the game's console run commands, "open Ice_P" to go to a level
     python3 tools/place_player.py PID X Y Z [YAW]      put them there, in Unreal units (50 to a metre), yaw in degrees
 
-It writes the pawn's Location straight into the guest's memory (mapped at its own addresses on the host CPU), so
+The console opens with the key that `ConsoleKey` names in the profile's WillowInput.ini (`Tilde`); as shipped it says
+every line in the chat instead. It writes the pawn's Location straight into the guest's memory (mapped at its own addresses on the host CPU), so
 nothing between the two places is touched.
 """
 
@@ -91,9 +93,13 @@ def main() -> None:
     parser.add_argument("pid", type=int)
     parser.add_argument("place", nargs="*", type=float, metavar="X Y Z [YAW]")
     parser.add_argument("--show", action="append", metavar="WORD", help="list classes with WORD in their name instead")
+    parser.add_argument("--commands", action="store_true", help="let the console run commands")
     options = parser.parse_args()
     shown = options.show or SHOWN
     guest = Guest(options.pid)
+    if options.commands:
+        guest.write(MAP["g_ConsoleSayPrefix"], "    ".encode("utf-16-le"))
+        return
     if options.place and len(options.place) not in (3, 4):
         parser.error("a place is X Y Z, with an optional yaw")
     for address, kind, name in guest.objects():

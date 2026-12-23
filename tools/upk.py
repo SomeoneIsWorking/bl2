@@ -6,6 +6,7 @@ usage: uv run --frozen --project ~/repo/pc/bl2 python tools/upk.py PACKAGE COMMA
   unpack OUT          write the unpacked package bytes to OUT
   names REGEX         names in the name table matching REGEX
   exports REGEX       exports whose Outer.Name path matches REGEX, with class, size and offset
+  properties REGEX    the properties set by exports whose class or Outer.Name path matches REGEX
   consts REGEX        Const exports matching REGEX with their values (e.g. WPS_ profile setting IDs)
   script PATH         calls and int constants in the function export ending in PATH
                       (e.g. FrontendGFxMovie.ConditionalLookForCrossTitleSaveGames)
@@ -53,6 +54,13 @@ def main(argv: list[str]) -> int:
                 print(
                     f"{export.index}\t{package.class_name(export)}\t{full}\t{export.size}\t{export.offset:#x}"
                 )
+    elif command == "properties":
+        for export in package.exports:
+            full, kind = package.object_name(export.index), package.class_name(export)
+            if re.search(arg, full) or re.search(arg, kind):
+                print(f"{kind} {full}")
+                for name, value in package.properties(export):
+                    print(f"  {name} = {value}")
     elif command == "consts":
         for export in package.exports:
             full = package.object_name(export.index)

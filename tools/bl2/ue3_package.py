@@ -1,8 +1,8 @@
 """The game's cooked UE3 packages (`*.upk`, file version 832, licensee 46): names, imports, exports.
 
-A cooked package is stored as one LZO chunk stream (tag 0x9E2A83C1, block size, compressed and
-uncompressed totals, then a compressed and uncompressed size per block); `Package` unpacks it and
-reads the summary's name, import and export tables. The layout below is the one this build writes,
+A cooked package is LZO chunks (tag 0x9E2A83C1, block size, compressed and uncompressed totals, then
+a compressed and uncompressed size per block): script packages are one chunk, level packages a plain
+summary whose table places each chunk. `Package` unpacks it and reads the summary's name, import and export tables. The layout below is the one this build writes,
 checked against WillowGame.upk: an export entry has no component map.
 """
 
@@ -15,6 +15,7 @@ import struct
 from bl2 import lzo
 
 PACKAGE_TAG = 0x9E2A83C1
+FILE_VERSION = 832 | 46 << 16
 
 
 @dataclass(frozen=True)
@@ -34,17 +35,22 @@ class Export:
     offset: int
 
 
-def unpack(raw: bytes) -> bytes:
-    """The package's bytes, unpacked when the file is one compressed chunk stream."""
-    tag, block, _, total = struct.unpack_from("<IIII", raw, 0)
+def _fstring(data: bytes, offset: int) -> tuple[str, int]:
+    length = struct.unpack_from("<i", data, offset)[0]
+    offset += 4
+    if length >= 0:
+        return data[offset : offset + length].decode("latin1").rstrip("\0"), offset + length
+    return data[offset : offset - 2 * length].decode("utf-16-le").rstrip("\0"), offset - 2 * length
+
+
+def _chunk(raw: bytes, position: int) -> bytes:
+    """One LZO chunk: tag, block size, packed and unpacked totals, the size of each block, the blocks."""
+    tag, block, _, total = struct.unpack_from("<IIII", raw, position)
     if tag != PACKAGE_TAG:
-        raise ValueError("not a UE3 package")
-    version = struct.unpack_from("<I", raw, 4)[0]
-    if version != block:  # an uncompressed package has its file version here, not a block size
-        return raw
+        raise ValueError(f"no compressed chunk at {position:#x}")
     count = (total + block - 1) // block
-    sizes = [struct.unpack_from("<II", raw, 16 + 8 * i) for i in range(count)]
-    position = 16 + 8 * count
+    sizes = [struct.unpack_from("<II", raw, position + 16 + 8 * i) for i in range(count)]
+    position += 16 + 8 * count
     out = bytearray()
     for packed, size in sizes:
         out += lzo.decompress(raw[position : position + packed], size)
@@ -54,18 +60,36 @@ def unpack(raw: bytes) -> bytes:
     return bytes(out)
 
 
-def _fstring(data: bytes, offset: int) -> tuple[str, int]:
-    length = struct.unpack_from("<i", data, offset)[0]
-    offset += 4
-    if length >= 0:
-        return data[offset : offset + length].decode("latin1").rstrip("\0"), offset + length
-    return data[offset : offset - 2 * length].decode("utf-16-le").rstrip("\0"), offset - 2 * length
+def unpack(raw: bytes, tables_only: bool = False) -> bytes:
+    """The package's bytes unpacked; with `tables_only`, at least its name, import and export tables."""
+    tag, version = struct.unpack_from("<II", raw, 0)
+    if tag != PACKAGE_TAG:
+        raise ValueError("not a UE3 package")
+    if version != FILE_VERSION:  # one chunk holds the whole package, its block size here
+        return _chunk(raw, 0)
+    _, offset = _fstring(raw, 12)
+    offset += 4 + 6 * 4 + 5 * 4 + 16  # flags; names, exports, imports; other tables; GUID
+    generations = struct.unpack_from("<i", raw, offset)[0]
+    offset += 4 + 12 * generations + 8  # engine and cooker versions
+    _, chunks = struct.unpack_from("<Ii", raw, offset)
+    table = [struct.unpack_from("<IIII", raw, offset + 8 + 16 * i) for i in range(chunks)]
+    if not table:
+        return raw
+    tables_end = struct.unpack_from("<I", raw, 8)[0]
+    out = bytearray(raw[: table[0][0]])
+    for start, _, packed_start, _ in table:
+        if tables_only and start >= tables_end:
+            break
+        if start != len(out):
+            raise ValueError(f"a chunk belongs at {start:#x}, {len(out):#x} bytes are unpacked")
+        out += _chunk(raw, packed_start)
+    return bytes(out)
 
 
 class Package:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, tables_only: bool = False) -> None:
         self.path = path
-        self.data = unpack(path.read_bytes())
+        self.data = unpack(path.read_bytes(), tables_only)
         d = self.data
         _, offset = _fstring(d, 12)  # tag, version, header size, folder name
         _, names, name_offset, exports, export_offset, imports, import_offset = struct.unpack_from(
@@ -112,6 +136,74 @@ class Package:
     def find(self, path: str) -> list[Export]:
         """Exports whose `Outer.Name` path ends with `path`."""
         return [e for e in self.exports if f".{self.object_name(e.index)}".endswith(f".{path}")]
+
+    def _name(self, position: int) -> tuple[str, int]:
+        """The name at `position` with its number, and where it ends."""
+        index, number = struct.unpack_from("<ii", self.data, position)
+        if not 0 <= index < len(self.names):
+            raise ValueError("no such name")
+        return self.names[index] + (f"_{number - 1}" if number else ""), position + 8
+
+    def _value(self, kind: str, start: int, end: int) -> object:
+        if kind == "NameProperty" or (kind == "ByteProperty" and end - start == 8):
+            return self._name(start)[0]
+        if kind in ("ObjectProperty", "ComponentProperty", "ClassProperty"):
+            return self.object_name(struct.unpack_from("<i", self.data, start)[0])
+        if kind == "FloatProperty":
+            return struct.unpack_from("<f", self.data, start)[0]
+        if kind == "IntProperty":
+            return struct.unpack_from("<i", self.data, start)[0]
+        if kind == "StrProperty":
+            return _fstring(self.data, start)[0]
+        return self.data[start:end]
+
+    def _tags(self, position: int, end: int) -> list[tuple[str, object]]:
+        """The tagged properties from `position` to their closing None."""
+        found: list[tuple[str, object]] = []
+        while True:
+            name, position = self._name(position)
+            if name == "None":
+                return found
+            kind, position = self._name(position)
+            size, element = struct.unpack_from("<ii", self.data, position)
+            position += 8
+            if not kind.endswith("Property") or size < 0 or position + size > end:
+                raise ValueError("not a property")
+            struct_name = ""
+            if kind == "StructProperty":
+                struct_name, position = self._name(position)
+            elif kind == "ByteProperty":
+                _, position = self._name(position)
+            value: object
+            if kind == "BoolProperty":
+                value = bool(self.data[position])
+                position += 1
+            elif kind == "StructProperty":
+                value = self._struct(struct_name, position, position + size)
+            else:
+                value = self._value(kind, position, position + size)
+            position += size
+            found.append((f"{name}[{element}]" if element else name, value))
+
+    def _struct(self, name: str, start: int, end: int) -> object:
+        if name in ("Vector", "Vector2D", "Rotator", "Color", "LinearColor", "Quat", "Plane"):
+            code = {"Rotator": "i", "Color": "B"}.get(name, "f")
+            return struct.unpack_from(
+                f"<{(end - start) // struct.calcsize(code)}{code}", self.data, start
+            )
+        try:
+            return self._tags(start, end)
+        except (ValueError, struct.error):
+            return self.data[start:end]
+
+    def properties(self, export: Export) -> list[tuple[str, object]]:
+        """The properties an object sets itself; the rest are its archetype's or its class's defaults."""
+        for lead in (4, 26, 8, 16, 12, 20, 24):  # the net index; 26 with an actor's state frame before it, others components
+            try:
+                return self._tags(export.offset + lead, export.offset + export.size)
+            except (ValueError, struct.error):
+                continue
+        raise ValueError(f"no property list in {self.object_name(export.index)}")
 
     def const_value(self, export: Export) -> str | None:
         """A `Const` export's value text: the FString that ends its body."""
