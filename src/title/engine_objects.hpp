@@ -10,7 +10,7 @@
 
 namespace bl2::title {
 
-// UE3 objects in this build's guest memory (docs/RE/engine-anchors.md): field offsets read from
+// UE3 objects in this build's guest memory (bl2-decomp docs/notes/engine-anchors.md): field offsets read from
 // UObject::GetPathName (`0x004ada80`) and UObject::ProcessEvent (`0x00592bd0`).
 namespace ue3 {
 inline constexpr std::uint32_t kObjectOuter = 0x28;

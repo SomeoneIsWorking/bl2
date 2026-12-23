@@ -6,8 +6,9 @@ or Proton, and subsystems are replaced with native code over time.
 
 ## Status
 
-Early. The build and the PE loader exist; the game does not run yet. See
-[docs/project-state.md](docs/project-state.md).
+Early. The game boots to its menus and plays its first level, with gaps; see
+[docs/project-state.md](docs/project-state.md). What we know of the game itself is in
+[bl2-decomp](https://github.com/SomeoneIsWorking/bl2-decomp), a submodule here.
 
 Planned enhancements over the original, each an addition rather than original behaviour:
 

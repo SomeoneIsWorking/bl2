@@ -15,7 +15,7 @@ namespace bl2::steam {
 
 // The Steamworks interfaces steam_api.dll hands the game, each a guest object whose vtable slots
 // are thunks named "<interface>::<method>"; slot order is the SDK's for the version the shipped
-// steam_api.dll requests (docs/RE/steam.md).
+// steam_api.dll requests (bl2-decomp docs/notes/steam.md).
 enum class Interface : std::uint8_t {
   Utils,
   Apps,

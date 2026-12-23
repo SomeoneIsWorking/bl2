@@ -21,7 +21,7 @@ project of the Windows exe is `env-assets/ghidra/openbl2.gpr` (program
 `https://github.com/SomeoneIsWorking/openbl2` is a retired from-scratch engine
 reimplementation of the same build. Its `docs/` hold reverse-engineering notes
 (boot and front-end flow, UPK and UnrealScript formats, Ghidra natives);
-`docs/prior-art.md` records what this repo takes from it.
+the decomp's `docs/prior-art.md` records what is taken from it.
 
 ## Build and run
 
@@ -39,13 +39,17 @@ Build against a dev checkout with `X86PORT_DIR=~/repo/shared/x86port` (or `SHARE
 
 ## Where things are
 
-`docs/codemap.md` (modules), `docs/project-state.md` (what works), `docs/re-frontier.md`
-(`re_frontier.py next`), `docs/RE/` (binary evidence), `docs/prior-art.md`.
-`tools/ghidra/Bl2Query.java` answers Ghidra questions headlessly:
+`docs/codemap.md` (modules), `docs/project-state.md` (what works), `docs/physics.md`,
+`docs/audio.md` and `docs/steam.md` (how our replacements work).
+
+What we know of the game itself is in the decomp, the submodule `external/bl2-decomp`
+(`git submodule update --init`): notes, symbol map, RE frontier, prior art. A finding or a new guest
+address is committed there first, and the submodule is bumped in the change that uses it. Its
+`tools/re/ghidra_scripts/Bl2Query.java` answers Ghidra questions headlessly:
 
 ```sh
 analyzeHeadless env-assets/ghidra openbl2 -process Borderlands2.exe -noanalysis -readOnly \
-  -scriptPath tools/ghidra -postScript Bl2Query.java scratch/re/out.txt batch scratch/re/queries.txt
+  -scriptPath external/bl2-decomp/tools/re/ghidra_scripts -postScript Bl2Query.java scratch/re/out.txt batch scratch/re/queries.txt
 ```
 
 - Per-operation cost metering is missing and needs building: Lucent `lucent::perf` scopes (`OperationMeter`) reporting the run-end lines of the re-harness `perf-units` skill.

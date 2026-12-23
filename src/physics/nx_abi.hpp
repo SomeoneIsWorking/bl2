@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // The PhysX 2.8.4 binary interface: structure offsets and flags, read from PhysXCore's saveToDesc
-// functions and the exe's own constructors (docs/RE/physx.md).
+// functions and the exe's own constructors (bl2-decomp config/layouts/physxcore.txt).
 namespace bl2::physics::nx {
 
 // What Borderlands2.exe reads directly in an Nx object: its vtable, then two words of its own.

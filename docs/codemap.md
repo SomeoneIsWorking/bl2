@@ -1,8 +1,9 @@
 # Codemap
 
 Where each concept lives. State is in [project-state.md](project-state.md), goals in
-[project-goals.md](project-goals.md), RE evidence in [RE/](RE/) and the ordered RE chain in
-[re-frontier.md](re-frontier.md).
+[project-goals.md](project-goals.md), RE evidence, the symbol map and the
+ordered RE chain in the decomp, [external/bl2-decomp](../external/bl2-decomp/README.md) (a submodule). How our
+replacements work: [physics](physics.md), [audio](audio.md), [Steam](steam.md).
 
 Dependency direction: `app -> control -> report -> config, image, title -> win32-guest -> x86port`; `steam`
 sits beside `title`. `lucent` (logging, config,
@@ -26,11 +27,9 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `tools/perf_blocks.py` | a `perf record` of `bl2native` charged to guest blocks through the `BL2_PERF_MAP` map | `uv run --no-project python tools/perf_blocks.py perf.data /tmp/perf-<pid>.map` |
 | `tools/place_player.py` | lists the pawns of a running `bl2native` or places the player, through its memory | `python3 tools/place_player.py PID X Y Z YAW` |
-| `tools/nx_slots.py` | PhysXCore's vtables with each slot named from the method names the DLL reports | `python3 tools/nx_slots.py PhysXCore.dll --vtable 0x29b0b0` |
 | `tools/upk.py` | the game's cooked UE3 packages: unpack, the name table, exports, `Const` values (the `WPS_*` profile setting IDs), calls and int constants in a script function (`tools/bl2/ue3_package.py`, LZO1X in `tools/bl2/lzo.py`) | `uv run --frozen python tools/upk.py WillowGame consts WPS_` |
-| `tools/profile_bin.py` | the player profile `profile.bin` decoded into its settings, named from WillowGame.upk ([RE/profile.md](RE/profile.md)) | `uv run --frozen python tools/profile_bin.py --names` |
+| `tools/profile_bin.py` | the player profile `profile.bin` decoded into its settings, named from WillowGame.upk ([profile](../external/bl2-decomp/docs/notes/profile.md)) | `uv run --frozen python tools/profile_bin.py --names` |
 | `bootstrap.py` | `./run.sh`: build `build/player` and launch | `main` |
-| `tools/ghidra/Bl2Query.java` | read-only Ghidra queries over `env-assets/ghidra/openbl2.gpr` | `analyzeHeadless … -postScript Bl2Query.java <out> <mode> …` |
 
 Shared repositories (consumed, never edited in `vendor/`): `win32-guest` (the guest Windows process:
 address space, loader, import thunks, threads, kernel objects, Win32 services), `x86port` (x86-32

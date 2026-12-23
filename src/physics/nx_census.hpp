@@ -16,7 +16,7 @@
 namespace bl2::physics {
 
 // Counts every virtual call Borderlands2.exe makes into the game's own PhysX modules, by vtable and
-// slot: the exact surface a replacement must answer (docs/RE/physx.md). Each slot of every vtable
+// slot: the exact surface a replacement must answer (bl2-decomp docs/notes/physx.md). Each slot of every vtable
 // those modules' constructors store is pointed at a host thunk that counts the call when it comes from
 // the exe, then goes on to the slot's own function. It slows PhysX, so it is for measuring calls only.
 class NxCensus final : public win32guest::process::HostExtension {

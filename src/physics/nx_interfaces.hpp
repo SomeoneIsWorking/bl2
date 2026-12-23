@@ -4,7 +4,7 @@
 
 namespace bl2::physics {
 
-// Every Nx interface the module answers. The slot counts are PhysXCore's (tools/nx_slots.py).
+// Every Nx interface the module answers. The slot counts are PhysXCore's (bl2-decomp tools/re/nx_slots.py).
 struct NxModule::Interfaces {
   NxInterface sdk;
   NxInterface scene;

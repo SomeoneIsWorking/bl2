@@ -69,7 +69,7 @@ and Windows does not either.
 
 ## Root cause
 
-Wwise in this build has two sinks: DirectSound 8 and a dummy ([audio](../RE/audio.md)). It has no
+Wwise in this build has two sinks: DirectSound 8 and a dummy ([audio](../../external/bl2-decomp/docs/notes/audio.md)). It has no
 XAudio2 sink. The `{3901CC3F-…}` class in the log is `CLSID_DirectSound8`. The port answered it
 "class not registered", so Wwise used its dummy sink, which counts buffers by the wall clock
 (`FUN_013142e0`). When the JIT's mixing fell behind real time, every frame rendered the whole

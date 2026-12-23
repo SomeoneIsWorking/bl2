@@ -13,7 +13,7 @@ import argparse
 import struct
 from pathlib import Path
 
-# docs/RE/engine-anchors.md
+# bl2-decomp docs/notes/engine-anchors.md
 NAMES = 0x01A407F4
 OBJECTS = 0x01A82BD0
 IMAGE = 0x00400000

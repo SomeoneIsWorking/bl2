@@ -1,0 +1,3 @@
+[submodule "external/bl2-decomp"]
+	path = external/bl2-decomp
+	url = https://github.com/SomeoneIsWorking/bl2-decomp

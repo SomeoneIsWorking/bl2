@@ -41,10 +41,10 @@ working on real hardware before those emulation fixes continue.
 - 2026-12-22, a level: New Game plays its intro movie at speed, two Escapes a second apart end it,
   Class Select opens, and Windshear Waste runs (270 frames in 8.0 s at load 25). Save and Quit
   writes the save and Continue returns to the level.
-- Physics: the census of the exe's PhysX calls runs ([PhysX](../RE/physx.md#run-time-census)): 73
+- Physics: the census of the exe's PhysX calls runs ([PhysX](../../external/bl2-decomp/docs/notes/physx.md#run-time-census)): 73
   slots from boot to the first level, each named from PhysXCore's own method strings.
 - 2026-12-22, physics over Jolt: `BL2_JOLT_PHYSICS=1` replaces every scene the game makes
-  ([how](../RE/physx.md#the-jolt-replacement)). On the host CPU the retail game reaches the main menu,
+  ([how](../physics.md#the-jolt-replacement)). On the host CPU the retail game reaches the main menu,
   continues into Windshear Waste, and the player walks the glacier to Claptrap's Place, where the
   Knuckle Dragger scene plays, the "My First Gun" cabinet opens and its junk flies out and falls.
   25,913 steps cost 1.392 s, 0.054 ms each with at most 14 bodies awake.
@@ -55,7 +55,7 @@ working on real hardware before those emulation fixes continue.
   the menu, at about 7 fps on a loaded machine; its quit was not seen through. Not shown yet:
   vehicles.
 - 2026-12-22, cost against retail PhysX, host CPU, same route and scripted play
-  ([numbers](../RE/physx.md#cost-against-retail-physx)): Jolt takes under half of PhysX's
+  ([numbers](../physics.md#cost-against-retail-physx)): Jolt takes under half of PhysX's
   instructions standing still and a fifth to a third in the busiest second of ragdolls. PhysX
   itself peaks at 4% and 10% of what the game executes in its two runs, so no frame-rate gain is
   claimed.

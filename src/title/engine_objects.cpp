@@ -6,9 +6,9 @@
 namespace bl2::title {
 namespace {
 
-// GNames, the TArray<FNameEntry*> (docs/RE/engine-anchors.md); its data pointer comes first.
+// GNames, the TArray<FNameEntry*> (bl2-decomp docs/notes/engine-anchors.md); its data pointer comes first.
 constexpr std::uint32_t kNames = 0x01a407f4;
-// GObjects, the TArray<UObject*> (docs/RE/engine-anchors.md): data pointer, then count.
+// GObjects, the TArray<UObject*> (bl2-decomp docs/notes/engine-anchors.md): data pointer, then count.
 constexpr std::uint32_t kObjects = 0x01a82bd0;
 // FNameEntry's ANSI text follows its flags, index and hash link.
 constexpr std::uint32_t kNameEntryText = 0x10;

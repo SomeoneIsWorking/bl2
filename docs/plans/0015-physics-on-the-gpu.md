@@ -14,9 +14,9 @@ not wanted: others have already done that with good performance.
 ## Where things stand
 
 `BL2_JOLT_PHYSICS=1` runs the game's rigid bodies and ragdolls over Jolt on the CPU
-([how](../RE/physx.md#the-jolt-replacement)). Fluid particles run
-[on the GPU](../RE/physx.md#particles-on-the-gpu), on any vendor's, and so does
-[cloth](../RE/physx.md#cloth-on-the-gpu). Soft bodies are not simulated.
+([how](../physics.md#the-jolt-replacement)). Fluid particles run
+[on the GPU](../physics.md#particles-on-the-gpu), on any vendor's, and so does
+[cloth](../physics.md#cloth-on-the-gpu). Soft bodies are not simulated.
 
 Rigid bodies and ragdolls stay in Jolt on the CPU, decided 2026-12-22 (the user left the choice open).
 The original divides the work the same way: its GPU gets the particles and cloth. In a quiet level with at
@@ -38,10 +38,10 @@ single frame of 421 ms in the physics, cause not found; the other's longest was 
 ## Steps
 
 1. Find what the game asks for with PhysX effects on High. Done for fluids, 2026-12-22
-   ([interface](../RE/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
+   ([interface](../../external/bl2-decomp/docs/notes/physx.md#effects-on-high)): a bullet on the ice in Claptrap's Place throws a
    burst of chips, so a test scene is one shot away. Cloth is read too
-   ([interface](../RE/physx.md#the-cloth-interface)); force fields as well
-   ([interface](../RE/physx.md#force-fields)).
+   ([interface](../../external/bl2-decomp/docs/notes/physx.md#the-cloth-interface)); force fields as well
+   ([interface](../../external/bl2-decomp/docs/notes/physx.md#force-fields)).
 2. Fluid particles on the GPU, colliding with the level, drawn by the game. Done 2026-12-22: the ice chips in
    Claptrap's Place, beside the original's, on an RX 6700 XT, at an eighth of the original's CPU work; and
    blood, whose particles act on each other, in the first bullymong fight: it runs over the snow, pools

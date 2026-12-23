@@ -47,7 +47,7 @@ Read from WillowGame.upk with `tools/upk.py` and from the exe with Ghidra; no ru
 - New Game is `WillowGameInfo.StartNewGame`. It calls `ClientPlayIntroMovie` on each player
   controller and then opens the level, so the level loads while the movie plays.
 - `WillowPlayerController.ClientPlayIntroMovie` calls `SetLoadingMovieSkipEnabled(false)` and reads
-  profile setting 106 (`WPS_IntroMovieViewed`, [RE/profile.md](../RE/profile.md)). It sets 106 to 1 and
+  profile setting 106 (`WPS_IntroMovieViewed`, [profile](../../external/bl2-decomp/docs/notes/profile.md)). It sets 106 to 1 and
   asks for a profile write. Then it starts the movie as a loading movie (`WillowShowLoadingMovie`) and
   calls `ClientPlayBinkMovie(IntroMovieName, bStreamed, bLooping, bForceNoSkip)`. `bForceNoSkip` is a
   local set from the setting being 0 (the token scan shows `local = (setting == 0)`). Under it are
