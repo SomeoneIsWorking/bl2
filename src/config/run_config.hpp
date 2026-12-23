@@ -37,7 +37,7 @@ struct RunConfig {
   // The game decides which movies a key skips, without the port's override (`BL2_RETAIL_MOVIES`): the
   // retail behaviour, for comparison.
   bool retail_movies = false;
-  // No key ends an in-engine scene, as in the game (`BL2_RETAIL_SCENES`).
+  // No key ends an in-engine scene or cuts a spoken line short, as in the game (`BL2_RETAIL_SCENES`).
   bool retail_scenes = false;
   // Bink's DirectSoundCreate fails as on a host without a sound device, so movies play silent while
   // the game's own sound plays (`BL2_SILENT_MOVIES`): the cost of movie sound is measured against it.

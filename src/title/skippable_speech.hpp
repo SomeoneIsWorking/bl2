@@ -1,0 +1,20 @@
+#pragma once
+
+#include "win32guest/process/guest_overrides.hpp"
+#include "win32guest/process/host_event_filter.hpp"
+
+#include <memory>
+
+namespace bl2::title {
+
+// While Backspace, or both of the gamepad's sticks, is held down, every line being spoken is cut short, so the player
+// need not wait for whoever speaks before the mission goes on (plan 0020; bl2-decomp docs/notes/scenes.md). Only the
+// sound is stopped: the game takes that as the line's own end and does what follows it. The game sees the keys as well.
+struct SkippableSpeech {
+  win32guest::process::GuestOverride tick;
+  std::unique_ptr<win32guest::process::HostEventFilter> keys;
+};
+// Requires the retail build (require_retail_build).
+SkippableSpeech skippable_speech();
+
+} // namespace bl2::title

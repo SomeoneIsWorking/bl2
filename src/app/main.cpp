@@ -16,6 +16,7 @@
 #include "title/movie_overrides.hpp"
 #include "title/retail_build.hpp"
 #include "title/skippable_scenes.hpp"
+#include "title/skippable_speech.hpp"
 #include "title/startup_overrides.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
@@ -111,6 +112,9 @@ int run(std::span<char *const> arguments) {
       bl2::title::SkippableScenes scenes = bl2::title::skippable_scenes();
       options.overrides.push_back(std::move(scenes.step));
       options.host_event_filters.push_back(std::move(scenes.keys));
+      bl2::title::SkippableSpeech speech = bl2::title::skippable_speech();
+      options.overrides.push_back(std::move(speech.tick));
+      options.host_event_filters.push_back(std::move(speech.keys));
     }
     if (!config.retail_press_start) {
       options.overrides.push_back(bl2::title::startup_without_press_start_override());
