@@ -10,7 +10,8 @@ wait on DLC checks (S007), and physics that runs well without an NVIDIA GPU (S00
 ## Decomp
 
 [bl2-decomp](https://github.com/SomeoneIsWorking/bl2-decomp), ours, pinned at `external/bl2-decomp`: the
-symbol map, the RE notes and the RE frontier of this exact build.
+symbol map, the RE notes and the RE frontier of this exact build. The port still writes its guest addresses by hand
+([0016](plans/0016-addresses-from-the-decomp-symbol-map.md)).
 
 ## Current focus
 
