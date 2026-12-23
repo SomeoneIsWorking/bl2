@@ -486,8 +486,15 @@ Wall time was not comparable: the runs gave 3.5 to 13.5 frames a second with the
 pairs of runs gave 218.0 and 213.9 M a frame without it, 215.1 and 210.5 M with it, 1.5%, and the level's
 frame showed no gain. It is not worth its 250 lines.
 
+## The level load alone (2026-12-23)
+
+Continue into Glacial_P on the JIT, one run, screenshots about every second, machine load 15 to 20: the loading
+screen ends 16 s after the key press and the level is playable at 20 s. It took 3.5 to 4 minutes behind the
+movie on 2026-12-15. In a profiled run the game thread did most of the guest's work in the first ten seconds
+(36 G instructions), and DXVK's shader threads another 42 G.
+
 ## To do
 
 The movie needs 30 frames a second. Measure its wall time on a quiet machine before more code generation:
 the next causes are each a few percent. The game thread's turns under the one-thread rule (10 to 13% of wall
-time) are the other limit. The level load behind the movie has not been profiled.
+time) are the other limit. The level load behind the movie, which shares the guest lock with the decoder, is still to be timed.
