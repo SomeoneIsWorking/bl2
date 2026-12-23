@@ -12,6 +12,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -52,11 +53,16 @@ public:
     }
     win32guest::memory::AddressSpace &memory = process.memory();
     const std::uint32_t input = call.cpu().reg[kX86pEcx];
-    const float zoom = std::bit_cast<float>(call.arg(1)) / std::bit_cast<float>(call.arg(2));
+    const float view = std::bit_cast<float>(call.arg(1));
+    const float hip_view = std::bit_cast<float>(call.arg(2));
+    const float zoom = view / hip_view;
     const std::array<std::uint32_t, 2> sensitivities = {input + exe::WillowPlayerInput_controllerSensitivityX,
                                                         input + exe::WillowPlayerInput_controllerSensitivityY};
     const std::array<float, 2> set = {load(memory, sensitivities[0]), load(memory, sensitivities[1])};
-    const float stick = zoom * static_cast<float>(settings_.choices().scope_sensitivity) / kEvenSensitivity;
+    // PlayerInput then slows the turn by this for a narrow view, on top of the zoom.
+    const float slowed_later = std::sqrt(std::log(view) / std::log(hip_view));
+    const float stick =
+        zoom / slowed_later * static_cast<float>(settings_.choices().scope_sensitivity) / kEvenSensitivity;
     store(memory, sensitivities[0], set[0] * stick);
     store(memory, sensitivities[1], set[1] * stick);
     const std::array<std::uint32_t, 4> arguments = {call.arg(0), call.arg(1), call.arg(2), 0};

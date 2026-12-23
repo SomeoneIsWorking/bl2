@@ -43,4 +43,14 @@ holding the stick, degrees a second:
 
 The slider, moved from the pause menu (JIT, stick at the edge, the same sights): 751 at 10, 383 at 5.
 
-Left: a sniper rifle's scope, which takes the same path with a narrower view; and the user's own hands on it.
+Down a level 30 Dahl sniper rifle's scope (18.85 of the hip's 70 degrees), JIT, slider at 5:
+
+| stick | hip | scoped, retail | scoped, mod |
+|---|---|---|---|
+| at the edge | 578 to 591 | 24 | 149 |
+| 60 % | 71 to 72 | 12 | 18 |
+
+The mod now also undoes the slowdown `PlayerInput` puts on a narrow view after the look axes; without that the same
+scope turned at 123. The pistol figures above are from before that.
+
+Left: the user's own hands on it.
