@@ -15,6 +15,7 @@
 #include "title/movie_overrides.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
+#include "title/quality_level.hpp"
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
 #include "title/script_events.hpp"
@@ -156,6 +157,10 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
+    if (!config.retail_quality) {
+      options.overrides.push_back(
+          bl2::title::top_quality_override(config.guest_profile / bl2::title::kEngineSettingsRelativePath));
+    }
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;
     if (config.nx_census) {

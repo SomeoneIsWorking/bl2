@@ -31,4 +31,8 @@ Each is an option, compared in still pictures of the same place for the player t
 2026-12-23, step 1: an Outlines slider on the Video options page, 10 (the default, the game's own) to 0 (none), at once and kept
 (`title::outline_strength_override`). The outline is the engine's edge-detection post-process, and the slider scales its four filter
 coefficients. Seen in Windshear Waste at 10, 6, 3 and 0: at 0 no line is left around things, and the black scratches and
-seams that stay are painted into the textures. The player judges the frames before step 2.
+seams that stay are painted into the textures.
+
+The player's judgement: hardly any difference between the four, so the outline is a small part of the drawn look. The default stays at
+10 and step 2, the lighting, is what has to change the picture. The 10 and 6 frames were also taken before the weapon's sharp textures
+had streamed in: comparison frames wait until the textures are in, and are taken from the same moment.

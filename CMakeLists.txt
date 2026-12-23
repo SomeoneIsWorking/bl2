@@ -149,6 +149,7 @@ add_executable(bl2native
   src/title/option_rows.cpp
   src/title/frame_rates.cpp
   src/title/outline_strength.cpp
+  src/title/quality_level.cpp
   src/title/quiet_menus.cpp
   src/title/script_events.cpp
   src/title/skippable_scenes.cpp
