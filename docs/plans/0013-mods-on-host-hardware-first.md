@@ -21,7 +21,7 @@ working on real hardware before those emulation fixes continue.
   S009 does. Only execution changes: guest code runs as host instructions, not through the JIT.
   No Proton or Wine.
 - Each mod has one implementation, shared by both hosts: the same code that x86port's overrides
-  call (`bl2::title::startup_without_press_start_override` on `UObject::ProcessEvent`
+  call (`bl2::title::startup_without_press_start_override` on `UObject_RunFunction`
   `0x00592bd0`, the DLC install mode, the PhysX replacement on Jolt) is reached here through hooks
   on the same addresses in the natively running exe. No second copy for the host route.
 - Boot to menu: `-nostartupmovies` and `BeginStartupProcess()` called once the title screen raises
@@ -35,7 +35,7 @@ working on real hardware before those emulation fixes continue.
 - 2026-12-22, boot to menu: `BL2_HOST_CPU=1` runs the game's code on the host processor
   (win32-guest's `Execution::kHostCpu`, f7b840a). Hidden, with no key pressed, the retail game reaches
   the main menu, Options and the Quit dialog draw, and Quit ends with the run-end report:
-  `UObject::ProcessEvent`'s override, the same code the JIT calls, ran 64,364 times. The menu
+  `UObject_RunFunction`'s override, the same code the JIT calls, ran 64,364 times. The menu
   presented 231 frames in 5.0 s with the machine at load 35. The JIT boot on the same build still
   reaches the menu and quits. Not yet judged on screen by the user.
 - 2026-12-22, a level: New Game plays its intro movie at speed, two Escapes a second apart end it,

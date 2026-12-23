@@ -23,7 +23,7 @@ namespace {
 
 class PressStartSkip {
 public:
-  // UObject_ProcessEvent(function, parameters, result), __thiscall.
+  // UObject_RunFunction(function, parameters, result), __thiscall.
   void process_event(win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
     win32guest::memory::AddressSpace &memory = process.memory();
     const X86pCpu &cpu = call.cpu();
@@ -40,7 +40,7 @@ public:
       step_ = Step::kDone;
       begin_startup(process, call.thread_id());
     }
-    continue_past_frame_setup(call, process, exe::UObject_ProcessEvent);
+    continue_past_frame_setup(call, process, exe::UObject_RunFunction);
   }
 
 private:
@@ -69,13 +69,14 @@ private:
     if (function == 0) {
       throw std::runtime_error("the title screen's class declares no BeginStartupProcess");
     }
-    std::array<std::uint8_t, 2> parms_size{};
-    if (!memory.read(function + exe::UFunction_parmsSize, parms_size) || parms_size != std::array<std::uint8_t, 2>{}) {
+    std::array<std::uint8_t, 2> parameters_size{};
+    if (!memory.read(function + exe::UFunction_parametersSize, parameters_size) ||
+        parameters_size != std::array<std::uint8_t, 2>{}) {
       throw std::runtime_error("BeginStartupProcess takes parameters");
     }
     lucent::info("title", "the title screen is ready; BeginStartupProcess runs without a key press");
     const std::array<std::uint32_t, 3> arguments = {function, 0, 0};
-    static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_ProcessEvent, movie_, arguments));
+    static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_RunFunction, movie_, arguments));
   }
 
   Step step_ = Step::kWaitForTitle;
@@ -90,8 +91,8 @@ private:
 win32guest::process::GuestOverride startup_without_press_start_override() {
   auto skip = std::make_shared<PressStartSkip>();
   return {.module = "Borderlands2.exe",
-          .address = exe::UObject_ProcessEvent,
-          .name = "UObject::ProcessEvent",
+          .address = exe::UObject_RunFunction,
+          .name = "UObject_RunFunction",
           .handler =
               [skip](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
                 skip->process_event(call, process);

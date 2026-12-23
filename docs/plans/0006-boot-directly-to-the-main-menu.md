@@ -21,14 +21,14 @@ it.
    `<Registry:GoStraightToMainMenu>`, set only on return from a game, and skips the startup steps
    with it, DLC search included. The port is to call `BeginStartupProcess()` itself once the title
    screen is ready (`extBeginWait`), as the community "Quick Startup" mod does; that needs UE3's
-   script-call entry (`UObject::ProcessEvent`) and the function located in the exe. (openbl2
+   script-call entry (`UObject_RunFunction`) and the function located in the exe. (openbl2
    `docs/frontend-flow.md`, `docs/menu-boot-spine.md`.)
 
 ## Progress
 
-- Step 2 shown: an override of `UObject::ProcessEvent` (`0x00592bd0`) sees the title screen raise
+- Step 2 shown: an override of `UObject_RunFunction` (`0x00592bd0`) sees the title screen raise
   `extBeginWait` and, once that event returns, calls the movie's own `BeginStartupProcess()` through
-  ProcessEvent (`bl2::title::startup_without_press_start_override`; `BL2_RETAIL_PRESS_START` turns it
+  UObject_RunFunction (`bl2::title::startup_without_press_start_override`; `BL2_RETAIL_PRESS_START` turns it
   off). With no key pressed the main menu shows about 75 s after launch (about 56 s on the later JIT,
   kernel and file-path work) and works (S005). Left: the
   title screen and its loading frame still show from about 45 s until the startup steps finish.

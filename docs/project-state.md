@@ -178,7 +178,7 @@ now plays through Wwise's DirectSound sink (S012): Wwise has no XAudio2 sink ([a
   ready; BeginStartupProcess runs without a key press` 49 s after launch and `/screenshot` shows the
   main menu at 75 s. Down to OPTIONS and Enter opens Gameplay, Audio, Video and Keyboard/Mouse;
   Escape returns; EXTRAS opens SHiFT, Credits and Player Loyalty Rewards; QUIT and Yes end the
-  process with exit code 0, the run-end report counting 36,049 `UObject::ProcessEvent` calls through
+  process with exit code 0, the run-end report counting 36,049 `UObject_RunFunction` calls through
   the override (`scratch/lock/menu_walk.sh`, `menu_quit.sh`).
 - S005: on win32-guest 629391b, QUIT and Yes reach the run-end report 3.4 s later, not 26 s: Sleep
   is a wait process exit ends (the game's keep-awake thread sleeps 50 s between inputs, `0x007aa030`),
