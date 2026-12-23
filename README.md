@@ -17,6 +17,7 @@ Planned enhancements over the original, each an addition rather than original be
 - a right stick that keeps up while a scope is up, with its own sensitivity slider (done);
 - character introductions and other in-engine scenes that Escape, Space or the gamepad's A skips, and waits for Claptrap
   cut short by holding Backspace or both sticks in (done; tried in the first level so far);
+- an "I don't think Claptrap is funny" option that ends his lines at once and doubles his pace (done);
 - physics that runs well without an NVIDIA GPU (PhysX 2.8.4 replaced behind its own API).
 
 ## Setup

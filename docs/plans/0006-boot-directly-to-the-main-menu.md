@@ -28,7 +28,7 @@ it.
 
 - Step 2 shown: an override of `UObject_RunFunction` (`0x00592bd0`) sees the title screen raise
   `extBeginWait` and, once that event returns, calls the movie's own `BeginStartupProcess()` through
-  UObject_RunFunction (`bl2::title::startup_without_press_start_override`; `BL2_RETAIL_PRESS_START` turns it
+  UObject_RunFunction (`bl2::title::startup_without_press_start`; `BL2_RETAIL_PRESS_START` turns it
   off). With no key pressed the main menu shows about 75 s after launch (about 56 s on the later JIT,
   kernel and file-path work) and works (S005). Left: the
   title screen and its loading frame still show from about 45 s until the startup steps finish.

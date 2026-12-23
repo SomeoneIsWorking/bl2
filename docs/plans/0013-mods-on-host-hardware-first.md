@@ -21,7 +21,7 @@ working on real hardware before those emulation fixes continue.
   S009 does. Only execution changes: guest code runs as host instructions, not through the JIT.
   No Proton or Wine.
 - Each mod has one implementation, shared by both hosts: the same code that x86port's overrides
-  call (`bl2::title::startup_without_press_start_override` on `UObject_RunFunction`
+  call (`bl2::title::startup_without_press_start` on `UObject_RunFunction`
   `0x00592bd0`, the DLC install mode, the PhysX replacement on Jolt) is reached here through hooks
   on the same addresses in the natively running exe. No second copy for the host route.
 - Boot to menu: `-nostartupmovies` and `BeginStartupProcess()` called once the title screen raises

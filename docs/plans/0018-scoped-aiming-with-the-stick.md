@@ -25,7 +25,7 @@ Acceleration and the sensitivity settings count as they do from the hip, and the
 `BL2_RETAIL_SCOPED_STICK=1` gives the game's own rate.
 
 The game's own controller page has a SCOPE SENSITIVITY slider under SENSITIVITY Y, 1 to 10
-(`title::controller_options`). It scales the zoomed rate alone: 5 is the rate above, 10 twice it. It applies at once
+(`title::option_rows`). It scales the zoomed rate alone: 5 is the rate above, 10 twice it. It applies at once
 and is kept in the port's `settings.json`.
 
 Known limit: while buttons are being swapped the page puts its cursor on row 7, a wrong row in retail too

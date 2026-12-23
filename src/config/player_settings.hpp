@@ -8,7 +8,8 @@ namespace bl2::config {
 struct PlayerChoices {
   int picture_height = 0; // 720 for 720p and so on; 0 follows the display
   bool full_screen = true;
-  int scope_sensitivity = 5; // 1 to 10; 5 turns at the hip's speed across the screen
+  int scope_sensitivity = 5;          // 1 to 10; 5 turns at the hip's speed across the screen
+  bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
 
   bool operator==(const PlayerChoices &) const = default;
 };

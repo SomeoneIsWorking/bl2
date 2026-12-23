@@ -27,7 +27,14 @@ constexpr std::array kNumbers{
     NumberMember{"picture_height", &PlayerChoices::picture_height, 0, 16384},
     NumberMember{"scope_sensitivity", &PlayerChoices::scope_sensitivity, 1, 10},
 };
-constexpr const char *kFullScreen = "full_screen";
+struct SwitchMember {
+  const char *name;
+  bool PlayerChoices::*value;
+};
+constexpr std::array kSwitches{
+    SwitchMember{"full_screen", &PlayerChoices::full_screen},
+    SwitchMember{"claptrap_is_not_funny", &PlayerChoices::claptrap_is_not_funny},
+};
 
 } // namespace
 
@@ -50,9 +57,11 @@ PlayerSettings::PlayerSettings(std::filesystem::path file) : file_(std::move(fil
       choices_.*member.value = static_cast<int>(*number);
     }
   }
-  if (const lucent::json::Value *const found = parsed->find(kFullScreen);
-      found != nullptr && found->boolean() != nullptr) {
-    choices_.full_screen = *found->boolean();
+  for (const SwitchMember &member : kSwitches) {
+    const lucent::json::Value *const found = parsed->find(member.name);
+    if (found != nullptr && found->boolean() != nullptr) {
+      choices_.*member.value = *found->boolean();
+    }
   }
 }
 
@@ -61,11 +70,17 @@ void PlayerSettings::choose(const PlayerChoices &choices) {
     return;
   }
   choices_ = choices;
-  std::string text = "{\n";
+  std::string text;
+  const auto add = [&text](const char *name, const auto value) {
+    text += std::format("{}  \"{}\": {}", text.empty() ? "{\n" : ",\n", name, value);
+  };
   for (const NumberMember &member : kNumbers) {
-    text += std::format("  \"{}\": {},\n", member.name, choices_.*member.value);
+    add(member.name, choices_.*member.value);
   }
-  text += std::format("  \"{}\": {}\n}}\n", kFullScreen, choices_.full_screen);
+  for (const SwitchMember &member : kSwitches) {
+    add(member.name, choices_.*member.value);
+  }
+  text += "\n}\n";
   if (std::string error; !lucent::platform::write_file_atomically(file_, text, error)) {
     lucent::warn("settings", "{} is not saved: {}", file_.string(), error);
   }

@@ -1,0 +1,24 @@
+#pragma once
+
+#include "config/player_settings.hpp"
+#include "title/script_events.hpp"
+
+#include "win32guest/process/guest_overrides.hpp"
+
+#include <vector>
+
+namespace bl2::title {
+
+// The rows the port adds to the game's options pages (bl2-decomp docs/notes/options-menu.md). Their values live in
+// `settings`, which outlives the process.
+struct OptionRowChoice {
+  bool scope_sensitivity = true; // a slider on the controller page, under SENSITIVITY Y (plan 0018)
+  bool claptrap = true;          // I DON'T THINK CLAPTRAP IS FUNNY on the gameplay page (plan 0021)
+};
+struct OptionRows {
+  std::vector<win32guest::process::GuestOverride> overrides;
+  ScriptEventListener listener;
+};
+OptionRows option_rows(config::PlayerSettings &settings, OptionRowChoice shown);
+
+} // namespace bl2::title

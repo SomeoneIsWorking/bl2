@@ -1,7 +1,6 @@
 #include "title/startup_overrides.hpp"
 
 #include "title/engine_objects.hpp"
-#include "title/guest_frame.hpp"
 
 #include "win32guest/process/guest_thread.hpp"
 #include "win32guest/process/process.hpp"
@@ -40,7 +39,6 @@ public:
       step_ = Step::kDone;
       begin_startup(process, call.thread_id());
     }
-    continue_past_frame_setup(call, process, exe::UObject_RunFunction);
   }
 
 private:
@@ -88,16 +86,11 @@ private:
 
 } // namespace
 
-win32guest::process::GuestOverride startup_without_press_start_override() {
-  auto skip = std::make_shared<PressStartSkip>();
-  return {.module = "Borderlands2.exe",
-          .address = exe::UObject_RunFunction,
-          .name = "UObject_RunFunction",
-          .handler =
-              [skip](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
-                skip->process_event(call, process);
-              },
-          .stdcall_arguments = 0};
+ScriptEventListener startup_without_press_start() {
+  return [skip = std::make_shared<PressStartSkip>()](win32guest::abi::GuestCall &call,
+                                                     win32guest::process::Process &process) {
+    skip->process_event(call, process);
+  };
 }
 
 } // namespace bl2::title

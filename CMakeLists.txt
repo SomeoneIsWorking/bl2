@@ -138,7 +138,6 @@ add_executable(bl2native
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
   src/title/call_trace.cpp
-  src/title/controller_options.cpp
   src/title/display_modes.cpp
   src/title/display_overrides.cpp
   src/title/dlc_installation.cpp
@@ -147,6 +146,8 @@ add_executable(bl2native
   src/title/guest_frame.cpp
   src/title/input_overrides.cpp
   src/title/movie_overrides.cpp
+  src/title/option_rows.cpp
+  src/title/script_events.cpp
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
   src/title/startup_overrides.cpp

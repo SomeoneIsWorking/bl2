@@ -8,13 +8,14 @@
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
 #include "title/call_trace.hpp"
-#include "title/controller_options.hpp"
 #include "title/display_modes.hpp"
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
 #include "title/movie_overrides.hpp"
+#include "title/option_rows.hpp"
 #include "title/retail_build.hpp"
+#include "title/script_events.hpp"
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
 #include "title/startup_overrides.hpp"
@@ -112,16 +113,20 @@ int run(std::span<char *const> arguments) {
       bl2::title::SkippableScenes scenes = bl2::title::skippable_scenes();
       options.overrides.push_back(std::move(scenes.step));
       options.host_event_filters.push_back(std::move(scenes.keys));
-      bl2::title::SkippableSpeech speech = bl2::title::skippable_speech();
+      bl2::title::SkippableSpeech speech = bl2::title::skippable_speech(settings);
       options.overrides.push_back(std::move(speech.tick));
       options.host_event_filters.push_back(std::move(speech.keys));
     }
+    bl2::title::OptionRows rows = bl2::title::option_rows(
+        settings, {.scope_sensitivity = !config.retail_scoped_stick, .claptrap = !config.retail_scenes});
+    std::ranges::move(rows.overrides, std::back_inserter(options.overrides));
+    std::vector<bl2::title::ScriptEventListener> listeners = {std::move(rows.listener)};
     if (!config.retail_press_start) {
-      options.overrides.push_back(bl2::title::startup_without_press_start_override());
+      listeners.push_back(bl2::title::startup_without_press_start());
     }
+    options.overrides.push_back(bl2::title::script_events_override(std::move(listeners)));
     if (!config.retail_scoped_stick) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
-      std::ranges::move(bl2::title::scope_sensitivity_slider(settings), std::back_inserter(options.overrides));
     }
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;
