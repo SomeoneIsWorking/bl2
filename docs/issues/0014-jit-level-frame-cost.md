@@ -129,10 +129,25 @@ win32-guest 07da9b3 gives a hidden run none.
 The mixer keeps up with real time (46.9), without a gap. In busier runs before (load 7 to 19) eaf4f9e gave 29.0,
 39.2 and 48.9 with 17, 18 and 0 gaps, and af734c0 35.9 and 48.7 with 4 and 1; single gaps lasted up to 4 s.
 Paging is ruled out for the gaps traced: the game had no major fault in any. In the longest (1.8 s) it used a tenth
-of a core while the disk was busy, which points at a guest thread waiting for a file with the guest lock held.
-That is not shown.
+of a core while the disk was busy, and the next section has the cause.
+
+## What the gaps were (2026-12-23)
+
+The threads in uninterruptible sleep were sampled every 20 ms with their system call and file, while a helper
+pushed the game's files out of the page cache each second. Three causes:
+
+- **ReadFile held the guest lock while it waited for the disk.** With the trace's log in memory, all 5 gaps of
+  three runs (120 to 310 ms) had the game's file thread in a read of `Audio_Streaming.pck` or a texture file.
+  Fixed: win32-guest reads with the lock released. No gap since had such a read alone. A level load is no slower:
+  12.0, 5.3 and 5.3 s against 37.9, 7.1 and 5.6 s, in turn.
+- **The measurement itself.** `BL2_TRACE_CALLS` writes a line a buffer from the mixer's thread, and the log's disk
+  was busy. The gaps counted before this section include those. Put `LUCENT_LOG_FILE` on a tmpfs for this.
+- **The machine short of memory.** In two later runs (72 and 42 gaps, up to 6.8 s) every kind of thread, the
+  game's and DXVK's, waited in page faults. That is the machine's, not the port's.
+
+Tried and dropped: answering cached reads under the lock with `RWF_NOWAIT`. It starts read-ahead and then waits for
+room in the disk's queue (gaps of 453 and 87 ms).
 
 ## Next
 
-- Whether a file read holds the guest lock while it waits for the disk.
 - The code the JIT emits in general: no single loop is worth a form of its own any more.
