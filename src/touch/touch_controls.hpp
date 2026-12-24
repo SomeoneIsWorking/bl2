@@ -1,16 +1,27 @@
 #pragma once
 
+#include "config/player_settings.hpp"
+#include "title/play_state.hpp"
 #include "touch/frame_painter.hpp"
+#include "touch/menu_touch.hpp"
 
 #include "win32guest/d3d9/frame_overlay.hpp"
+#include "win32guest/memory/address_space.hpp"
 #include "win32guest/process/host_event_filter.hpp"
+#include "win32guest/user/desktop.hpp"
 
+#include <SDL3/SDL_touch.h>
 #include <touch_ui/touch_ui.h>
 
-#include <functional>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace bl2::touch {
 
@@ -19,11 +30,15 @@ namespace bl2::touch {
 // buttons of their own. While a gamepad of the player's is plugged in they step aside.
 class TouchControls final : public win32guest::d3d9::FrameOverlay {
 public:
-  TouchControls();
+  explicit TouchControls(const config::PlayerSettings &settings);
 
-  // Asked before each frame, on the thread that draws it, whether a menu is open; set before the game runs.
-  void watch_menus(std::function<bool()> in_menu) {
-    in_menu_ = std::move(in_menu);
+  // The game's memory, which tells what is shown; set before the game runs.
+  void watch(const win32guest::memory::AddressSpace &memory) {
+    memory_ = &memory;
+  }
+  // Whether the player plays by touch: no gamepad but ours is connected. Any thread may ask.
+  [[nodiscard]] bool touching() const {
+    return touching_;
   }
 
   // From the game's drawing thread.
@@ -31,22 +46,69 @@ public:
   void device_resets() override;
 
   // On the main thread; true when the event is not for the game.
-  bool take(const SDL_Event &event);
+  bool take(const win32guest::user::Desktop &desktop, const SDL_Event &event);
 
 private:
+  using Clock = std::chrono::steady_clock;
+
+  void take_finger(const win32guest::user::Desktop &desktop, const SDL_Event &event);
+  // A control's touch and its release.
+  void touched(std::uint32_t action, bool down);
+  void release_late(Clock::time_point now);
+  void press(std::uint32_t action, bool down);
+  // What the controls do of themselves, before each frame.
+  void play(const win32guest::memory::AddressSpace &memory);
+  void keep_running(Clock::time_point now);
+  void fire_at_enemies(Clock::time_point now, bool on_enemy);
+  // Whether a finger at `at`, in output pixels, is on a control that is shown.
+  [[nodiscard]] bool on_control(touch_ui::Point at) const;
+  // With few buttons a tap beside them does something too. True when the finger is not to turn the view.
+  bool take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point at);
+  // The game's stick; pushed all the way forward it also runs.
+  void push_stick(touch_ui::Point deflection);
   // The part of a window clear of cutouts and rounded corners, as fractions of it.
   void measure(SDL_Window *window);
   // True when the event is held back until our own pad has left the first place to it.
   bool pad_arrived(const SDL_Event &event);
   void pad_left();
 
+  const config::PlayerSettings &settings_;
+  const win32guest::memory::AddressSpace *memory_ = nullptr;
+  std::atomic<bool> touching_ = false;
+
   std::mutex mutex_; // the two threads share all below
   touch_ui::Controls controls_;
+  MenuTouch menu_touch_;
   std::unique_ptr<FramePainter> painter_;
   touch_ui::Rect safe_{.left = 0, .top = 0, .right = 1, .bottom = 1};
   touch_ui::Geometry geometry_;
-  std::function<bool()> in_menu_;
-  bool menu_ = true;
+  title::Shown shown_ = title::Shown::kNothing;
+  bool simple_ = false; // few buttons, and taps do the rest
+  std::uint32_t unavailable_ = 0;
+  title::Crosshair crosshair_;
+  title::Chances chances_;
+  enum class TapPlace : std::uint8_t { kView, kAmmo, kMap };
+  struct Tap {
+    SDL_FingerID finger = 0;
+    touch_ui::Point at;
+    Clock::time_point since;
+    TapPlace on = TapPlace::kView;
+  };
+  std::optional<Tap> tap_;
+  struct Release {
+    std::uint32_t action = 0;
+    Clock::time_point due;
+  };
+  std::vector<Release> late_releases_;
+  std::array<Clock::time_point, 32> pressed_since_; // by the action's bit
+  bool firing_ = false;                             // by a finger, as is the next
+  bool aiming_ = false;
+  bool auto_firing_ = false;
+  bool running_ = false; // the stick asks for it
+  bool run_down_ = false;
+  Clock::time_point run_since_;
+  Clock::time_point enemy_since_;
+  Clock::time_point enemy_seen_;
   bool started_ = false; // main thread only, as is the next
   bool own_pad_ = false;
 };

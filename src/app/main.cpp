@@ -1,3 +1,4 @@
+#include "app/first_picture.hpp"
 #include "config/player_settings.hpp"
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
@@ -13,11 +14,12 @@
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
 #include "title/memory_statistics.hpp"
+#include "title/movie_backdrops.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/native/native_code.hpp"
-#include "title/open_menu.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
+#include "title/play_state.hpp"
 #include "title/quality_level.hpp"
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
@@ -116,10 +118,22 @@ int run(std::span<char *const> arguments) {
     win32guest::d3d9::FrameCapture &frames = bridge->frames();
     std::shared_ptr<bl2::touch::TouchControls> touch;
     if (config.touch_controls) {
-      touch = std::make_shared<bl2::touch::TouchControls>();
+      touch = std::make_shared<bl2::touch::TouchControls>(settings);
       options.host_event_filters.push_back(bl2::touch::events_for(touch));
       bridge->set_overlay(touch);
+      options.overrides.push_back(bl2::title::menus_by_touch_override([touch] {
+        return touch->touching();
+      }));
     }
+#if defined(__ANDROID__)
+    // The app shows its start screen until then.
+    bridge->set_overlay(std::make_shared<bl2::app::FirstPicture>(
+        [] {
+          constexpr Uint32 kGameShows = 0x8001; // GameActivity.COMMAND_GAME_SHOWS
+          SDL_SendAndroidMessage(kGameShows, 0);
+        },
+        touch));
+#endif
     options.extensions.push_back(std::move(bridge));
     auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
     bl2::report::BugReports &reports = *bug_reports;
@@ -171,12 +185,20 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(std::move(speech.tick));
       options.host_event_filters.push_back(std::move(speech.keys));
     }
-    bl2::title::OptionRows rows = bl2::title::option_rows(
-        settings, {.scope_sensitivity = !config.retail_scoped_stick, .claptrap = !config.retail_scenes});
+    bl2::title::OptionRows rows = bl2::title::option_rows(settings,
+                                                          {.scope_sensitivity = !config.retail_scoped_stick,
+                                                           .claptrap = !config.retail_scenes,
+                                                           .toggles = !config.touch_controls,
+                                                           .touch_buttons = config.touch_controls});
     std::ranges::move(rows.overrides, std::back_inserter(options.overrides));
     std::vector<bl2::title::ScriptEventListener> listeners = {std::move(rows.listener)};
     if (!config.retail_press_start) {
       listeners.push_back(bl2::title::startup_without_press_start());
+    }
+    if (touch) {
+      listeners.push_back(bl2::title::toggles_by_touch([touch] {
+        return touch->touching();
+      }));
     }
     std::vector<bl2::title::ScriptEventRefusal> refusals;
     if (!config.retail_menu_notices) {
@@ -188,6 +210,7 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
+    options.overrides.push_back(bl2::title::wide_backdrops_override());
     if (!config.retail_quality) {
       options.overrides.push_back(bl2::title::first_quality_override(
           config.guest_profile / bl2::title::kEngineSettingsRelativePath, kFirstQuality));
@@ -217,9 +240,7 @@ int run(std::span<char *const> arguments) {
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
     if (touch) {
-      touch->watch_menus([&process] {
-        return bl2::title::menu_open(process.memory());
-      });
+      touch->watch(process.memory());
     }
     if (!config.retail_dlc_install) {
       bl2::title::install_dlc_synchronously(process);

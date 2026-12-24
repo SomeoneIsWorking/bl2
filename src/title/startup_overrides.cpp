@@ -63,7 +63,7 @@ private:
 
   void begin_startup(win32guest::process::Process &process, std::uint32_t thread_id) const {
     win32guest::memory::AddressSpace &memory = process.memory();
-    const std::uint32_t function = find_function(memory, movie_, "BeginStartupProcess");
+    const std::uint32_t function = find_field(memory, movie_, "BeginStartupProcess");
     if (function == 0) {
       throw std::runtime_error("the title screen's class declares no BeginStartupProcess");
     }

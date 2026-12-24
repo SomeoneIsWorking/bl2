@@ -36,9 +36,12 @@ using win32guest::services::store32;
 constexpr std::uint32_t kScopeSensitivity = 900;
 constexpr std::uint32_t kClaptrap = 901;
 constexpr std::uint32_t kOutlines = 902;
+constexpr std::uint32_t kTouchButtons = 903;
 // The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, the one after the content filter, and the field
 // of view.
 constexpr std::uint32_t kAimAssist = 113;
+constexpr std::uint32_t kCrouchToggle = 134;
+constexpr std::uint32_t kZoomToggle = 135;
 constexpr std::uint32_t kGunzerkingAutoSwitch = 159;
 constexpr std::uint32_t kUiSway = 163;
 // The controller page's rows that turn a stick's look, turn, move and strafe around, its first four.
@@ -56,10 +59,6 @@ constexpr std::uint32_t kPresetRow = 8;
 constexpr std::string_view kScopeCaption = "SCOPE SENSITIVITY";
 constexpr std::string_view kScopeDescription =
     "How fast the right stick turns while you look down a scope. At 5 it keeps up with your normal aim.";
-
-constexpr std::string_view kClaptrapCaption = "I DON'T THINK CLAPTRAP IS FUNNY";
-constexpr std::string_view kClaptrapDescription =
-    "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when you have to follow him.";
 
 // A slider in whole steps over one of the player's choices.
 struct Slider {
@@ -83,6 +82,47 @@ constexpr Slider kOutlinesSlider{.row = kOutlines,
                                  .least = 0,
                                  .most = config::kOutlinesAsInTheGame};
 constexpr std::array kSliders{kScopeSlider, kOutlinesSlider};
+
+// A few named values for one of the player's choices.
+struct Spinner {
+  std::uint32_t row;
+  std::string_view caption;
+  std::string_view description;
+  std::span<const std::string_view> values;
+  int (*value)(const config::PlayerChoices &);
+  void (*choose)(config::PlayerChoices &, int);
+};
+constexpr std::array<std::string_view, 2> kOffOn{"Off", "On"};
+constexpr Spinner kClaptrapSpinner{
+    .row = kClaptrap,
+    .caption = "I DON'T THINK CLAPTRAP IS FUNNY",
+    .description =
+        "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when you have to follow him.",
+    .values = kOffOn,
+    .value =
+        [](const config::PlayerChoices &choices) {
+          return choices.claptrap_is_not_funny ? 1 : 0;
+        },
+    .choose =
+        [](config::PlayerChoices &choices, int value) {
+          choices.claptrap_is_not_funny = value != 0;
+        }};
+constexpr std::array<std::string_view, 3> kTouchValues{"Simple", "All, auto-fire", "All buttons"}; // by their numbers
+constexpr Spinner kTouchSpinner{
+    .row = kTouchButtons,
+    .caption = "TOUCH CONTROLS",
+    .description = "Simple: your weapon fires at enemies by itself, and a tap on the view is a shot. Tap your ammo to "
+                   "reload, swipe across it to change weapons, and tap the map for your bag.",
+    .values = kTouchValues,
+    .value =
+        [](const config::PlayerChoices &choices) {
+          return choices.touch_buttons;
+        },
+    .choose =
+        [](config::PlayerChoices &choices, int value) {
+          choices.touch_buttons = std::clamp(value, config::kSimpleTouch, config::kAllButtons);
+        }};
+constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner};
 
 // Text in guest memory while a script function takes it as a parameter; the function copies what it keeps.
 class ParameterBlock {
@@ -151,15 +191,25 @@ public:
         call.ret(0);
         return;
       }
+      if (!shown_.toggles && (setting == kCrouchToggle || setting == kZoomToggle) &&
+          on_page("WillowScrollingListDataProviderGameOptions")) {
+        leave_out_row(process.memory(), frame);
+        call.ret(0);
+        return;
+      }
       if (setting == kAimAssist && on_page("WillowScrollingListDataProviderGamepadOptions")) {
         if (shown_.scope_sensitivity) {
           add_slider(process, call.thread_id(), {.page = page, .list = list}, kScopeSlider);
         }
         aim_swap_cursor(process.memory(), page);
-      } else if (shown_.claptrap && setting == kGunzerkingAutoSwitch &&
-                 on_page("WillowScrollingListDataProviderGameOptions")) {
-        add_claptrap_spinner(process, call.thread_id(), {.page = page, .list = list});
-        spinner_changed_ = find_function(memory, list, "OnSpinnerValueChange");
+      } else if (setting == kGunzerkingAutoSwitch && on_page("WillowScrollingListDataProviderGameOptions")) {
+        if (shown_.touch_buttons) {
+          add_spinner(process, call.thread_id(), {.page = page, .list = list}, kTouchSpinner);
+        }
+        if (shown_.claptrap) {
+          add_spinner(process, call.thread_id(), {.page = page, .list = list}, kClaptrapSpinner);
+        }
+        spinner_changed_ = find_field(memory, list, "OnSpinnerValueChange");
       } else if (shown_.outlines && setting == kUiSway && on_page("WillowScrollingListDataProviderVideoOptions")) {
         add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
       }
@@ -177,9 +227,14 @@ public:
     const std::uint32_t parameters = call.arg(1);
     const std::uint32_t place = load32(memory, parameters);
     const std::uint32_t rows = call.cpu().reg[kX86pEcx] + exe::WillowScrollingList_indexToEventId;
-    if (place < load32(memory, rows + 4) && load32(memory, load32(memory, rows) + place * 4) == kClaptrap) {
+    if (place >= load32(memory, rows + 4)) {
+      return;
+    }
+    const auto *const changed =
+        std::ranges::find(kSpinners, load32(memory, load32(memory, rows) + place * 4), &Spinner::row);
+    if (changed != kSpinners.end()) {
       config::PlayerChoices choices = settings_.choices();
-      choices.claptrap_is_not_funny = load32(memory, parameters + 4) != 0;
+      changed->choose(choices, static_cast<int>(load32(memory, parameters + 4)));
       settings_.choose(choices);
     }
   }
@@ -213,7 +268,7 @@ private:
   // The game sends it to a fixed row, and we changed how many come before the presets.
   void aim_swap_cursor(win32guest::memory::AddressSpace &memory, std::uint32_t page) const {
     const std::uint32_t place =
-        load32(memory, find_function(memory, page, "Populate") + exe::UStruct_script) + kSwapCursor;
+        load32(memory, find_field(memory, page, "Populate") + exe::UStruct_script) + kSwapCursor;
     const std::uint32_t code = load32(memory, place);
     if ((code & 0xFFU) != kByteConstant) {
       throw std::runtime_error("the controller page's Populate is not as known");
@@ -228,7 +283,7 @@ private:
                   std::uint32_t object,
                   std::string_view name,
                   std::uint32_t parameters) {
-    const std::uint32_t function = find_function(process.memory(), object, name);
+    const std::uint32_t function = find_field(process.memory(), object, name);
     if (function == 0) {
       throw std::runtime_error("the options page has no " + std::string(name));
     }
@@ -261,17 +316,20 @@ private:
     describe(process, thread_id, place.page, block, slider.row, slider.description);
   }
 
-  void add_claptrap_spinner(Process &process, std::uint32_t thread_id, const Place &place) const {
+  void add_spinner(Process &process, std::uint32_t thread_id, const Place &place, const Spinner &added) const {
     ParameterBlock block(process);
     std::vector<std::uint32_t> choices;
-    block.add(choices, "Off");
-    block.add(choices, "On");
+    for (const std::string_view value : added.values) {
+      block.add(choices, value);
+    }
+    const auto count = static_cast<std::uint32_t>(added.values.size());
     // AddSpinnerListItem(row, caption, disabled, choice, choices)
-    std::vector<std::uint32_t> spinner = {kClaptrap};
-    block.add(spinner, kClaptrapCaption);
-    spinner.insert(spinner.end(), {0, settings_.choices().claptrap_is_not_funny ? 1U : 0U, block.put(choices), 2, 2});
+    std::vector<std::uint32_t> spinner = {added.row};
+    block.add(spinner, added.caption);
+    spinner.insert(spinner.end(),
+                   {0, static_cast<std::uint32_t>(added.value(settings_.choices())), block.put(choices), count, count});
     run(process, thread_id, place.list, "AddSpinnerListItem", block.put(spinner));
-    describe(process, thread_id, place.page, block, kClaptrap, kClaptrapDescription);
+    describe(process, thread_id, place.page, block, added.row, added.description);
   }
 
   config::PlayerSettings &settings_;

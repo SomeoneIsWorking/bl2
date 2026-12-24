@@ -194,7 +194,8 @@ set(bl2native_sources
   src/title/memory_statistics.cpp
   src/title/movie_overrides.cpp
   src/title/native/native_code.cpp
-  src/title/open_menu.cpp
+  src/title/movie_backdrops.cpp
+  src/title/play_state.cpp
   src/title/option_rows.cpp
   src/title/frame_rates.cpp
   src/title/outline_strength.cpp
@@ -205,7 +206,9 @@ set(bl2native_sources
   src/title/skippable_speech.cpp
   src/title/startup_overrides.cpp
   src/title/retail_build.cpp
+  src/app/first_picture.cpp
   src/touch/frame_painter.cpp
+  src/touch/menu_touch.cpp
   src/touch/touch_controls.cpp)
 if(ANDROID)
   # SDL's Activity loads libmain.so and calls its main.
@@ -215,7 +218,8 @@ else()
   add_executable(bl2native ${bl2native_sources})
 endif()
 target_include_directories(bl2native PRIVATE src)
-target_link_libraries(bl2native PRIVATE touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
+find_package(ZLIB REQUIRED)
+target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

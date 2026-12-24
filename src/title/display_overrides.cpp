@@ -189,6 +189,37 @@ private:
   std::uint32_t menu_ = 0; // the WillowSystemSettings of the last options page
 };
 
+// The mouse in the picture. A full-screen picture smaller than the display is drawn over all of it and the cursor stays
+// in the display's pixels, where the game counts on the display having taken the picture's size.
+PictureSize mouse_in_picture(Process &process) {
+  const win32guest::memory::AddressSpace &memory = process.memory();
+  const win32guest::user::Desktop &desktop = process.desktop();
+  const auto scaled = [](std::int32_t at, std::uint32_t picture, std::int32_t display) {
+    return static_cast<int>(static_cast<std::int64_t>(at) * picture / display);
+  };
+  return {.width = scaled(desktop.cursor().x, load32(memory, exe::g_ResX), desktop.width()),
+          .height = scaled(desktop.cursor().y, load32(memory, exe::g_ResY), desktop.height())};
+}
+
+// One of the game's three questions for the mouse's place; `answer` gives it where the game's own goes wrong.
+win32guest::process::GuestOverride mouse_override(std::uint32_t address,
+                                                  std::string name,
+                                                  void (*answer)(GuestCall &, PictureSize),
+                                                  std::uint8_t arguments) {
+  return {.module = "Borderlands2.exe",
+          .address = address,
+          .name = std::move(name),
+          .handler =
+              [address, answer](GuestCall &call, Process &process) {
+                if (load32(process.memory(), exe::g_Fullscreen) == 0) {
+                  continue_past_frame_setup(call, process, address);
+                  return;
+                }
+                answer(call, mouse_in_picture(process));
+              },
+          .stdcall_arguments = arguments};
+}
+
 } // namespace
 
 std::vector<win32guest::process::GuestOverride>
@@ -217,7 +248,31 @@ display_overrides(DisplayModes modes, FrameRates rates, config::PlayerSettings &
                [menu](GuestCall &call, Process &process) {
                  menu->keep_choice(call, process);
                },
-           .stdcall_arguments = 2}};
+           .stdcall_arguments = 2},
+          mouse_override(
+              exe::Viewport_GetMouseX,
+              "Viewport_GetMouseX",
+              [](GuestCall &call, PictureSize at) {
+                call.ret(static_cast<std::uint32_t>(at.width));
+              },
+              0),
+          mouse_override(
+              exe::Viewport_GetMouseY,
+              "Viewport_GetMouseY",
+              [](GuestCall &call, PictureSize at) {
+                call.ret(static_cast<std::uint32_t>(at.height));
+              },
+              0),
+          // (the place, out)
+          mouse_override(
+              exe::Viewport_GetMousePos,
+              "Viewport_GetMousePos",
+              [](GuestCall &call, PictureSize at) {
+                store32(call.memory(), call.arg(0), static_cast<std::uint32_t>(at.width));
+                store32(call.memory(), call.arg(0) + 4, static_cast<std::uint32_t>(at.height));
+                call.ret(0);
+              },
+              1)};
 }
 
 std::string display_arguments(const DisplayModes &modes, const config::PlayerChoices &choices) {

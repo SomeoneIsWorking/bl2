@@ -54,6 +54,8 @@ struct FrameVertex {
 
 constexpr DWORD kAllButAlpha = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE;
 
+constexpr float kOpacity = 0.7F; // the game shows through
+
 BYTE channel(float value) {
   constexpr float kFull = 255.0F;
   return static_cast<BYTE>(std::lround(std::clamp(value, 0.0F, 1.0F) * kFull));
@@ -235,13 +237,14 @@ void FramePainter::draw(std::uintptr_t image,
   std::vector<FrameVertex> corners;
   corners.reserve(vertices.size());
   for (const touch_ui::Vertex &vertex : vertices) {
-    corners.push_back({.x = vertex.position.x - kPixelCentre,
-                       .y = vertex.position.y - kPixelCentre,
-                       .z = 0,
-                       .color = D3DCOLOR_ARGB(
-                           channel(vertex.alpha), channel(vertex.red), channel(vertex.green), channel(vertex.blue)),
-                       .u = vertex.uv.x,
-                       .v = vertex.uv.y});
+    corners.push_back(
+        {.x = vertex.position.x - kPixelCentre,
+         .y = vertex.position.y - kPixelCentre,
+         .z = 0,
+         .color = D3DCOLOR_ARGB(
+             channel(vertex.alpha * kOpacity), channel(vertex.red), channel(vertex.green), channel(vertex.blue)),
+         .u = vertex.uv.x,
+         .v = vertex.uv.y});
   }
   const std::vector<std::uint16_t> order(indices.begin(), indices.end());
   device_.SetTexture(0, found->second.get());

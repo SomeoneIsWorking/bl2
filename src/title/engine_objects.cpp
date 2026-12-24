@@ -25,8 +25,7 @@ bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t 
   return text && *text == name;
 }
 
-std::uint32_t
-find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
+std::uint32_t find_field(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
   std::optional<std::uint32_t> type = memory.read32(object + exe::UObject_class);
   while (type && *type != 0) {
     std::optional<std::uint32_t> field = memory.read32(*type + exe::UStruct_children);

@@ -1,0 +1,60 @@
+#pragma once
+
+#include "title/script_events.hpp"
+
+#include "win32guest/memory/address_space.hpp"
+#include "win32guest/process/guest_overrides.hpp"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+
+namespace bl2::title {
+
+// What the player has before them.
+enum class Shown : std::uint8_t {
+  kNothing, // logos, loading: there is nothing to steer
+  kMenu,    // the main menu, the pause menu, the status menu or a dialog
+  kPlay,
+};
+// Any thread may ask while the game runs.
+Shown shown(const win32guest::memory::AddressSpace &memory);
+
+// Whether the game draws its crosshair red: an enemy is under it. Asked from one thread.
+class Crosshair {
+public:
+  bool on_enemy(const win32guest::memory::AddressSpace &memory);
+
+private:
+  // Fields' offsets, 0 until an object that has them was seen.
+  std::uint32_t hud_ = 0;
+  std::uint32_t movie_ = 0;
+  std::uint32_t color_ = 0;
+};
+
+// What the player could do now. Asked from one thread.
+class Chances {
+public:
+  // Something in reach that the use button acts on: a switch, a chest, a thing to pick up, a friend who is down.
+  bool to_use(const win32guest::memory::AddressSpace &memory);
+  // A character has one from their fifth level on.
+  bool action_skill(const win32guest::memory::AddressSpace &memory);
+  bool driving(const win32guest::memory::AddressSpace &memory);
+
+private:
+  std::array<std::uint32_t, 4> offsets_{}; // as in Crosshair
+  std::uint32_t character_ = 0;
+  std::uint32_t level_ = 0;
+  std::uint32_t pawn_class_ = 0;
+  bool vehicle_ = false;
+};
+
+// The game drops the mouse in its menus while a gamepad is in use, and the controls on the screen are one to it. While
+// `touching()`, its menus take the mouse and play has the gamepad (bl2-decomp docs/notes/look-input.md).
+win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching);
+
+// While `touching()`, a press of the game's crouch button toggles, and aiming lasts as long as its button is held,
+// whatever the player's options say.
+ScriptEventListener toggles_by_touch(std::function<bool()> touching);
+
+} // namespace bl2::title

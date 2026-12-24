@@ -20,9 +20,9 @@ std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &m
 // Whether `object`'s name is `name` (instance number aside).
 bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
 
-// The function `name` that `object`'s class or one of its superclasses declares; 0 when none does.
-std::uint32_t
-find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
+// The field, a function or a property, `name` that `object`'s class or one of its superclasses declares; 0 when none
+// does.
+std::uint32_t find_field(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
 
 // The PlayerController of the first player at this machine; 0 before the engine and its player exist.
 std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory);

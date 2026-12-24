@@ -15,6 +15,8 @@ struct OptionRowChoice {
   bool scope_sensitivity = true; // a slider on the controller page, under SENSITIVITY Y (plan 0018)
   bool claptrap = true;          // I DON'T THINK CLAPTRAP IS FUNNY on the gameplay page (plan 0021)
   bool gamepad_inverts = false;  // the game's own four on the controller page (plan 0025)
+  bool toggles = true;           // the game's CROUCH TOGGLE and ZOOM TOGGLE on the gameplay page
+  bool touch_buttons = false;    // TOUCH CONTROLS on the gameplay page (plan 0032)
   bool outlines = true;          // a slider on the video page, above UI SWAY (plan 0022)
 };
 struct OptionRows {

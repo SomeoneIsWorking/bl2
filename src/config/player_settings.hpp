@@ -6,6 +6,10 @@ namespace bl2::config {
 
 inline constexpr int kOutlinesAsInTheGame = 10;
 inline constexpr int kFrameRateOfScreen = 0;
+// What touch controls show. In the first two the weapon fires by itself while an enemy is in the crosshair.
+inline constexpr int kSimpleTouch = 0;
+inline constexpr int kAllButtonsAutoFire = 1;
+inline constexpr int kAllButtons = 2;
 
 // The settings the port adds to the game's own menus.
 struct PlayerChoices {
@@ -14,7 +18,8 @@ struct PlayerChoices {
   int frame_rate = kFrameRateOfScreen; // the limit in frames a second; 0 is the display's own rate
   int scope_sensitivity = 5;           // 1 to 10; 5 turns at the hip's speed across the screen
   int outlines = kOutlinesAsInTheGame; // the ink outlines' strength, 0 for none
-  bool claptrap_is_not_funny = false;  // his lines end at once and he goes at twice his pace
+  int touch_buttons = kSimpleTouch;
+  bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
 
   bool operator==(const PlayerChoices &) const = default;
 };
