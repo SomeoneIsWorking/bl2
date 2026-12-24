@@ -110,6 +110,30 @@ pkg_check_modules(BL2_DXVK REQUIRED IMPORTED_TARGET dxvk-d3d9)
 add_executable(guest_call_bench EXCLUDE_FROM_ALL tests/guest_call_bench.cpp)
 target_link_libraries(guest_call_bench PRIVATE win32guest::win32guest win32guest::d3d9 PkgConfig::BL2_DXVK)
 
+# The game's hot functions written for the host (native_functions.hpp). A sum fused with its product would round
+# otherwise than the game's own.
+add_library(bl2functions STATIC
+  src/title/native/device_state.cpp
+  src/title/native/frustum_ranges.cpp
+  src/title/native/material_lookups.cpp
+  src/title/native/native_functions.cpp
+  src/title/native/shader_constants.cpp
+  src/title/native/static_draw_list.cpp)
+target_include_directories(bl2functions PUBLIC src)
+target_link_libraries(bl2functions PUBLIC x86port_runtime PRIVATE bl2_symbols)
+if(MSVC)
+  target_compile_options(bl2functions PRIVATE /W4 /WX /fp:precise)
+else()
+  target_compile_options(bl2functions PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+endif()
+
+# Those functions against recordings of the game's own code, without the game (x86port's tools/slice); a recording holds
+# the game's code and data, so it stays with whoever made it. `cmake --build build/agent --target native_replay`.
+if(TARGET x86port_slice_replay)
+  add_executable(native_replay EXCLUDE_FROM_ALL tests/native_replay.cpp)
+  target_link_libraries(native_replay PRIVATE bl2functions x86port_slice_replay)
+endif()
+
 set(bl2native_sources
   src/app/main.cpp
   src/config/player_settings.cpp
@@ -157,6 +181,7 @@ set(bl2native_sources
   src/title/guest_frame.cpp
   src/title/input_overrides.cpp
   src/title/movie_overrides.cpp
+  src/title/native/native_code.cpp
   src/title/option_rows.cpp
   src/title/frame_rates.cpp
   src/title/outline_strength.cpp
@@ -176,7 +201,7 @@ else()
 endif()
 target_include_directories(bl2native PRIVATE src)
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
-target_link_libraries(bl2native PRIVATE bl2_symbols win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

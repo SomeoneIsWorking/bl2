@@ -44,6 +44,8 @@ struct RunConfig {
   // BL2_RETAIL_QUALITY: the game rates the computer itself for its first video settings
   // (title::first_quality_override).
   bool retail_quality = false;
+  // BL2_RETAIL_CODE: the JIT runs the game's own hot functions, not the ones written for the host.
+  bool retail_code = false;
   // Bink's DirectSoundCreate fails as on a host without a sound device, so movies play silent while
   // the game's own sound plays (`BL2_SILENT_MOVIES`): the cost of movie sound is measured against it.
   bool silent_movies = false;

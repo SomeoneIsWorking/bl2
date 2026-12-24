@@ -67,3 +67,10 @@ through EBP, which is about a quarter of those stores. At 1036x480 the tablet's 
 2026-12-24, drawing less: with the game's own detail, view distance, draw distance and character detail settings at their lowest, the same
 place on the tablet runs at 53-57 fps in place of 43-49 (38 million instructions a frame in place of 49; 1036x480). Shadows were left on. The
 cost follows how many separate things are drawn, not how many triangles they have, so simpler models would gain little.
+
+2026-12-24, native functions: 25 of the render thread's hottest functions and one loop are written for the host (`src/title/native/`) and
+called from the translated code. Each was held against recordings of the game's own code (`tests/native_replay.cpp`): the same Direct3D calls
+with the same arguments and the same memory at the end. Over the recorded render thread that is 34% fewer instructions and 21% fewer
+cycles on the tablet. In the level at 1036x480 the render thread goes from 48.8 to 42.4 million instructions a frame and the tablet runs at
+44-50 fps, where it ran at 43-49. What is left is spread thin: the hottest hundred functions are 40% of the thread. Next are the second
+culling test (`0x005041e0`, 4.5%), the material constants, and the memory tracker.

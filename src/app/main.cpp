@@ -13,6 +13,7 @@
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
 #include "title/movie_overrides.hpp"
+#include "title/native/native_code.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
 #include "title/quality_level.hpp"
@@ -200,7 +201,11 @@ int run(std::span<char *const> arguments) {
     for (const std::uint32_t address : config.trace_calls) {
       options.overrides.push_back(bl2::title::call_trace_override(address));
     }
+    if (!config.retail_code) {
+      options.native_code = bl2::title::native_code();
+    }
     win32guest::process::Process process(executable, catalog, std::move(options));
+    bl2::title::bind_native_code(process);
     if (!config.retail_dlc_install) {
       bl2::title::install_dlc_synchronously(process);
     }
