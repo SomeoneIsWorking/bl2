@@ -24,6 +24,9 @@ bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t 
 std::uint32_t
 find_function(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
 
+// The PlayerController of the first player at this machine; 0 before the engine and its player exist.
+std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory);
+
 // What g_Objects holds now: how many object slots, and the package of each World object, which is
 // the loaded map's name (a persistent level and its streamed sublevels).
 struct LoadedObjects {

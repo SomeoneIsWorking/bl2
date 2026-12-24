@@ -75,4 +75,12 @@ std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpa
   return loaded;
 }
 
+std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory) {
+  std::uint32_t object = memory.read32(exe::g_Engine).value_or(0);
+  for (const std::uint32_t field : {exe::Engine_gamePlayers, std::uint32_t{0}, exe::LocalPlayer_actor}) {
+    object = object == 0 ? 0 : memory.read32(object + field).value_or(0);
+  }
+  return object;
+}
+
 } // namespace bl2::title

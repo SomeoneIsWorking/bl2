@@ -19,30 +19,31 @@ constexpr Uint16 kVendor = 0xFFFE; // no maker's, so that only this pad is let t
 constexpr Uint16 kProduct = 0x0B12;
 
 // Main thread only.
+SDL_JoystickID plugged_device = 0;
+SDL_Joystick *plugged_pad = nullptr;
+
 SDL_Joystick *plugged_in() {
-  static SDL_Joystick *const pad = []() -> SDL_Joystick * {
-    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,
-                std::format("0x{:04x}/0x{:04x}", kVendor, kProduct).c_str());
-    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
-      return nullptr;
-    }
-    SDL_VirtualJoystickDesc described;
-    SDL_INIT_INTERFACE(&described);
-    described.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-    described.vendor_id = kVendor;
-    described.product_id = kProduct;
-    described.naxes = SDL_GAMEPAD_AXIS_COUNT;
-    described.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
-    described.name = "bl2 tools' gamepad";
-    const SDL_JoystickID device = SDL_AttachVirtualJoystick(&described);
-    SDL_Joystick *const opened = device == 0 ? nullptr : SDL_OpenJoystick(device);
-    if (opened != nullptr) { // a trigger at rest is at the low end
-      SDL_SetJoystickVirtualAxis(opened, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
-      SDL_SetJoystickVirtualAxis(opened, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
-    }
-    return opened;
-  }();
-  return pad;
+  if (plugged_pad != nullptr) {
+    return plugged_pad;
+  }
+  if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+    return nullptr;
+  }
+  SDL_VirtualJoystickDesc described;
+  SDL_INIT_INTERFACE(&described);
+  described.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+  described.vendor_id = kVendor;
+  described.product_id = kProduct;
+  described.naxes = SDL_GAMEPAD_AXIS_COUNT;
+  described.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+  described.name = "bl2's own gamepad";
+  plugged_device = SDL_AttachVirtualJoystick(&described);
+  plugged_pad = plugged_device == 0 ? nullptr : SDL_OpenJoystick(plugged_device);
+  if (plugged_pad != nullptr) { // a trigger at rest is at the low end
+    SDL_SetJoystickVirtualAxis(plugged_pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
+    SDL_SetJoystickVirtualAxis(plugged_pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
+  }
+  return plugged_pad;
 }
 
 using Change = std::function<bool(SDL_Joystick *)>;
@@ -53,7 +54,7 @@ bool change(Change made) {
     const std::unique_ptr<Change> given(static_cast<Change *>(data));
     SDL_Joystick *const pad = plugged_in();
     if (pad == nullptr || !(*given)(pad)) {
-      lucent::warn("control", "the tools' gamepad: {}", SDL_GetError());
+      lucent::warn("control", "the port's own gamepad: {}", SDL_GetError());
     }
   };
   Change *const owned = queued.release(); // `run` owns it once it is queued
@@ -80,6 +81,25 @@ bool press_pad_button(int button, bool down) {
   return change([button, down](SDL_Joystick *pad) {
     return SDL_SetJoystickVirtualButton(pad, button, down);
   });
+}
+
+void refuse_other_pads() {
+  SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,
+              std::format("0x{:04x}/0x{:04x}", kVendor, kProduct).c_str());
+}
+
+bool plug_in_pad() {
+  return plugged_in() != nullptr;
+}
+
+void unplug_pad() {
+  if (plugged_pad == nullptr) {
+    return;
+  }
+  SDL_CloseJoystick(plugged_pad);
+  SDL_DetachVirtualJoystick(plugged_device);
+  plugged_pad = nullptr;
+  plugged_device = 0;
 }
 
 } // namespace bl2::control

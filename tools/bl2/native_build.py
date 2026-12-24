@@ -44,6 +44,8 @@ def shared_repo_options(shared: dict[str, Path]) -> list[str]:
         f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
         f"-DBL2_JOLT_DIR={shared['jolt']}",
         f"-DBL2_SYMBOL_CONSTANTS_DIR={shared['symbol-constants']}",
+        f"-DBL2_TOUCH_UI_DIR={shared['touch-ui']}",
+        f"-DBL2_PORT_ASSETS_DIR={shared['port-assets']}",
     ]
 
 

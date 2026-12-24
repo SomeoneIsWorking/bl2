@@ -50,6 +50,12 @@ constexpr std::array kFunctions{
     Function{exe::D3D9Device_SetVertexStream, "D3D9Device_SetVertexStream", d3d9_set_vertex_stream},
     Function{exe::D3D9Device_SetScissor, "D3D9Device_SetScissor", d3d9_set_scissor},
     Function{exe::D3D9Device_SetRasterState, "D3D9Device_SetRasterState", d3d9_set_raster_state},
+    Function{exe::D3D9Device_ClearPixelTextures, "D3D9Device_ClearPixelTextures", d3d9_clear_pixel_textures},
+    Function{exe::D3D9Device_ClearVertexTextures, "D3D9Device_ClearVertexTextures", d3d9_clear_vertex_textures},
+    Function{kSetTargetsClearsTextures, "D3D9Device_SetTargets", d3d9_set_targets_clears_textures},
+    Function{exe::D3D9Device_SetDepthState, "D3D9Device_SetDepthState", d3d9_set_depth_state},
+    Function{exe::D3D9Device_SetStencilState, "D3D9Device_SetStencilState", d3d9_set_stencil_state},
+    Function{exe::D3D9Device_SetBlendState, "D3D9Device_SetBlendState", d3d9_set_blend_state},
     Function{exe::D3D9Device_SendVertexConstants, "D3D9Device_SendVertexConstants", d3d9_send_vertex_constants},
     Function{exe::D3D9Device_SendPixelConstants, "D3D9Device_SendPixelConstants", d3d9_send_pixel_constants},
     Function{exe::D3D9Device_DrawIndexed, "D3D9Device_DrawIndexed", d3d9_draw_indexed},
@@ -72,6 +78,8 @@ std::span<const Function> native_functions() {
 std::span<const Patch> native_patches() {
   static const std::vector<Patch> kAll = [] {
     std::vector<Patch> all = static_draw_list_patches();
+    const std::vector<Patch> device = device_state_patches();
+    all.insert(all.end(), device.begin(), device.end());
     const std::span<const Patch> constants = material_constants_patches();
     all.insert(all.end(), constants.begin(), constants.end());
     return all;

@@ -161,6 +161,7 @@ lucent::http::Response ControlServer::input(const lucent::http::Request &request
         fields->contains("axis") != fields->contains("value")) {
       return Response::text(400, "Bad Request", "usage: /pad?axis=<n>&value=<v> or /pad?button=<n>[&state=down|up]\n");
     }
+    refuse_other_pads();
     pushed = fields->contains("axis") ? move_pad_axis({.axis = fields->at("axis"), .value = fields->at("value")})
                                       : press(*fields, [&](bool down) {
                                           return press_pad_button(fields->at("button"), down);

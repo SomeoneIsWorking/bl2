@@ -47,6 +47,7 @@ enum SamplerState : std::uint8_t {
   kSrgbTexture = 11,
 };
 constexpr std::uint32_t kLinearFilter = 2;
+constexpr std::uint32_t kFirstVertexSampler = 0x101; // D3DVERTEXTEXTURESAMPLER0
 
 // D3DRENDERSTATETYPE
 enum RenderState : std::uint8_t {
@@ -90,6 +91,23 @@ public:
     if (device_states == nullptr ||
         !device_states->sampler_is(direct3d_, {.sampler = sampler, .state = state}, value)) {
       (*this)(kSetSamplerState, sampler, state, value);
+    }
+  }
+  void set_texture(std::uint32_t sampler, std::uint32_t texture) const {
+    if (device_states == nullptr || !device_states->texture_is(direct3d_, {.sampler = sampler, .object = texture})) {
+      (*this)(kSetTexture, sampler, texture);
+    }
+  }
+  void clear_pixel_textures() const {
+    constexpr std::uint32_t kPixelSamplers = 16;
+    for (std::uint32_t sampler = 0; sampler < kPixelSamplers; ++sampler) {
+      set_texture(sampler, 0);
+    }
+  }
+  void clear_vertex_textures() const {
+    constexpr std::uint32_t kVertexSamplers = 4;
+    for (std::uint32_t sampler = 0; sampler < kVertexSamplers; ++sampler) {
+      set_texture(kFirstVertexSampler + sampler, 0);
     }
   }
   void set_stream_frequency(std::uint32_t stream, std::uint32_t value) const {
@@ -239,7 +257,7 @@ void set_sampler(Call &call, std::uint32_t device_address, const Sampler &bindin
   const bool srgb = (memory.word(exe::g_SrgbTextures) == 0 || memory.word(exe::g_SrgbTexturesToo) != 0) &&
                     (memory.load<std::uint8_t>(texture + exe::D3D9Texture_flags) & 1U) != 0;
 
-  device(kSetTexture, sampler, memory.word(texture + exe::D3D9Texture_direct3d));
+  device.set_texture(sampler, memory.word(texture + exe::D3D9Texture_direct3d));
   set(kSrgbTexture, srgb ? 1 : 0);
   set(kMagFilter, memory.word(state + exe::D3D9SamplerState_magFilter));
   set(kMinFilter, binding.linear ? kLinearFilter : min_filter);
@@ -254,11 +272,10 @@ void set_sampler(Call &call, std::uint32_t device_address, const Sampler &bindin
 
 void set_vertex_texture(Call &call, std::uint32_t device_address, const VertexTexture &binding) {
   constexpr std::uint32_t kPointFilter = 1;
-  constexpr std::uint32_t kFirstVertexSampler = 0x101; // D3DVERTEXTEXTURESAMPLER0
   const Device device(call, device_address);
   const std::uint32_t sampler = kFirstVertexSampler + binding.number;
-  device(
-      kSetTexture, sampler, call.memory.word(resource(binding.texture, kTextureInterface) + exe::D3D9Texture_direct3d));
+  device.set_texture(sampler,
+                     call.memory.word(resource(binding.texture, kTextureInterface) + exe::D3D9Texture_direct3d));
   for (const SamplerState filter : {kMinFilter, kMagFilter, kMipFilter}) {
     device.set_sampler_state(sampler, filter, kPointFilter);
   }
@@ -359,6 +376,105 @@ int d3d9_set_raster_state(X86pCpu *cpu) {
   set(kDepthBias, bias(exe::RasterState_depthBias, exe::g_AddedDepthBias));
   set(kSlopeScaleDepthBias, bias(exe::RasterState_slopeDepthBias, exe::g_AddedSlopeDepthBias));
   return call.returns(1);
+}
+
+namespace {
+
+// A render state and the word of the game's state object it is set to.
+struct StateWord {
+  std::uint8_t state; // D3DRENDERSTATETYPE
+  std::uint8_t word;
+};
+
+// __thiscall (state object)
+template <std::size_t kCount> int set_states(X86pCpu *cpu, const std::array<StateWord, kCount> &states) {
+  Call call(*cpu);
+  const Device device(call);
+  if (device.lost()) {
+    return call.returns(1);
+  }
+  const std::uint32_t object = call.arg(0);
+  if (object == 0) {
+    return kDeclined;
+  }
+  for (const StateWord &state : states) {
+    device.set_render_state(state.state, call.memory.word(object + state.word * std::uint32_t{4}));
+  }
+  return call.returns(1);
+}
+
+} // namespace
+
+// __thiscall ()
+int d3d9_clear_pixel_textures(X86pCpu *cpu) {
+  Call call(*cpu);
+  Device(call).clear_pixel_textures();
+  return call.returns();
+}
+
+// __thiscall ()
+int d3d9_clear_vertex_textures(X86pCpu *cpu) {
+  Call call(*cpu);
+  Device(call).clear_vertex_textures();
+  return call.returns();
+}
+
+int d3d9_set_targets_clears_textures(X86pCpu *cpu) {
+  Call call(*cpu);
+  const Device device(call, cpu->reg[kX86pEsi]);
+  device.clear_pixel_textures();
+  device.clear_vertex_textures();
+  return call.returns();
+}
+
+std::vector<Patch> device_state_patches() {
+  constexpr std::uint32_t kLoops = exe::D3D9Device_SetTargets + 0x47;
+  constexpr std::uint32_t kAfterLoops = exe::D3D9Device_SetTargets + 0x89;
+  // The loops themselves stay as they are: call; jmp short
+  static constexpr auto kCode =
+      joined(transfer(kCallOpcode, {.from = kLoops, .to = kSetTargetsClearsTextures}),
+             std::array<std::uint8_t, 2>{0xeb, static_cast<std::uint8_t>(kAfterLoops - (kLoops + 7))});
+  return {{kLoops, kCode}};
+}
+
+int d3d9_set_depth_state(X86pCpu *cpu) {
+  // enable, write enable, comparison
+  return set_states(cpu, std::to_array<StateWord>({{7, 0}, {14, 1}, {23, 2}}));
+}
+
+int d3d9_set_stencil_state(X86pCpu *cpu) {
+  // enable, one side's comparison, fail, depth fail and pass; two-sided and the other side's; the masks and reference
+  return set_states(cpu,
+                    std::to_array<StateWord>({{52, 0},
+                                              {56, 2},
+                                              {53, 3},
+                                              {54, 4},
+                                              {55, 5},
+                                              {185, 1},
+                                              {189, 6},
+                                              {186, 7},
+                                              {187, 8},
+                                              {188, 9},
+                                              {58, 10},
+                                              {59, 11},
+                                              {57, 12}}));
+}
+
+int d3d9_set_blend_state(X86pCpu *cpu) {
+  // blending, its operation and factors; the same for alpha; the alpha test; the blend factor
+  return set_states(cpu,
+                    std::to_array<StateWord>({{27, 0},
+                                              {171, 1},
+                                              {19, 2},
+                                              {20, 3},
+                                              {206, 4},
+                                              {209, 5},
+                                              {207, 6},
+                                              {208, 7},
+                                              {15, 8},
+                                              {25, 9},
+                                              {24, 10},
+                                              {193, 11}}));
 }
 
 // __thiscall ()

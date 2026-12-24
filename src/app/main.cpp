@@ -15,6 +15,7 @@
 #include "title/memory_statistics.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/native/native_code.hpp"
+#include "title/open_menu.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
 #include "title/quality_level.hpp"
@@ -24,6 +25,7 @@
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
 #include "title/startup_overrides.hpp"
+#include "touch/touch_controls.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
 #include "win32guest/files/known_folders.hpp"
@@ -112,6 +114,12 @@ int run(std::span<char *const> arguments) {
     set_screen(options, config);
     auto bridge = std::make_unique<win32guest::d3d9::Bridge>();
     win32guest::d3d9::FrameCapture &frames = bridge->frames();
+    std::shared_ptr<bl2::touch::TouchControls> touch;
+    if (config.touch_controls) {
+      touch = std::make_shared<bl2::touch::TouchControls>();
+      options.host_event_filters.push_back(bl2::touch::events_for(touch));
+      bridge->set_overlay(touch);
+    }
     options.extensions.push_back(std::move(bridge));
     auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
     bl2::report::BugReports &reports = *bug_reports;
@@ -208,6 +216,11 @@ int run(std::span<char *const> arguments) {
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
+    if (touch) {
+      touch->watch_menus([&process] {
+        return bl2::title::menu_open(process.memory());
+      });
+    }
     if (!config.retail_dlc_install) {
       bl2::title::install_dlc_synchronously(process);
     }
@@ -250,6 +263,9 @@ int main(int argc, char **argv) {
 #if defined(__ANDROID__)
   // SDL turns the screen to the first window's shape otherwise, and the guest's is made before it knows the screen.
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+  // The controls on the screen take the touches, and the back gesture must not end the game.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+  SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
   // An app has no home folder: Android gives it a private one.
   lucent::platform::set_user_data_directory(SDL_GetAndroidInternalStoragePath());
 #endif

@@ -39,12 +39,11 @@ std::uint32_t word(const AddressSpace &memory, std::uint32_t address) {
 
 // The scene that holds the first player's camera with the controls taken away; 0 for none.
 std::uint32_t camera_scene(const AddressSpace &memory) {
-  // Null reads as null: before the engine and its player exist there is no scene.
+  // Null reads as null.
   const auto follow = [&memory](std::uint32_t object, std::uint32_t field) {
     return object == 0 ? 0 : word(memory, object + field);
   };
-  const std::uint32_t player =
-      follow(follow(follow(word(memory, exe::g_Engine), exe::Engine_gamePlayers), 0), exe::LocalPlayer_actor);
+  const std::uint32_t player = first_player_controller(memory);
   if ((follow(player, exe::PlayerController_cinematicFlags) & kCinematicMode) == 0) {
     return 0;
   }

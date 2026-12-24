@@ -32,11 +32,15 @@ SHARED_REPOS = (
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
                "893482271e0573d18e646da4e732f3f0e179b03c", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
-               "a7d604025e7592f075c1b1c5b85f01c932e4a5df", "src/win32guest/process/process.hpp"),
+               "e5837ec837c970df20c9785c097bfec6a30c90e2", "src/win32guest/process/process.hpp"),
     SharedRepo("jolt", "https://github.com/jrouwe/JoltPhysics.git",
                "cf16769bb0ede9c45d57d06068ff0689e9702f5c", "Jolt/Jolt.h"),
     SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
                "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
+    SharedRepo("touch-ui", "https://github.com/SomeoneIsWorking/touch-ui.git",
+               "b8ebe0039ec4ae7064b2264ee3159547903defee", "include/touch_ui/touch_ui.h"),
+    SharedRepo("port-assets", "https://github.com/SomeoneIsWorking/port-assets.git",
+               "12da2597a229156bdef6de0876dd39584660d841", "sets/touch-controls/set.json"),
 )
 # Taken by the Android build alone.
 ANDROID_PORT = SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",

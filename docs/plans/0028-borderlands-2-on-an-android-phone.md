@@ -81,3 +81,28 @@ before. No thread is busy all the time any more, and the tablet lowers its clock
 before and 1.4 after, on cores that reach 2.15 and 2.49, and the graphics chip runs at 280-600 of its 750 MHz. At 1554x720 the same place
 runs at 35-38 fps; with shadow maps of half the size at 43. Android 12 on this tablet has no performance hints, and the kernel refuses an
 app a lowest clock of its own (`sched_setattr`). Next: whether clocks held high raise the frame rate, then how an app gets them.
+
+2026-12-24, what a frame draws: on the tablet standing still 868 draws: depth 166, base 182, shadows 167, lights 75, translucent 59,
+occlusion boxes 121, the player's display 71, the rest 27. 242 repeat the mesh, material and state of another draw of the frame, 163 of
+them right after it, and 637 are the frame before's; walking, 404 of 548 are, but only 66 with the same constants. A draw of the base
+pass takes the render thread 17 microseconds, a shadow 16, a light 29, about 8 ms a frame together. So the next step is a native path
+for the draws of things that do not move, with their state kept prepared and the constants written fresh. Drawing repeats as one
+would save at most 2 ms, and the shaders have no form for it.
+
+2026-12-24, fewer calls: textures that are bound already, and the game's depth, stencil and blend states, no longer reach Direct3D
+when nothing changes: 31.6 million instructions a frame in place of 35.0 in the same session. The frame rate stays at 40 at the clocks
+the tablet allowed.
+
+2026-12-24, ruled out: the render thread waits 6.7 ms a frame for the graphics chip's occlusion answers of the frame before. Reading
+those of two frames ago ends the wait (126 reads a frame, none blocks), but the frame rate stayed at 40, and after a quick turn a door
+was missing for one frame. What holds the tablet at 40 is still to be found: a timeline of one frame, a tiny picture, and builds
+compared by turns at the same heat.
+
+2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
+weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
+height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
+a stick and the buttons by their letters. They step aside while a real gamepad is connected. Tried on the tablet with real touches: menu,
+turning, walking, aiming, firing, pausing, leaving the app and coming back, and the back gesture as Escape. The game's files may
+also lie in the app's own storage (`files/game`), where a phone's `adb` can put them.
+
+Left: whether the player likes the places and the turning speed, moving the buttons, picking the game's files, packaging.

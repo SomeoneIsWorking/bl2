@@ -6,8 +6,9 @@ import io.github.someoneisworking.android.AndroidActivity;
 
 import java.io.File;
 
-/** Runs the port. Its settings and saves live in the app's own files, and the game in its external files. */
+/** Runs the port. Its settings and saves live in the app's own files. */
 public final class GameActivity extends AndroidActivity {
+    private static final String INSTALL = "steamapps/common/Borderlands 2";
     /** Debug builds only: a run's environment as NAME=VALUE pairs, one per ';'. */
     private static final String EXTRA_ENVIRONMENT = "environment";
 
@@ -20,11 +21,9 @@ public final class GameActivity extends AndroidActivity {
         // The native main starts later, from onResume.
         nativeSetenv("HOME", getFilesDir().getAbsolutePath());
         nativeSetenv("TMPDIR", getCacheDir().getAbsolutePath());
-        File external = getExternalFilesDir(null);
-        if (external != null) {
-            nativeSetenv("GAME_PC_DIR", new File(external, "steamapps/common/Borderlands 2").getAbsolutePath());
-            nativeSetenv("BL2_GUEST_SYSTEM32", new File(external, "system32").getAbsolutePath());
-        }
+        File files = gameFiles();
+        nativeSetenv("GAME_PC_DIR", new File(files, INSTALL).getAbsolutePath());
+        nativeSetenv("BL2_GUEST_SYSTEM32", new File(files, "system32").getAbsolutePath());
         String environment = BuildConfig.DEBUG ? getIntent().getStringExtra(EXTRA_ENVIRONMENT) : null;
         if (environment == null) {
             return;
@@ -36,6 +35,13 @@ public final class GameActivity extends AndroidActivity {
                 nativeSetenv(pair.substring(0, equals), pair.substring(equals + 1));
             }
         }
+    }
+
+    /** Where the player's copy lies: the app's external files, or its own when those hold none. */
+    private File gameFiles() {
+        File external = getExternalFilesDir(null);
+        boolean there = external != null && new File(external, INSTALL).isDirectory();
+        return there ? external : new File(getFilesDir(), "game");
     }
 
     @Override
