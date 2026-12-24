@@ -54,6 +54,16 @@ in the level runs at 46 fps.
 left the translated code and came back. `tests/guest_call_bench.cpp` replays that mix through the shipping call path against a device
 that does nothing, with no game, in under a second. It showed 640 instructions a call on the PC; with the calls made in place and the locks
 kept in guest memory (win32-guest `6fc7e3e`) it shows 202, and 56 cycles on the tablet. In the level on the tablet the render thread goes from 64
-to 47 million instructions a frame and from 46 to about 42 million cycles, and the frame rate from 35-39 to 40-45 at 480 lines. The phone is not
-measured with it yet. What remains is mostly the game's own code, and much of its time is waiting: about 1.5 million
+to 47 million instructions a frame and from 46 to about 42 million cycles, and the level runs at 40-45 fps at 1096x720, where it ran at 35-39 at 1036x480.
+The phone is not measured with it yet. What remains is mostly the game's own code, and much of its time is waiting: about 1.5 million
 instruction cache misses a frame.
+
+2026-12-24, memory order: guest threads run in parallel, so on ARM64 the JIT gives ordinary integer accesses the order a PC gives them. On the
+tablet an ordered store costs about 8 cycles, and about 15 with an ordered load behind it; ordered loads cost nothing. With
+every store of the render thread made plain, as a measurement, a frame falls from about 41 to 34 million cycles, but the game then crashes:
+other threads rely on that order. x86port `88f509d` leaves the order out where only one thread can look, in the stack frame reached
+through EBP, which is about a quarter of those stores. At 1036x480 the tablet's level goes from 40 to 43-49 fps.
+
+2026-12-24, drawing less: with the game's own detail, view distance, draw distance and character detail settings at their lowest, the same
+place on the tablet runs at 53-57 fps in place of 43-49 (38 million instructions a frame in place of 49; 1036x480). Shadows were left on. The
+cost follows how many separate things are drawn, not how many triangles they have, so simpler models would gain little.
