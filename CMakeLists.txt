@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(ANDROID)
+  # Every phone whose GPU runs DXVK has it; its atomics are single instructions, not calls.
+  add_compile_options(-march=armv8.2-a)
+endif()
 # Linked as PIE too: guest code on the host CPU needs the host addresses below 4 GiB free.
 include(CheckPIESupported)
 check_pie_supported()
@@ -99,7 +103,7 @@ target_link_libraries(bl2solver PUBLIC Jolt PRIVATE lucent::lucent)
 add_executable(gpu_solver_test EXCLUDE_FROM_ALL tests/gpu_solver_test.cpp)
 target_link_libraries(gpu_solver_test PRIVATE bl2solver)
 
-add_executable(bl2native
+set(bl2native_sources
   src/app/main.cpp
   src/config/player_settings.cpp
   src/config/run_config.cpp
@@ -156,6 +160,13 @@ add_executable(bl2native
   src/title/skippable_speech.cpp
   src/title/startup_overrides.cpp
   src/title/retail_build.cpp)
+if(ANDROID)
+  # SDL's Activity loads libmain.so and calls its main.
+  add_library(bl2native SHARED ${bl2native_sources})
+  set_target_properties(bl2native PROPERTIES OUTPUT_NAME main)
+else()
+  add_executable(bl2native ${bl2native_sources})
+endif()
 target_include_directories(bl2native PRIVATE src)
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
 target_link_libraries(bl2native PRIVATE bl2_symbols win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)

@@ -31,8 +31,13 @@
 #include "win32guest/user/host_windows.hpp"
 
 #include <lucent/log.h>
+#include <lucent/platform.h>
 
 #include <SDL3/SDL_init.h>
+#if defined(__ANDROID__)
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_system.h>
+#endif
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
@@ -49,6 +54,16 @@
 
 namespace {
 
+#if defined(__ANDROID__)
+// What a phone's graphics chip keeps up with: its screen has two to three times the pixels, and the highest level's
+// ambient occlusion alone costs a sixth of the frame rate (plan 0028).
+constexpr int kAutoHeight = 720;
+constexpr std::uint32_t kFirstQuality = 3;
+#else
+constexpr int kAutoHeight = 0;
+constexpr std::uint32_t kFirstQuality = bl2::title::kHighestQuality;
+#endif
+
 // The screen the guest gets: the one asked for, else the display's own in pixels; a hidden run's never depends on the
 // desktop it runs beside.
 void set_screen(win32guest::process::ProcessOptions &options, const bl2::config::RunConfig &config) {
@@ -58,6 +73,12 @@ void set_screen(win32guest::process::ProcessOptions &options, const bl2::config:
     if (const auto pixels = win32guest::user::primary_display_pixels()) {
       options.screen_width = pixels->x;
       options.screen_height = pixels->y;
+#if defined(__ANDROID__)
+      // The upright size, though the game is shown sideways.
+      if (options.screen_width < options.screen_height) {
+        std::swap(options.screen_width, options.screen_height);
+      }
+#endif
     }
   }
 }
@@ -115,7 +136,7 @@ int run(std::span<char *const> arguments) {
       options.arguments += " " + config.guest_arguments;
     }
     if (!config.retail_resolutions) {
-      const bl2::title::DisplayModes modes({options.screen_width, options.screen_height});
+      const bl2::title::DisplayModes modes({options.screen_width, options.screen_height}, kAutoHeight);
       for (const bl2::title::DisplayModes::Mode &mode : modes.modes()) {
         options.display_modes.push_back({mode.size.width, mode.size.height});
       }
@@ -158,8 +179,8 @@ int run(std::span<char *const> arguments) {
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
     if (!config.retail_quality) {
-      options.overrides.push_back(
-          bl2::title::top_quality_override(config.guest_profile / bl2::title::kEngineSettingsRelativePath));
+      options.overrides.push_back(bl2::title::first_quality_override(
+          config.guest_profile / bl2::title::kEngineSettingsRelativePath, kFirstQuality));
     }
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
     const bl2::physics::NxCensus *census = nullptr;
@@ -219,6 +240,12 @@ int run(std::span<char *const> arguments) {
 
 // Ends like ExitProcess: DXVK's compile threads still run, so library destructors must not.
 int main(int argc, char **argv) {
+#if defined(__ANDROID__)
+  // SDL turns the screen to the first window's shape otherwise, and the guest's is made before it knows the screen.
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+  // An app has no home folder: Android gives it a private one.
+  lucent::platform::set_user_data_directory(SDL_GetAndroidInternalStoragePath());
+#endif
   const int code = run(std::span<char *const>(argv, argc));
   std::fflush(nullptr);
   std::_Exit(code);

@@ -41,7 +41,8 @@ struct RunConfig {
   bool retail_scenes = false;
   // The menus show their SHiFT warning, messages and adverts, as in the game (`BL2_RETAIL_MENU_NOTICES`).
   bool retail_menu_notices = false;
-  // BL2_RETAIL_QUALITY: the game rates the computer itself for its first video settings (title::top_quality_override).
+  // BL2_RETAIL_QUALITY: the game rates the computer itself for its first video settings
+  // (title::first_quality_override).
   bool retail_quality = false;
   // Bink's DirectSoundCreate fails as on a host without a sound device, so movies play silent while
   // the game's own sound plays (`BL2_SILENT_MOVIES`): the cost of movie sound is measured against it.

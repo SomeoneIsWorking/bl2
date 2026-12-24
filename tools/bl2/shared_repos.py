@@ -28,16 +28,19 @@ SHARED_REPOS = (
     SharedRepo("jit-common", "https://github.com/SomeoneIsWorking/jit-common.git",
                "f3847f8848fbe48320e62657872ce382e067e184", "src/jitcommon/block_cache.h"),
     SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
-               "eaf4f9e30c3bed78e432ca807e21945bcd684709", "src/x86port/jit_engine.h"),
+               "893a5d806106c41f8ba4bb6fa8fe9e019aed0bc8", "src/x86port/jit_engine.h"),
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
                "893482271e0573d18e646da4e732f3f0e179b03c", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
-               "206f79bb6a72b1c7c4eefce6d12ab57c9bb7dd16", "src/win32guest/process/process.hpp"),
+               "5a9b4f2453a6f986be2c464631c1e2cd4d323d8a", "src/win32guest/process/process.hpp"),
     SharedRepo("jolt", "https://github.com/jrouwe/JoltPhysics.git",
                "cf16769bb0ede9c45d57d06068ff0689e9702f5c", "Jolt/Jolt.h"),
     SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
                "3c19601628f6f4a6293016c6e0721fb8dc85b5eb", "symbol_constants.py"),
 )
+# Taken by the Android build alone.
+ANDROID_PORT = SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
+                          "50cc71a6acca52b1ac23ce928e42135b0b8be806", "tools/android_port.py")
 
 
 def git(arguments: list[str], cwd: Path | None = None) -> str:
@@ -80,16 +83,17 @@ def _ensure_vendor_clone(repo: SharedRepo) -> None:
     git(["submodule", "--quiet", "update", "--init", "--recursive"], target)
 
 
+def ensure_one(repo: SharedRepo) -> Path:
+    """The repo's checkout, at its pin unless the environment names a developer checkout."""
+    if _override(repo) is None:
+        _ensure_vendor_clone(repo)
+    path = resolve(repo)
+    revision = git(["rev-parse", "HEAD"], path)
+    note = "" if revision == repo.revision else f" (pin is {repo.revision[:12]})"
+    print(f"bl2: {repo.name} {revision[:12]} at {path}{note}")
+    return path
+
+
 def ensure() -> dict[str, Path]:
-    """Every shared repo, at its pin unless the environment names a developer checkout."""
-    resolved = {}
-    for repo in SHARED_REPOS:
-        override = _override(repo)
-        if override is None:
-            _ensure_vendor_clone(repo)
-        path = resolve(repo)
-        revision = git(["rev-parse", "HEAD"], path)
-        note = "" if revision == repo.revision else f" (pin is {repo.revision[:12]})"
-        print(f"bl2: {repo.name} {revision[:12]} at {path}{note}")
-        resolved[repo.name] = path
-    return resolved
+    """Every shared repo the native build takes."""
+    return {repo.name: ensure_one(repo) for repo in SHARED_REPOS}

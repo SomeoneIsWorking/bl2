@@ -20,7 +20,7 @@ later starts only log the rating.
 
 ## Fix
 
-`title::top_quality_override` stands in for the rating and answers 5, the highest level, which any card that runs Vulkan passes. A
+`title::first_quality_override` stands in for the rating and answers 5, the highest level, which any card that runs Vulkan passes (3 on a phone, plan 0028). A
 profile whose `WillowEngine.ini` holds a graphics rating of 0 has the highest level applied once more at the next start; that start
 writes the rating 5, so what the player changes afterwards stays. `BL2_RETAIL_QUALITY` keeps the game's own rating.
 

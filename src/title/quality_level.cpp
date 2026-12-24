@@ -19,7 +19,6 @@ namespace {
 
 using win32guest::services::store32;
 
-constexpr std::uint32_t kTopLevel = 5;
 constexpr std::size_t kRatings = 3; // composite, processor, graphics
 
 // Whether the game rated the graphics card unknown when it wrote its settings.
@@ -35,21 +34,21 @@ bool rated_lowest(const std::filesystem::path &engine_settings) {
 
 } // namespace
 
-win32guest::process::GuestOverride top_quality_override(std::filesystem::path engine_settings) {
+win32guest::process::GuestOverride first_quality_override(std::filesystem::path engine_settings, std::uint32_t level) {
   return {.module = "Borderlands2.exe",
           .address = exe::appDetectCompatibilityLevel,
           .name = "appDetectCompatibilityLevel",
           // (ratings), __cdecl, once at the start: fills them in and returns their address.
           .handler =
-              [settings = std::move(engine_settings)](win32guest::abi::GuestCall &call,
-                                                      win32guest::process::Process &process) {
+              [settings = std::move(engine_settings), level](win32guest::abi::GuestCall &call,
+                                                             win32guest::process::Process &process) {
                 const std::uint32_t ratings = call.arg(0);
                 for (std::size_t i = 0; i < kRatings; ++i) {
-                  store32(process.memory(), ratings + static_cast<std::uint32_t>(i * sizeof(std::uint32_t)), kTopLevel);
+                  store32(process.memory(), ratings + static_cast<std::uint32_t>(i * sizeof(std::uint32_t)), level);
                 }
                 if (rated_lowest(settings)) {
-                  lucent::info("title",
-                               "raising the video settings from the game's lowest quality level to its highest");
+                  lucent::info(
+                      "title", "raising the video settings from the game's lowest quality level to level {}", level);
                   store32(process.memory(), exe::g_NoSavedSystemSettings, 1);
                 }
                 call.ret(ratings);

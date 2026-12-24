@@ -32,6 +32,7 @@ Maintainer commands:
 uv run --frozen python tools/build.py          # build build/agent with Clang + Ninja
 uv run --frozen python tools/build.py --run    # then map the install in GAME_PC_DIR and report
 build/agent/bl2native --exe <path>             # direct; refuses any exe but the supported build
+ANDROID_HOME=<sdk> uv run --frozen python tools/build_android.py   # the debug APK
 ```
 
 Shared repositories are pinned in `tools/bl2/shared_repos.py` and cloned into `vendor/shared/`.

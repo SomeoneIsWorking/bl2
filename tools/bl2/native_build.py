@@ -35,6 +35,18 @@ def _compiler_id(tree: Path) -> str:
     return "unknown"
 
 
+def shared_repo_options(shared: dict[str, Path]) -> list[str]:
+    """CMake's options naming each shared repository's checkout."""
+    return [
+        f"-DBL2_X86PORT_DIR={shared['x86port']}",
+        f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
+        f"-DBL2_LUCENT_DIR={shared['lucent']}",
+        f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
+        f"-DBL2_JOLT_DIR={shared['jolt']}",
+        f"-DBL2_SYMBOL_CONSTANTS_DIR={shared['symbol-constants']}",
+    ]
+
+
 def build(tree_name: str) -> Path:
     """Build `build/<tree_name>` and return the bl2native path."""
     if tree_name not in TREES:
@@ -50,12 +62,7 @@ def build(tree_name: str) -> Path:
         # Both trees are optimised: an unoptimised runtime boots several times slower (issue 0005),
         # and every run the agent proves a change with must measure what the player gets.
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-        f"-DBL2_X86PORT_DIR={shared['x86port']}",
-        f"-DBL2_JITCOMMON_DIR={shared['jit-common']}",
-        f"-DBL2_LUCENT_DIR={shared['lucent']}",
-        f"-DBL2_WIN32GUEST_DIR={shared['win32-guest']}",
-        f"-DBL2_JOLT_DIR={shared['jolt']}",
-        f"-DBL2_SYMBOL_CONSTANTS_DIR={shared['symbol-constants']}",
+        *shared_repo_options(shared),
         f"-DCMAKE_PREFIX_PATH={dxvk}",
     ]
     if subprocess.run(configure, stdout=subprocess.DEVNULL).returncode != 0:

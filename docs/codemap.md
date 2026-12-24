@@ -27,6 +27,8 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (v3.1.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
+| `tools/build_android.py`, `tools/bl2/android_build.py` | the Android build under build/android: SDL and the Java framework from android-port, DXVK and `libmain.so` for ARM64, then the debug APK | `android_build.build` |
+| `platform/android/` | the Gradle project: the Activity, which points the run at the app's own folders, and the package's identity | `GameActivity` |
 | `tools/perf_blocks.py` | a `perf record` of `bl2native` charged to guest blocks through the `BL2_PERF_MAP` map | `uv run --no-project python tools/perf_blocks.py perf.data /tmp/perf-<pid>.map` |
 | `tools/place_player.py` | lists the pawns of a running `bl2native`, places the player, or lets the game's console run commands (`--commands`; then `open Ice_P` goes to a level), through its memory | `python3 tools/place_player.py PID X Y Z YAW` |
 | `tools/upk.py` | the game's cooked UE3 packages: unpack, the name table, exports, the properties objects set, `Const` values (the `WPS_*` profile setting IDs), calls and int constants in a script function (`tools/bl2/ue3_package.py`, LZO1X in `tools/bl2/lzo.py`) | `uv run --frozen python tools/upk.py WillowGame consts WPS_` |

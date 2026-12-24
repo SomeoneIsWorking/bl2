@@ -30,3 +30,17 @@ cull distances, dynamic rendering, maintenance 5 and 6. The game without its DLC
 bit scans, CMOVcc, PUSHAD, CMPXCHG8B). With them added its tests pass there. Two things to keep in mind: a locked exchange on
 an unaligned address stops an ARM processor where a PC allows it, and x86port now handles it; and the JIT runs guest threads one at
 a time, so of the phone's eight cores one carries the game's code.
+
+2026-12-24, steps 2 and 3: the game runs on the phone from boot into Windshear Waste, with the right picture.
+`tools/build_android.py` builds the APK. Three things made the difference to its speed:
+
+- guest threads run in parallel, each host thread with its own JIT engine (x86port `893a5d8`, win32-guest `b908e23`): the main menu
+  at 1280x592 went from about 25 to 51-56 fps;
+- Direct3D calls run without the lock that keeps other Windows services in turns (win32-guest `5a9b4f2`): the level went from 37 to
+  43 fps where the processor is the limit;
+- the picture and the settings: the menu runs at 16 fps at the screen's 2728x1264, at 40 at 1552x720, and at 47 there without ambient
+  occlusion. So on a phone Auto is 720 lines in the screen's shape and the first settings are the game's level 3 of 5.
+
+In the level the game's render thread is the limit (95% of one core at 1036x480); two thirds of it is the game's own code. About 1.7 GB of
+memory; the phone reported at most light heat in runs of a few minutes. Not shown yet: a level at the phone's new defaults, a long session,
+play by hand, sound.

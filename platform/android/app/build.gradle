@@ -1,0 +1,41 @@
+plugins {
+    id "com.android.application"
+}
+
+// Given by the maintainer build: the staged native libraries (<dir>/arm64-v8a/*.so) and the Java
+// sources of SDL and of the shared Android framework, from android-port's dependency prefix.
+def required = { String name ->
+    def value = project.findProperty(name)
+    if (!value) throw new GradleException("pass -P${name}=<path>")
+    def path = file(value)
+    if (!path.isDirectory()) throw new GradleException("${name} is not a directory: ${path}")
+    path
+}
+def jniLibsDir = required("bl2JniLibs")
+def sdlJavaDir = required("bl2SdlJava")
+def frameworkJavaDir = required("bl2FrameworkJava")
+
+android {
+    namespace = "com.someoneisworking.bl2"
+    compileSdk = 36
+    buildFeatures {
+        buildConfig = true
+    }
+    defaultConfig {
+        applicationId = "com.someoneisworking.bl2"
+        minSdk = 31
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk { abiFilters "arm64-v8a" }
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDirs = [jniLibsDir]
+            java.srcDirs += [sdlJavaDir, frameworkJavaDir]
+        }
+    }
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+}

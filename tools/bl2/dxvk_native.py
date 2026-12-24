@@ -3,7 +3,7 @@
 The sources are pinned GitHub commit archives checked by SHA-256; DXVK's git submodules are laid into
 the unpacked tree at their submodule paths. Only D3D9 is built, with the SDL3 window system.
 The prefix is `$RE_DEPS_DIR/<name>`, default `~/.local/share/re-deps`, and is consumed through
-pkg-config (`dxvk-d3d9.pc`).
+pkg-config (`dxvk-d3d9.pc`). An Android prefix also holds the pinned Vulkan headers.
 """
 
 from __future__ import annotations
@@ -64,6 +64,15 @@ NATIVE_TOOLS = {
     "glslangValidator": "sudo dnf install glslang (Fedora) or sudo apt install glslang-tools (Debian/Ubuntu)",
     "pkg-config": "sudo dnf install pkgconf (Fedora) or sudo apt install pkg-config (Debian/Ubuntu)",
 }
+# DXVK loads SDL by file name and knows none for Android, where the package holds it as libSDL3.so.
+ANDROID_SDL_NAME = (
+    "src/wsi/sdl3/wsi_platform_sdl3.cpp",
+    '#elif defined(__APPLE__)\n',
+    '#elif defined(__ANDROID__)\n        "libSDL3.so"\n#elif defined(__APPLE__)\n',
+)
+# Every phone whose GPU runs DXVK has it; its atomics are single instructions, not calls.
+ANDROID_ARCH = "-march=armv8.2-a"
+ANDROID_VULKAN_HEADERS = "vulkan-headers"
 SDL3_INSTALL = "sudo dnf install SDL3-devel (Fedora) or sudo apt install libsdl3-dev (Debian/Ubuntu)"
 
 
@@ -134,14 +143,17 @@ def _source_tree(work: Path) -> Path:
     return source
 
 
-def provision(cc: str, cxx: str) -> Path:
-    """Return the DXVK native prefix, building it unless its marker matches this contract."""
+def _tools() -> str:
+    """The meson to build with, once every tool the build needs is there."""
     meson = _tool("meson", MESON_INSTALL)
     for name, install in NATIVE_TOOLS.items():
         _tool(name, install)
-    if subprocess.run(["pkg-config", "--exists", "sdl3"]).returncode != 0:
-        refuse(f"SDL3 development files are required to build {PACKAGE}: {SDL3_INSTALL}")
-    contract = _contract(cc, cxx, meson)
+    return meson
+
+
+def _build(meson: str, contract: dict[str, object], environment: dict[str, str], setup_options: list[str],
+           android: bool = False) -> Path:
+    """The prefix of this contract, built unless its marker matches."""
     key = hashlib.sha256(json.dumps(contract, sort_keys=True).encode()).hexdigest()[:12]
     prefix = _deps_root() / f"{PACKAGE}-{DXVK.commit[:12]}-{key}"
     marker = prefix / f"{PACKAGE}.json"
@@ -149,18 +161,62 @@ def provision(cc: str, cxx: str) -> Path:
         return prefix
     work = _deps_root() / "work" / prefix.name
     source = _source_tree(work)
+    if android:
+        _name_android_sdl(source)
     build = work / "build"
     if build.exists():
         shutil.rmtree(build)
     if prefix.exists():
         shutil.rmtree(prefix)
-    environment = {**os.environ, "CC": cc, "CXX": cxx}
     setup = [meson, "setup", str(build), str(source), "--buildtype=release", "--libdir=lib",
-             f"--prefix={prefix}", *MESON_OPTIONS]
+             f"--prefix={prefix}", *MESON_OPTIONS, *setup_options]
     print(f"bl2: building {PACKAGE} {DXVK.commit[:12]} into {prefix}")
     for step in (setup, [meson, "compile", "-C", str(build)], [meson, "install", "-C", str(build)]):
         if subprocess.run(step, env=environment, stdout=subprocess.DEVNULL).returncode != 0:
             refuse(f"{' '.join(step[:2])} for {PACKAGE} failed; the log is under {build / 'meson-logs'}")
+    if android:
+        shutil.copytree(source / "include" / "vulkan" / "include", prefix / ANDROID_VULKAN_HEADERS)
     marker.write_text(json.dumps(contract, indent=2, sort_keys=True) + "\n")
     shutil.rmtree(work / "source")
     return prefix
+
+
+def _name_android_sdl(source: Path) -> None:
+    path, before, after = ANDROID_SDL_NAME
+    text = (source / path).read_text()
+    if text.count(before) != 1:
+        refuse(f"{path} of DXVK {DXVK.commit[:12]} no longer names SDL's library where expected")
+    (source / path).write_text(text.replace(before, after))
+
+
+def provision(cc: str, cxx: str) -> Path:
+    """The prefix for this machine."""
+    meson = _tools()
+    if subprocess.run(["pkg-config", "--exists", "sdl3"]).returncode != 0:
+        refuse(f"SDL3 development files are required to build {PACKAGE}: {SDL3_INSTALL}")
+    return _build(meson, _contract(cc, cxx, meson), {**os.environ, "CC": cc, "CXX": cxx}, [])
+
+
+def provision_android(toolchain: Path, api: int, sdl_prefix: Path) -> Path:
+    """The prefix for an ARM64 Android device, from the NDK's `toolchain` (its LLVM folder)."""
+    meson = _tools()
+    cc = str(toolchain / "bin" / f"aarch64-linux-android{api}-clang")
+    contract = {**_contract(cc, cc + "++", meson), "android": api, "arch": ANDROID_ARCH, "change": list(ANDROID_SDL_NAME)}
+    machine = _deps_root() / "work" / f"android-{api}-arm64.ini"
+    machine.parent.mkdir(parents=True, exist_ok=True)
+    machine.write_text(f"""[binaries]
+c = '{cc}'
+cpp = '{cc}++'
+ar = '{toolchain / "bin" / "llvm-ar"}'
+strip = '{toolchain / "bin" / "llvm-strip"}'
+pkg-config = 'pkg-config'
+[properties]
+pkg_config_libdir = '{sdl_prefix / "lib" / "pkgconfig"}'
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+""")
+    arch = [f"-D{language}_args={ANDROID_ARCH}" for language in ("c", "cpp")]
+    return _build(meson, contract, dict(os.environ), [*arch, "--cross-file", str(machine)], android=True)

@@ -14,8 +14,8 @@ struct PictureSize {
   bool operator==(const PictureSize &) const = default;
 };
 
-// The picture sizes the game offers on one screen: "Auto", the screen's own size, then the usual heights up to
-// the screen's (720p, 1080p, ...), each as wide as the screen's shape makes it.
+// The picture sizes the game offers on one screen: "Auto", the screen's own size or a height given for it, then the
+// usual heights up to the screen's (720p, 1080p, ...), each as wide as the screen's shape makes it.
 class DisplayModes {
 public:
   struct Mode {
@@ -24,7 +24,8 @@ public:
     PictureSize size;
   };
 
-  explicit DisplayModes(PictureSize screen);
+  // `auto_height` 0: Auto is the screen's own size.
+  explicit DisplayModes(PictureSize screen, int auto_height = 0);
 
   [[nodiscard]] std::span<const Mode> modes() const {
     return modes_;
