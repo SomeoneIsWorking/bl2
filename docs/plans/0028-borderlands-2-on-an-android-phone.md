@@ -42,5 +42,10 @@ a time, so of the phone's eight cores one carries the game's code.
   occlusion. So on a phone Auto is 720 lines in the screen's shape and the first settings are the game's level 3 of 5.
 
 In the level the game's render thread is the limit (95% of one core at 1036x480); two thirds of it is the game's own code. About 1.7 GB of
-memory; the phone reported at most light heat in runs of a few minutes. Not shown yet: a level at the phone's new defaults, a long session,
-play by hand, sound.
+memory; the phone reported at most light heat in runs of a few minutes. Not shown yet: a long session, play by hand, sound.
+
+2026-12-24, speed: the translated code did not fit the processor's 64 KB instruction cache. x86port `0d1e23c` makes the average block
+382 bytes instead of 707 (code shared between blocks, addresses kept in registers, flags nobody reads left out). In the level at
+1036x480 the render thread goes from 54.6 to 47.0 million cycles a frame, and the phone from 45 to 52 fps while it is cool; warm, it
+lowers its clock and gives about 45. The system already runs that thread on the fastest core, so choosing the core gains nothing. At the phone's own defaults (1552x720, level 3) the same place
+in the level runs at 46 fps.

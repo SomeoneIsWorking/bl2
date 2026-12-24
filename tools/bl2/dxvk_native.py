@@ -36,27 +36,29 @@ class Archive:
         return f"https://github.com/{self.owner}/{self.repository}/archive/{self.commit}.tar.gz"
 
 
-# v3.1.1 and its submodules at the commits that tag records.
-DXVK = Archive("doitsujin", "dxvk", "1e0f92318d6ec7b7286e050d9e24fd01a2d09c92",
-               "5a81a12c5c18d18856dbd05769ba14ac25ff23b457b4e941d8c332de1a9a8d9a", ".")
+# Our fork: v3.2.1 and upstream's commits after it, with a fallback for each Vulkan feature a mobile driver lacks,
+# chosen from what the driver reports. Its submodules are at the commits it records.
+DXVK = Archive("SomeoneIsWorking", "dxvk", "72778a731e6c80f31496d69c8e70cbdaafa4d0d3",
+               "2a9dda582b4dbb1c1a5f3e04926b798bd4281de0cb6edb4e94a9fa3dd833662f", ".")
 SUBMODULES = (
     Archive("Joshua-Ashton", "mingw-directx-headers", "9df86f2341616ef1888ae59919feaa6d4fad693d",
             "9c1b8bbfd2d6c758fac4d93c2808a46bc1eee429fe656b4f21b29e02615aa8aa", "include/native/directx"),
-    Archive("KhronosGroup", "Vulkan-Headers", "8864cdc896bbc2a9b6eb36b3218fc9ef57908d77",
-            "35824117f649befc664a12622bc801eddbba036ac03d906db400ee1c1e7903e9", "include/vulkan"),
+    Archive("KhronosGroup", "Vulkan-Headers", "6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+            "9044fbb356160e43201dc2094acb44c8a906722a63a35f48fc0f051579db9bb6", "include/vulkan"),
     Archive("KhronosGroup", "SPIRV-Headers", "04f10f650d514df88b76d25e83db360142c7b174",
             "1b220e3eec1714f0451b0e3652979bd280edf10893f617837b88e6359a804ded", "include/spirv"),
-    Archive("doitsujin", "libdisplay-info", "275e6459c7ab1ddd4b125f28d0440716e4888078",
-            "c83c3e600f90a3ac98932e9259de62ad8ad3a65dd5efb1d2abcb1e4d1c8f494a", "subprojects/libdisplay-info"),
-    Archive("doitsujin", "dxbc-spirv", "bf14419e5fa7eacb817b7b632f03cb61d61bbad7",
-            "7a2bd35d2a2186f5f77137c00302b0d9364ac01017e8ae41e30f61850d7cc2f4", "subprojects/dxbc-spirv"),
+    Archive("doitsujin", "libdisplay-info", "e31831929007a7b46c4150a43597a2ba73d0db76",
+            "b5ce21249c1efe5ae16fa8500dc8f62e46c36f8b4b2ac971eeb8ddb0153ce141", "subprojects/libdisplay-info"),
+    Archive("SomeoneIsWorking", "dxbc-spirv", "060307e9692a5ccbdf222e5346cfb19629ae6264",
+            "aa4974ff5e30a768101a1268334bb5f90a97573a9398f03a9a677645044541fe", "subprojects/dxbc-spirv"),
     Archive("KhronosGroup", "SPIRV-Headers", "c8ad050fcb29e42a2f57d9f59e97488f465c436d",
             "5b6f38b430f1c68c7395c570053403da14eb4cecc7fcb4040e7a5248c2f63874",
             "subprojects/dxbc-spirv/submodules/spirv_headers"),
 )
 MESON_OPTIONS = (
     "-Denable_d3d9=true", "-Denable_d3d8=false", "-Denable_dxgi=false", "-Denable_d3d10=false",
-    "-Denable_d3d11=false", "-Dnative_sdl3=enabled", "-Dnative_sdl2=disabled", "-Dnative_glfw=disabled",
+    "-Denable_d3d11=false", "-Denable_ddraw=false",
+    "-Dnative_sdl3=enabled", "-Dnative_sdl2=disabled", "-Dnative_glfw=disabled",
 )
 MESON_INSTALL = "pip install --user meson, or sudo dnf install meson (Fedora) / sudo apt install meson (Debian/Ubuntu)"
 NATIVE_TOOLS = {
@@ -64,13 +66,7 @@ NATIVE_TOOLS = {
     "glslangValidator": "sudo dnf install glslang (Fedora) or sudo apt install glslang-tools (Debian/Ubuntu)",
     "pkg-config": "sudo dnf install pkgconf (Fedora) or sudo apt install pkg-config (Debian/Ubuntu)",
 }
-# DXVK loads SDL by file name and knows none for Android, where the package holds it as libSDL3.so.
-ANDROID_SDL_NAME = (
-    "src/wsi/sdl3/wsi_platform_sdl3.cpp",
-    '#elif defined(__APPLE__)\n',
-    '#elif defined(__ANDROID__)\n        "libSDL3.so"\n#elif defined(__APPLE__)\n',
-)
-# Every phone whose GPU runs DXVK has it; its atomics are single instructions, not calls.
+# Every device whose GPU runs DXVK has it; its atomics are single instructions, not calls.
 ANDROID_ARCH = "-march=armv8.2-a"
 ANDROID_VULKAN_HEADERS = "vulkan-headers"
 SDL3_INSTALL = "sudo dnf install SDL3-devel (Fedora) or sudo apt install libsdl3-dev (Debian/Ubuntu)"
@@ -161,8 +157,6 @@ def _build(meson: str, contract: dict[str, object], environment: dict[str, str],
         return prefix
     work = _deps_root() / "work" / prefix.name
     source = _source_tree(work)
-    if android:
-        _name_android_sdl(source)
     build = work / "build"
     if build.exists():
         shutil.rmtree(build)
@@ -181,14 +175,6 @@ def _build(meson: str, contract: dict[str, object], environment: dict[str, str],
     return prefix
 
 
-def _name_android_sdl(source: Path) -> None:
-    path, before, after = ANDROID_SDL_NAME
-    text = (source / path).read_text()
-    if text.count(before) != 1:
-        refuse(f"{path} of DXVK {DXVK.commit[:12]} no longer names SDL's library where expected")
-    (source / path).write_text(text.replace(before, after))
-
-
 def provision(cc: str, cxx: str) -> Path:
     """The prefix for this machine."""
     meson = _tools()
@@ -201,7 +187,7 @@ def provision_android(toolchain: Path, api: int, sdl_prefix: Path) -> Path:
     """The prefix for an ARM64 Android device, from the NDK's `toolchain` (its LLVM folder)."""
     meson = _tools()
     cc = str(toolchain / "bin" / f"aarch64-linux-android{api}-clang")
-    contract = {**_contract(cc, cc + "++", meson), "android": api, "arch": ANDROID_ARCH, "change": list(ANDROID_SDL_NAME)}
+    contract = {**_contract(cc, cc + "++", meson), "android": api, "arch": ANDROID_ARCH}
     machine = _deps_root() / "work" / f"android-{api}-arm64.ini"
     machine.parent.mkdir(parents=True, exist_ok=True)
     machine.write_text(f"""[binaries]

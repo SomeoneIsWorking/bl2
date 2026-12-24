@@ -24,7 +24,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/` | Python: shared-repo pins and resolution, the install location, the Clang/Ninja build of `build/agent` and `build/player` | `shared_repos.ensure`, `native_build.build` |
 | `external/bl2-decomp/config/` | guest addresses, field offsets and PhysX vtable slots by name, generated at build time into `bl2::symbols::<image>` (`borderlands2_symbols.hpp`, `physxcore_symbols.hpp`; `exe::` and `abi::` in the sources) by symbol-constants | `bl2_symbols` (CMake) |
 | `tools/bl2/decomp.py` | the bl2-decomp submodule checked out at its pin before a build | `decomp.ensure` |
-| `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (v3.1.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
+| `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (our fork of v3.2.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `tools/build_android.py`, `tools/bl2/android_build.py` | the Android build under build/android: SDL and the Java framework from android-port, DXVK and `libmain.so` for ARM64, then the debug APK | `android_build.build` |
