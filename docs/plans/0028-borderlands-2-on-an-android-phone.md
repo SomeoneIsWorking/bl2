@@ -49,3 +49,11 @@ memory; the phone reported at most light heat in runs of a few minutes. Not show
 1036x480 the render thread goes from 54.6 to 47.0 million cycles a frame, and the phone from 45 to 52 fps while it is cool; warm, it
 lowers its clock and gives about 45. The system already runs that thread on the fastest core, so choosing the core gains nothing. At the phone's own defaults (1552x720, level 3) the same place
 in the level runs at 46 fps.
+
+2026-12-24, calls to the host: in the level the render thread calls Direct3D and Windows locks about 35,000 times a frame, and every call
+left the translated code and came back. `tests/guest_call_bench.cpp` replays that mix through the shipping call path against a device
+that does nothing, with no game, in under a second. It showed 640 instructions a call on the PC; with the calls made in place and the locks
+kept in guest memory (win32-guest `6fc7e3e`) it shows 202, and 56 cycles on the tablet. In the level on the tablet the render thread goes from 64
+to 47 million instructions a frame and from 46 to about 42 million cycles, and the frame rate from 35-39 to 40-45 at 480 lines. The phone is not
+measured with it yet. What remains is mostly the game's own code, and much of its time is waiting: about 1.5 million
+instruction cache misses a frame.

@@ -103,6 +103,13 @@ target_link_libraries(bl2solver PUBLIC Jolt PRIVATE lucent::lucent)
 add_executable(gpu_solver_test EXCLUDE_FROM_ALL tests/gpu_solver_test.cpp)
 target_link_libraries(gpu_solver_test PRIVATE bl2solver)
 
+# What a call from the guest to the host costs; needs no game, GPU or display.
+# `cmake --build build/agent --target guest_call_bench`.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(BL2_DXVK REQUIRED IMPORTED_TARGET dxvk-d3d9)
+add_executable(guest_call_bench EXCLUDE_FROM_ALL tests/guest_call_bench.cpp)
+target_link_libraries(guest_call_bench PRIVATE win32guest::win32guest win32guest::d3d9 PkgConfig::BL2_DXVK)
+
 set(bl2native_sources
   src/app/main.cpp
   src/config/player_settings.cpp

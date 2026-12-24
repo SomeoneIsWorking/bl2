@@ -26,6 +26,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `tools/bl2/decomp.py` | the bl2-decomp submodule checked out at its pin before a build | `decomp.ensure` |
 | `tools/bl2/dxvk_native.py` | DXVK native's D3D9 (our fork of v3.2.1 and its submodules as SHA-256-pinned archives) built once per revision and toolchain into `~/.local/share/re-deps` (`$RE_DEPS_DIR`), consumed through `dxvk-d3d9.pc` | `dxvk_native.provision` |
 | `tools/bl2/guest_system.py` | the guest's `C:\Windows\system32`: the Microsoft runtime DLLs extracted from the install's own redistributables and checked by SHA-256 | `guest_system.ensure` |
+| `tests/guest_call_bench.cpp` | what a call from the guest to Direct3D or a critical section costs, with no game: `cmake --build build/agent --target guest_call_bench`; its `locks` mode checks contention | `run_calls`, `run_locks` |
 | `tools/build.py` | maintainer build and headless run | `main` |
 | `tools/build_android.py`, `tools/bl2/android_build.py` | the Android build under build/android: SDL and the Java framework from android-port, DXVK and `libmain.so` for ARM64, then the debug APK | `android_build.build` |
 | `platform/android/` | the Gradle project: the Activity, which points the run at the app's own folders, and the package's identity | `GameActivity` |
