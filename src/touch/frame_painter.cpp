@@ -13,16 +13,46 @@
 namespace bl2::touch {
 namespace {
 
-constexpr DWORD kVertexFormat = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
+// Programs of the port's own, in Direct3D 9's token form (shader model 3), as the game's are. A phone's driver (Adreno
+// 722) fails to compile DXVK's fixed-function pipeline, so what was drawn with that never showed (issue 0031).
+//
+//   vs_3_0: dcl_position v0; dcl_color v1; dcl_texcoord v2; dcl_position o0; dcl_color o1; dcl_texcoord o2.xy
+//           mad o0, v0, c0, c1; mov o1, v1; mov o2.xy, v2
+constexpr auto kVertexProgram = std::to_array<DWORD>({
+    0xFFFE0300,                                                 // vs_3_0
+    0x0200001F, 0x80000000, 0x900F0000,                         // dcl_position v0
+    0x0200001F, 0x8000000A, 0x900F0001,                         // dcl_color v1
+    0x0200001F, 0x80000005, 0x900F0002,                         // dcl_texcoord v2
+    0x0200001F, 0x80000000, 0xE00F0000,                         // dcl_position o0
+    0x0200001F, 0x8000000A, 0xE00F0001,                         // dcl_color o1
+    0x0200001F, 0x80000005, 0xE0030002,                         // dcl_texcoord o2.xy
+    0x04000004, 0xE00F0000, 0x90E40000, 0xA0E40000, 0xA0E40001, // mad o0, v0, c0, c1
+    0x02000001, 0xE00F0001, 0x90E40001,                         // mov o1, v1
+    0x02000001, 0xE0030002, 0x90E40002,                         // mov o2.xy, v2
+    0x0000FFFF,                                                 // end
+});
+//   ps_3_0: texld r0, v1, s0; mul oC0, r0, v0
+constexpr auto kPixelProgram = std::to_array<DWORD>({
+    0xFFFF0300,                                     // ps_3_0
+    0x0200001F, 0x8000000A, 0x900F0000,             // dcl_color v0
+    0x0200001F, 0x80000005, 0x90030001,             // dcl_texcoord v1.xy
+    0x0200001F, 0x90000000, 0xA00F0800,             // dcl_2d s0
+    0x03000042, 0x800F0000, 0x90E40001, 0xA0E40800, // texld r0, v1, s0
+    0x03000005, 0x800F0800, 0x80E40000, 0x90E40000, // mul oC0, r0, v0
+    0x0000FFFF,                                     // end
+});
+
+constexpr DWORD kVertexFormat = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 struct FrameVertex {
-  float x;
+  float x; // pixels
   float y;
   float z;
-  float rhw;
   D3DCOLOR color;
   float u;
   float v;
 };
+
+constexpr DWORD kAllButAlpha = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE;
 
 BYTE channel(float value) {
   constexpr float kFull = 255.0F;
@@ -33,7 +63,33 @@ BYTE channel(float value) {
 
 FramePainter::FramePainter(IDirect3DDevice9 &device) : device_(device) {}
 
+bool FramePainter::make_programs() {
+  if (vertex_program_ && pixel_program_ && white_ != 0) {
+    return true;
+  }
+  IDirect3DVertexShader9 *vertex = nullptr;
+  IDirect3DPixelShader9 *pixel = nullptr;
+  if (FAILED(device_.CreateVertexShader(kVertexProgram.data(), &vertex))) {
+    return false;
+  }
+  vertex_program_.reset(vertex);
+  if (FAILED(device_.CreatePixelShader(kPixelProgram.data(), &pixel))) {
+    return false;
+  }
+  pixel_program_.reset(pixel);
+  constexpr std::array<std::uint8_t, 4> kWhite{0xFF, 0xFF, 0xFF, 0xFF};
+  white_ = upload(kWhite, 1);
+  return white_ != 0;
+}
+
 bool FramePainter::begin(IDirect3DSurface9 &back_buffer) {
+  D3DSURFACE_DESC size;
+  if (!make_programs() || FAILED(back_buffer.GetDesc(&size))) {
+    if (!std::exchange(refused_, true)) {
+      lucent::warn("touch", "the device refuses the programs that draw over the frame");
+    }
+    return false;
+  }
   if (!game_state_) {
     IDirect3DStateBlock9 *made = nullptr;
     if (FAILED(device_.CreateStateBlock(D3DSBT_ALL, &made))) {
@@ -57,7 +113,30 @@ bool FramePainter::begin(IDirect3DSurface9 &back_buffer) {
   device_.SetRenderTarget(0, &back_buffer);
   device_.BeginScene();
   set_states();
+  const auto width = static_cast<float>(size.Width);
+  const auto height = static_cast<float>(size.Height);
+  // Pixels to clip space: c0 scales, c1 moves.
+  const std::array<float, 8> to_clip{2 / width, -2 / height, 0, 0, -1, 1, 0, 1};
+  device_.SetVertexShaderConstantF(0, to_clip.data(), 2);
+  make_opaque(width, height);
   return true;
+}
+
+// The game leaves any alpha at all in its frame. Android blends the app's picture by it as soon as something else is
+// on the screen, the volume bar for one, and the frame turned black.
+void FramePainter::make_opaque(float width, float height) {
+  constexpr D3DCOLOR kOpaque = 0xFFFFFFFF;
+  const std::array<FrameVertex, 3> corners{{
+      {.x = 0, .y = 0, .z = 0, .color = kOpaque, .u = 0, .v = 0},
+      {.x = 2 * width, .y = 0, .z = 0, .color = kOpaque, .u = 0, .v = 0},
+      {.x = 0, .y = 2 * height, .z = 0, .color = kOpaque, .u = 0, .v = 0},
+  }};
+  device_.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+  device_.SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
+  device_.SetTexture(0, images_.at(white_).get());
+  device_.DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, corners.data(), sizeof(FrameVertex));
+  device_.SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+  device_.SetRenderState(D3DRS_COLORWRITEENABLE, kAllButAlpha);
 }
 
 void FramePainter::end() {
@@ -74,7 +153,6 @@ void FramePainter::device_resets() {
 }
 
 void FramePainter::set_states() {
-  constexpr DWORD kAllButAlpha = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE;
   constexpr auto kStates = std::to_array<std::pair<D3DRENDERSTATETYPE, DWORD>>({
       {D3DRS_ZENABLE, D3DZB_FALSE},
       {D3DRS_ZWRITEENABLE, FALSE},
@@ -91,10 +169,7 @@ void FramePainter::set_states() {
       {D3DRS_CLIPPLANEENABLE, 0},
       {D3DRS_CULLMODE, D3DCULL_NONE},
       {D3DRS_FILLMODE, D3DFILL_SOLID},
-      {D3DRS_SHADEMODE, D3DSHADE_GOURAUD},
-      {D3DRS_LIGHTING, FALSE},
       {D3DRS_FOGENABLE, FALSE},
-      {D3DRS_SPECULARENABLE, FALSE},
   });
   for (const auto &[state, value] : kStates) {
     device_.SetRenderState(state, value);
@@ -110,21 +185,8 @@ void FramePainter::set_states() {
   for (const auto &[state, value] : kSampling) {
     device_.SetSamplerState(0, state, value);
   }
-  constexpr auto kStage = std::to_array<std::pair<D3DTEXTURESTAGESTATETYPE, DWORD>>({
-      {D3DTSS_COLORARG1, D3DTA_TEXTURE},
-      {D3DTSS_COLORARG2, D3DTA_DIFFUSE},
-      {D3DTSS_ALPHAARG1, D3DTA_TEXTURE},
-      {D3DTSS_ALPHAARG2, D3DTA_DIFFUSE},
-      {D3DTSS_TEXCOORDINDEX, 0},
-      {D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE},
-  });
-  for (const auto &[state, value] : kStage) {
-    device_.SetTextureStageState(0, state, value);
-  }
-  device_.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-  device_.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-  device_.SetVertexShader(nullptr);
-  device_.SetPixelShader(nullptr);
+  device_.SetVertexShader(vertex_program_.get());
+  device_.SetPixelShader(pixel_program_.get());
   device_.SetStreamSourceFreq(0, 1);
   device_.SetFVF(kVertexFormat);
 }
@@ -164,13 +226,9 @@ void FramePainter::release(std::uintptr_t image) {
 void FramePainter::draw(std::uintptr_t image,
                         std::span<const touch_ui::Vertex> vertices,
                         std::span<const int> indices) {
-  IDirect3DTexture9 *texture = nullptr;
-  if (image != 0) {
-    const auto found = images_.find(image);
-    if (found == images_.end()) {
-      return;
-    }
-    texture = found->second.get();
+  const auto found = images_.find(image != 0 ? image : white_);
+  if (found == images_.end()) {
+    return;
   }
   constexpr float kPixelCentre = 0.5F; // Direct3D 9 counts from a pixel's centre
   constexpr UINT kCorners = 3;
@@ -180,18 +238,13 @@ void FramePainter::draw(std::uintptr_t image,
     corners.push_back({.x = vertex.position.x - kPixelCentre,
                        .y = vertex.position.y - kPixelCentre,
                        .z = 0,
-                       .rhw = 1,
                        .color = D3DCOLOR_ARGB(
                            channel(vertex.alpha), channel(vertex.red), channel(vertex.green), channel(vertex.blue)),
                        .u = vertex.uv.x,
                        .v = vertex.uv.y});
   }
   const std::vector<std::uint16_t> order(indices.begin(), indices.end());
-  device_.SetTexture(0, texture);
-  // An image in the corners' colour, or that colour alone.
-  const DWORD operation = texture != nullptr ? D3DTOP_MODULATE : D3DTOP_SELECTARG2;
-  device_.SetTextureStageState(0, D3DTSS_COLOROP, operation);
-  device_.SetTextureStageState(0, D3DTSS_ALPHAOP, operation);
+  device_.SetTexture(0, found->second.get());
   device_.DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST,
                                  0,
                                  static_cast<UINT>(corners.size()),

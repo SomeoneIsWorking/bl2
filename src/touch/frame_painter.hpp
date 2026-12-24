@@ -37,7 +37,9 @@ public:
   void draw(std::uintptr_t image, std::span<const touch_ui::Vertex> vertices, std::span<const int> indices) override;
 
 private:
+  bool make_programs();
   void set_states();
+  void make_opaque(float width, float height);
 
   IDirect3DDevice9 &device_;
   ComRef<IDirect3DStateBlock9> game_state_;
@@ -45,6 +47,10 @@ private:
   ComRef<IDirect3DSurface9> game_depth_;
   std::unordered_map<std::uintptr_t, ComRef<IDirect3DTexture9>> images_;
   std::uintptr_t next_image_ = 1;
+  ComRef<IDirect3DVertexShader9> vertex_program_;
+  ComRef<IDirect3DPixelShader9> pixel_program_;
+  std::uintptr_t white_ = 0; // the image of what is drawn untextured
+  bool refused_ = false;
 };
 
 } // namespace bl2::touch

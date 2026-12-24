@@ -194,14 +194,11 @@ void TouchControls::draw(IDirect3DDevice9 &device) {
     geometry_ = geometry;
     controls_.set_geometry(geometry);
   }
-  if (!controls_.visible()) {
-    return;
-  }
   if (!painter_ || !painter_->paints(device)) {
     painter_ = std::make_unique<FramePainter>(device);
   }
   if (painter_->begin(*back_buffer)) {
-    controls_.present(*painter_);
+    controls_.present(*painter_); // nothing while they are hidden
     painter_->end();
   }
 }

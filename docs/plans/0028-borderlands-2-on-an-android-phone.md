@@ -105,4 +105,6 @@ a stick and the buttons by their letters. They step aside while a real gamepad i
 turning, walking, aiming, firing, pausing, leaving the app and coming back, and the back gesture as Escape. The game's files may
 also lie in the app's own storage (`files/game`), where a phone's `adb` can put them.
 
+On the phone the controls were invisible, for its driver refuses the fixed-function pipeline they were drawn with (issue 0031).
+
 Left: whether the player likes the places and the turning speed, moving the buttons, picking the game's files, packaging.

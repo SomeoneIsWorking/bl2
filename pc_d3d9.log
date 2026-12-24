@@ -1,0 +1,2 @@
+err:   Presenter: Failed to create Vulkan surface: VK_ERROR_OUT_OF_HOST_MEMORY
+err:   Failed to create Vulkan surface, VK_ERROR_OUT_OF_HOST_MEMORY
