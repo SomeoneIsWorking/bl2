@@ -13,10 +13,12 @@ Asked for 2026-12-24: split screen, which the console versions have and the PC v
 
 Read from its packages and executable, not yet run:
 
-- The mode's switch: `WillowGameViewportClient.IsPCSplitscreenEnabled` and `SetPCSplitscreenEnabled`, both native, and
-  `WillowPlayerController.DebugEnablePCSplitscreen`, which calls the second.
+- The mode's switch: `WillowGameViewportClient.IsPCSplitscreenEnabled` and `SetPCSplitscreenEnabled`, native functions
+  that read and write one global (0x1ad0bf0) nothing else in the executable touches. The one script that asks is
+  `WillowGameViewportClient.PlatformSupportsSplitscreen`; `WillowPlayerController.DebugEnablePCSplitscreen` sets it.
 - Joining and leaving: `WillowPlayerController.SplitScreenJoin`, `ServerSplitScreenJoin`, `ClientSplitScreenJoin`,
-  `SplitScreenLeave`; `SplitscreenHelper` runs them from the main menu (`FrontendGFxMovie.AddSplitscreenPlayer`).
+  `SplitScreenLeave`; `SplitscreenHelper` runs them from the main menu (`FrontendGFxMovie.HandleSplitscreenJoinAttempt`,
+  `AddSplitscreenPlayer`, `OnSplitLeaveClicked`), and the pause menu leaves through the same.
 - The picture: `GameViewportClient.SetSplitscreenConfiguration` and its layouts side by side and one above the other,
   the view angles for each (`FOVScalar_*Split_*` in DefaultGame.ini), and the video settings that `SystemSettingsSplitScreen2`
   lowers. `MAX_SPLITSCREEN_PLAYERS` is 2.
