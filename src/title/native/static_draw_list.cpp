@@ -1,11 +1,12 @@
 #include "title/native/static_draw_list.hpp"
 
+#include "borderlands2_symbols.hpp"
 #include "title/native/guest_function.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace bl2::title::native {
 namespace {
@@ -25,28 +26,38 @@ constexpr std::uint32_t kMaterialIndex = 0x08;
 constexpr std::uint32_t kStateIsSet = 0x18; // the material's state is with Direct3D
 constexpr std::uint32_t kVisibility = 0x0c; // above EBP: the array of a byte for each mesh of the level
 
-template <std::size_t... Sizes> constexpr auto joined(const std::array<std::uint8_t, Sizes> &...parts) {
-  std::array<std::uint8_t, (Sizes + ...)> all{};
-  auto at = all.begin();
-  ((at = std::ranges::copy(parts, at).out), ...);
-  return all;
-}
+// Where the loop calls the walk: inside its own code that the patch leaves unused.
+constexpr std::uint32_t kFirst = 0x40;
+constexpr std::uint32_t kNext = 0x50;
 
-constexpr std::uint32_t at(std::uint32_t offset) {
-  return exe::StaticDrawList_DrawVisible + offset;
-}
+// The compiler made the function once for each way of drawing, all alike up to what draws a mesh.
+constexpr std::array kDrawVisible{
+    exe::StaticDrawList_DrawVisible,        exe::StaticDrawList_DrawVisible_578160,
+    exe::StaticDrawList_DrawVisible_578350, exe::StaticDrawList_DrawVisible_578540,
+    exe::StaticDrawList_DrawVisible_578730, exe::StaticDrawList_DrawVisible_652c00,
+    exe::StaticDrawList_DrawVisible_652df0, exe::StaticDrawList_DrawVisible_652fe0,
+    exe::StaticDrawList_DrawVisible_6531d0, exe::StaticDrawList_DrawVisible_671340,
+    exe::StaticDrawList_DrawVisible_671530, exe::StaticDrawList_DrawVisible_671720,
+    exe::StaticDrawList_DrawVisible_671910, exe::StaticDrawList_DrawVisible_6a0770,
+    exe::StaticDrawList_DrawVisible_6a0960, exe::StaticDrawList_DrawVisible_6a0b50,
+    exe::StaticDrawList_DrawVisible_6a0d40, exe::StaticDrawList_DrawVisible_b97640,
+    exe::StaticDrawList_DrawVisible_bc0010, exe::StaticDrawList_DrawVisible_bc0200,
+    exe::StaticDrawList_DrawVisible_bc03f0, exe::StaticDrawList_DrawVisible_bc05e0,
+    exe::StaticDrawList_DrawVisible_bc07d0, exe::StaticDrawList_DrawVisible_bc0bb0,
+    exe::StaticDrawList_DrawVisible_bd49f0, exe::StaticDrawList_DrawVisible_bdbb20,
+    exe::StaticDrawList_DrawVisible_bf40d0, exe::StaticDrawList_DrawVisible_c1aad0,
+};
 
+// Jumps are relative, and so the same code serves every one of them.
 // call first; test: test eax, eax; jnz +5; jmp end; jmp draw
-constexpr auto kLoopCode = joined(transfer(kCallOpcode, {.from = at(kLoop), .to = kStaticDrawListFirst}),
+constexpr auto kLoopCode = joined(transfer(kCallOpcode, {.from = kLoop, .to = kFirst}),
                                   std::array<std::uint8_t, 4>{0x85, 0xc0, 0x75, 0x05},
-                                  transfer(kJumpOpcode, {.from = at(kLoopTest + 4), .to = at(kEnd)}),
-                                  transfer(kJumpOpcode, {.from = at(kLoopTest + 9), .to = at(kDraw)}));
+                                  transfer(kJumpOpcode, {.from = kLoopTest + 4, .to = kEnd}),
+                                  transfer(kJumpOpcode, {.from = kLoopTest + 9, .to = kDraw}));
 // call next; jmp test
-constexpr auto kNextCode = joined(transfer(kCallOpcode, {.from = at(kAfterDraw), .to = kStaticDrawListNext}),
-                                  transfer(kJumpOpcode, {.from = at(kAfterDraw + 5), .to = at(kLoopTest)}));
-static_assert(kLoop + kLoopCode.size() <= kStaticDrawListFirst - exe::StaticDrawList_DrawVisible);
-
-constexpr std::array kPatches{Patch{at(kLoop), kLoopCode}, Patch{at(kAfterDraw), kNextCode}};
+constexpr auto kNextCode = joined(transfer(kCallOpcode, {.from = kAfterDraw, .to = kNext}),
+                                  transfer(kJumpOpcode, {.from = kAfterDraw + 5, .to = kLoopTest}));
+static_assert(kLoop + kLoopCode.size() <= kFirst);
 
 // Leaves the first visible mesh from number `mesh` of material `material` on in the loop's registers and variables, and
 // EAX 0 when there is none.
@@ -84,18 +95,32 @@ int walk(X86pCpu *cpu, std::uint32_t material, std::uint32_t mesh) {
   return call.result(0).returns();
 }
 
-} // namespace
-
-int static_draw_list_first(X86pCpu *cpu) {
+int first_visible(X86pCpu *cpu) {
   return walk(cpu, 0, 0);
 }
 
-int static_draw_list_next(X86pCpu *cpu) {
+int next_visible(X86pCpu *cpu) {
   return walk(cpu, Memory().word(cpu->reg[kX86pEbp] - kMaterialIndex), cpu->reg[kX86pEsi] + 1);
 }
 
-std::span<const Patch> static_draw_list_patches() {
-  return kPatches;
+} // namespace
+
+std::vector<Function> static_draw_list_functions() {
+  std::vector<Function> all;
+  for (const std::uint32_t function : kDrawVisible) {
+    all.push_back({function + kFirst, "StaticDrawList_FirstVisible", first_visible});
+    all.push_back({function + kNext, "StaticDrawList_NextVisible", next_visible});
+  }
+  return all;
+}
+
+std::vector<Patch> static_draw_list_patches() {
+  std::vector<Patch> all;
+  for (const std::uint32_t function : kDrawVisible) {
+    all.push_back({function + kLoop, kLoopCode});
+    all.push_back({function + kAfterDraw, kNextCode});
+  }
+  return all;
 }
 
 } // namespace bl2::title::native

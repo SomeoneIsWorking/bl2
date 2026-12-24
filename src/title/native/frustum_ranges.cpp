@@ -191,6 +191,27 @@ int frustum_test_box(X86pCpu *cpu) {
   return call.result(call.arg(0)).returns(3);
 }
 
+// __thiscall (center, extent)
+int frustum_touches_box(X86pCpu *cpu) {
+  Call call(*cpu);
+  const Memory &memory = call.memory;
+  const Containment box =
+      Frustum(memory, call.object())
+          .test({.center = memory.load<Vector>(call.arg(0)), .extent = memory.load<Vector>(call.arg(1))});
+  return call.result(box.inside ? 1 : 0).returns(2);
+}
+
+// __thiscall (center, extent, whether it is all inside); returns whether some of it is
+int frustum_classify_box(X86pCpu *cpu) {
+  Call call(*cpu);
+  const Memory &memory = call.memory;
+  const Containment box =
+      Frustum(memory, call.object())
+          .test({.center = memory.load<Vector>(call.arg(0)), .extent = memory.load<Vector>(call.arg(1))});
+  memory.store<std::uint32_t>(call.arg(2), box.outside ? 0 : 1);
+  return call.result(box.inside ? 1 : 0).returns(3);
+}
+
 // __thiscall (results, strips, nodes)
 int index_range_tree_collect_all(X86pCpu *cpu) {
   Call call(*cpu);

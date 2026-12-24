@@ -12,6 +12,7 @@
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
+#include "title/memory_statistics.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/native/native_code.hpp"
 #include "title/option_rows.hpp"
@@ -202,6 +203,7 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::call_trace_override(address));
     }
     if (!config.retail_code) {
+      options.overrides.push_back(bl2::title::memory_without_statistics_override());
       options.native_code = bl2::title::native_code();
     }
     win32guest::process::Process process(executable, catalog, std::move(options));

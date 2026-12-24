@@ -2,6 +2,8 @@
 
 #include "title/native/patch.hpp"
 
+#include "win32guest/d3d9/device_states.hpp"
+
 #include "cpu.h"
 
 #include <cstdint>
@@ -23,7 +25,13 @@ struct Function {
 // code must stay as it is.
 [[nodiscard]] std::span<const Patch> native_patches();
 
-// Before any of them runs: where guest address 0 lies, and the leaf that calls the host function at EIP.
-void bind_native_functions(std::uint8_t *guest_memory, int (*host_leaf)(X86pCpu *cpu));
+// What the native functions reach of the process they run in.
+struct Host {
+  std::uint8_t *memory;                                                  // where guest address 0 lies
+  int (*leaf)(X86pCpu *cpu) = nullptr;                                   // calls the host function at EIP
+  const win32guest::d3d9::DeviceStates::Values *device_states = nullptr; // null: every state is set anew
+};
+// Before any of them runs.
+void bind_native_functions(const Host &host);
 
 } // namespace bl2::title::native

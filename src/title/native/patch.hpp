@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -26,6 +28,13 @@ constexpr std::array<std::uint8_t, 5> transfer(std::uint8_t opcode, const Route 
           static_cast<std::uint8_t>(distance >> 8U),
           static_cast<std::uint8_t>(distance >> 16U),
           static_cast<std::uint8_t>(distance >> 24U)};
+}
+
+template <std::size_t... Sizes> constexpr auto joined(const std::array<std::uint8_t, Sizes> &...parts) {
+  std::array<std::uint8_t, (Sizes + ...)> all{};
+  auto at = all.begin();
+  ((at = std::ranges::copy(parts, at).out), ...);
+  return all;
 }
 
 } // namespace bl2::title::native

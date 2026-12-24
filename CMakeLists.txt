@@ -115,11 +115,13 @@ target_link_libraries(guest_call_bench PRIVATE win32guest::win32guest win32guest
 add_library(bl2functions STATIC
   src/title/native/device_state.cpp
   src/title/native/frustum_ranges.cpp
+  src/title/native/material_constants.cpp
   src/title/native/material_lookups.cpp
+  src/title/native/mesh_visibility.cpp
   src/title/native/native_functions.cpp
   src/title/native/shader_constants.cpp
   src/title/native/static_draw_list.cpp)
-target_include_directories(bl2functions PUBLIC src)
+target_include_directories(bl2functions PUBLIC src "${BL2_WIN32GUEST_DIR}/src")
 target_link_libraries(bl2functions PUBLIC x86port_runtime PRIVATE bl2_symbols)
 if(MSVC)
   target_compile_options(bl2functions PRIVATE /W4 /WX /fp:precise)
@@ -133,6 +135,10 @@ if(TARGET x86port_slice_replay)
   add_executable(native_replay EXCLUDE_FROM_ALL tests/native_replay.cpp)
   target_link_libraries(native_replay PRIVATE bl2functions x86port_slice_replay)
 endif()
+
+# And those no recording holds, on random inputs beside the game's own from the player's executable.
+add_executable(native_check EXCLUDE_FROM_ALL tests/native_check.cpp)
+target_link_libraries(native_check PRIVATE bl2functions bl2_symbols)
 
 set(bl2native_sources
   src/app/main.cpp
@@ -180,6 +186,7 @@ set(bl2native_sources
   src/title/engine_objects.cpp
   src/title/guest_frame.cpp
   src/title/input_overrides.cpp
+  src/title/memory_statistics.cpp
   src/title/movie_overrides.cpp
   src/title/native/native_code.cpp
   src/title/option_rows.cpp

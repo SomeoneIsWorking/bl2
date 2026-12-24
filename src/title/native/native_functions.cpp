@@ -4,11 +4,15 @@
 #include "title/native/device_state.hpp"
 #include "title/native/frustum_ranges.hpp"
 #include "title/native/guest_function.hpp"
+#include "title/native/material_constants.hpp"
 #include "title/native/material_lookups.hpp"
+#include "title/native/mesh_visibility.hpp"
 #include "title/native/shader_constants.hpp"
 #include "title/native/static_draw_list.hpp"
 
 #include <array>
+#include <span>
+#include <vector>
 
 namespace bl2::title::native {
 namespace {
@@ -17,6 +21,15 @@ namespace exe = symbols::borderlands2;
 
 constexpr std::array kFunctions{
     Function{exe::Frustum_TestBox, "Frustum_TestBox", frustum_test_box},
+    Function{exe::Frustum_TouchesBox, "Frustum_TouchesBox", frustum_touches_box},
+    Function{exe::Frustum_ClassifyBox, "Frustum_ClassifyBox", frustum_classify_box},
+    Function{exe::PrimitiveProxy_IsShownIn, "PrimitiveProxy_IsShownIn", primitive_proxy_shown_in},
+    Function{exe::PrimitiveProxy_CastsShadowIn, "PrimitiveProxy_CastsShadowIn", primitive_proxy_casts_shadow_in},
+    Function{exe::StaticMeshVisibility_Add, "StaticMeshVisibility_Add", static_mesh_visibility_add},
+    Function{exe::MaterialUses_Both, "MaterialUses_Both", material_uses_both},
+    Function{kMaterialPixelConstants, "MaterialPixelConstants_Set", material_pixel_constants_set},
+    Function{kMaterialVertexConstants, "MaterialVertexConstants_Set", material_vertex_constants_set},
+    Function{exe::VertexFactory_SetStreams, "VertexFactory_SetStreams", vertex_factory_set_streams},
     Function{exe::IndexRangeTree_CollectAll, "IndexRangeTree_CollectAll", index_range_tree_collect_all},
     Function{
         exe::IndexRangeTree_CollectInFrustum, "IndexRangeTree_CollectInFrustum", index_range_tree_collect_in_frustum},
@@ -31,8 +44,6 @@ constexpr std::array kFunctions{
     Function{exe::MaterialProxy_FindTexture, "MaterialProxy_FindTexture", material_instance_find_texture},
     Function{exe::D3D9Device_SetVertexConstantsToo, "D3D9Device_SetVertexConstantsToo", d3d9_set_vertex_constants},
     Function{exe::D3D9Device_SetPixelConstantsToo, "D3D9Device_SetPixelConstantsToo", d3d9_set_pixel_constants},
-    Function{kStaticDrawListFirst, "StaticDrawList_FirstVisible", static_draw_list_first},
-    Function{kStaticDrawListNext, "StaticDrawList_NextVisible", static_draw_list_next},
     Function{exe::D3D9Device_SetVertexConstants, "D3D9Device_SetVertexConstants", d3d9_set_vertex_constants},
     Function{exe::D3D9Device_SetPixelConstants, "D3D9Device_SetPixelConstants", d3d9_set_pixel_constants},
     Function{exe::D3D9Device_SetSampler, "D3D9Device_SetSampler", d3d9_set_sampler},
@@ -49,16 +60,29 @@ constexpr std::array kFunctions{
 } // namespace
 
 std::span<const Function> native_functions() {
-  return kFunctions;
+  static const std::vector<Function> kAll = [] {
+    std::vector<Function> all(kFunctions.begin(), kFunctions.end());
+    const std::vector<Function> walks = static_draw_list_functions();
+    all.insert(all.end(), walks.begin(), walks.end());
+    return all;
+  }();
+  return kAll;
 }
 
 std::span<const Patch> native_patches() {
-  return static_draw_list_patches();
+  static const std::vector<Patch> kAll = [] {
+    std::vector<Patch> all = static_draw_list_patches();
+    const std::span<const Patch> constants = material_constants_patches();
+    all.insert(all.end(), constants.begin(), constants.end());
+    return all;
+  }();
+  return kAll;
 }
 
-void bind_native_functions(std::uint8_t *memory, int (*leaf)(X86pCpu *cpu)) {
-  guest_memory = memory;
-  host_leaf = leaf;
+void bind_native_functions(const Host &host) {
+  guest_memory = host.memory;
+  host_leaf = host.leaf;
+  device_states = host.device_states;
 }
 
 } // namespace bl2::title::native

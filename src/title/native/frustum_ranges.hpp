@@ -7,6 +7,8 @@
 namespace bl2::title::native {
 
 int frustum_test_box(X86pCpu *cpu);
+int frustum_touches_box(X86pCpu *cpu);
+int frustum_classify_box(X86pCpu *cpu);
 int index_range_tree_collect_all(X86pCpu *cpu);
 int index_range_tree_collect_in_frustum(X86pCpu *cpu);
 

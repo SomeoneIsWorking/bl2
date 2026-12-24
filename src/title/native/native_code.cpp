@@ -2,6 +2,7 @@
 
 #include "title/native/native_functions.hpp"
 
+#include "win32guest/d3d9/bridge.hpp"
 #include "win32guest/process/leaf.hpp"
 
 namespace bl2::title {
@@ -18,7 +19,9 @@ win32guest::process::NativeCode native_code() {
 }
 
 void bind_native_code(win32guest::process::Process &process) {
-  native::bind_native_functions(process.memory().memory().host, win32guest::process::call_host_leaf);
+  native::bind_native_functions({.memory = process.memory().memory().host,
+                                 .leaf = win32guest::process::call_host_leaf,
+                                 .device_states = &process.extension<win32guest::d3d9::Bridge>().states().values()});
 }
 
 } // namespace bl2::title

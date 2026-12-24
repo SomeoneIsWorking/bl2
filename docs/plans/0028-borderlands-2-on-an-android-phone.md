@@ -72,5 +72,12 @@ cost follows how many separate things are drawn, not how many triangles they hav
 called from the translated code. Each was held against recordings of the game's own code (`tests/native_replay.cpp`): the same Direct3D calls
 with the same arguments and the same memory at the end. Over the recorded render thread that is 34% fewer instructions and 21% fewer
 cycles on the tablet. In the level at 1036x480 the render thread goes from 48.8 to 42.4 million instructions a frame and the tablet runs at
-44-50 fps, where it ran at 43-49. What is left is spread thin: the hottest hundred functions are 40% of the thread. Next are the second
-culling test (`0x005041e0`, 4.5%), the material constants, and the memory tracker.
+44-50 fps, where it ran at 43-49. What is left is spread thin: the hottest hundred functions are 40% of the thread.
+
+2026-12-24, more of them: view culling, the material constants, all 28 copies of the walk over static meshes, and a Direct3D state is no
+longer set to what it already is. The game's statistics of its own memory are left out. The render thread goes from 42.2 to 33.3 million
+instructions a frame and from about 34 to 30 million cycles, with the same picture. The frame rate did not follow: 45-48 fps after, 46-51
+before. No thread is busy all the time any more, and the tablet lowers its clocks as the work falls: the render thread used 1.6-1.7 GHz
+before and 1.4 after, on cores that reach 2.15 and 2.49, and the graphics chip runs at 280-600 of its 750 MHz. At 1554x720 the same place
+runs at 35-38 fps; with shadow maps of half the size at 43. Android 12 on this tablet has no performance hints, and the kernel refuses an
+app a lowest clock of its own (`sched_setattr`). Next: whether clocks held high raise the frame rate, then how an app gets them.

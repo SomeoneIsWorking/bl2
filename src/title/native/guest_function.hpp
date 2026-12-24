@@ -1,5 +1,7 @@
 #pragma once
 
+#include "win32guest/d3d9/device_states.hpp"
+
 #include "cpu.h"
 
 #include <algorithm>
@@ -16,6 +18,8 @@ namespace bl2::title::native {
 inline std::uint8_t *guest_memory = nullptr;
 // A leaf (X86pJitLeafFn) that calls the host function at EIP, a Direct3D method for one.
 inline int (*host_leaf)(X86pCpu *cpu) = nullptr;
+// The states the game's Direct3D device has already; null when nothing keeps them, and every call is made.
+inline const win32guest::d3d9::DeviceStates::Values *device_states = nullptr;
 
 // Plain accesses: a native function reads what its thread may read without a race, and the guest's own stores after it
 // publish what it wrote.

@@ -7,6 +7,7 @@
 namespace bl2::title::native {
 
 int material_uses_only_bit(X86pCpu *cpu);
+int material_uses_both(X86pCpu *cpu);
 int material_uses_set_bit(X86pCpu *cpu);
 int material_instance_find_vector(X86pCpu *cpu);
 int material_instance_find_scalar(X86pCpu *cpu);

@@ -129,6 +129,18 @@ int material_uses_only_bit(X86pCpu *cpu) {
   return call.result(call.arg(0)).returns();
 }
 
+// __cdecl (result, features, features): those in both; returns `result`
+int material_uses_both(X86pCpu *cpu) {
+  Call call(*cpu);
+  auto both = call.memory.load<Features>(call.arg(1));
+  const auto others = call.memory.load<Features>(call.arg(2));
+  for (std::size_t i = 0; i < both.size(); ++i) {
+    both.at(i) &= others.at(i);
+  }
+  call.memory.store(call.arg(0), both);
+  return call.result(call.arg(0)).returns();
+}
+
 // __thiscall (feature, bool); returns the features' address
 int material_uses_set_bit(X86pCpu *cpu) {
   Call call(*cpu);

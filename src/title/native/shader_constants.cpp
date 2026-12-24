@@ -34,12 +34,6 @@ constexpr Stage kPixel{.registers = exe::D3D9Device_pixelConstants,
                        .first_dirty = exe::D3D9Device_firstDirtyPixelConstant,
                        .last_dirty = exe::D3D9Device_lastDirtyPixelConstant};
 
-struct Constants {
-  std::uint32_t offset;
-  std::uint32_t bytes;
-  const void *values;
-};
-
 // The rest of the last register is cleared.
 void set_constants(const Memory &memory, const Stage &stage, std::uint32_t device, const Constants &constants) {
   const auto [offset, bytes, values] = constants;
@@ -108,6 +102,14 @@ Matrix transposed(const Matrix &m) {
 }
 
 } // namespace
+
+void set_vertex_constants(const Memory &memory, std::uint32_t device, const Constants &constants) {
+  set_constants(memory, kVertex, device, constants);
+}
+
+void set_pixel_constants(const Memory &memory, std::uint32_t device, const Constants &constants) {
+  set_constants(memory, kPixel, device, constants);
+}
 
 int d3d9_set_vertex_constants(X86pCpu *cpu) {
   return set_stage(cpu, kVertex);

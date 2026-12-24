@@ -57,11 +57,20 @@ enum RenderState : std::uint8_t {
   kDepthBias = 195,
 };
 
+struct VertexStream {
+  std::uint32_t number;
+  std::uint32_t buffer;
+  std::uint32_t stride;
+  bool by_instance;
+  std::uint32_t instances;
+};
+
 // The game's device object and the Direct3D one behind it.
 class Device {
 public:
-  explicit Device(Call &call)
-      : call_(call), memory_(call.memory), address_(call.object()),
+  explicit Device(Call &call) : Device(call, call.object()) {}
+  Device(Call &call, std::uint32_t address)
+      : call_(call), memory_(call.memory), address_(address),
         direct3d_(call.memory.word(address_ + exe::D3D9Device_direct3d)) {}
 
   // Nothing is drawn or set until the game has made a lost device anew.
@@ -70,6 +79,23 @@ public:
   }
   [[nodiscard]] std::uint32_t field(std::uint32_t offset) const {
     return memory_.word(address_ + offset);
+  }
+  // The states most draws set to what they are already.
+  void set_render_state(std::uint32_t state, std::uint32_t value) const {
+    if (device_states == nullptr || !device_states->render_is(direct3d_, state, value)) {
+      (*this)(kSetRenderState, state, value);
+    }
+  }
+  void set_sampler_state(std::uint32_t sampler, std::uint32_t state, std::uint32_t value) const {
+    if (device_states == nullptr ||
+        !device_states->sampler_is(direct3d_, {.sampler = sampler, .state = state}, value)) {
+      (*this)(kSetSamplerState, sampler, state, value);
+    }
+  }
+  void set_stream_frequency(std::uint32_t stream, std::uint32_t value) const {
+    if (device_states == nullptr || !device_states->frequency_is(direct3d_, stream, value)) {
+      (*this)(kSetStreamSourceFreq, stream, value);
+    }
   }
   void set_field(std::uint32_t offset, std::uint32_t value) const {
     memory_.store(address_ + offset, value);
@@ -158,23 +184,47 @@ std::int32_t truncated(float value) {
   return std::fabs(value) < kLimit ? static_cast<std::int32_t>(value) : std::numeric_limits<std::int32_t>::min();
 }
 
+// Drawing instances one by one is for a device without them, which this one never is: the game's own code does it.
+bool sets_vertex_stream(const Memory &memory, const VertexStream &stream) {
+  return memory.word(exe::g_HasInstancing) != 0 || !stream.by_instance;
+}
+
+void set_vertex_stream(Call &call, std::uint32_t device_address, const VertexStream &stream) {
+  const Device device(call, device_address);
+  if (device.lost()) {
+    return;
+  }
+  constexpr std::uint32_t kIndexedData = 0x40000000; // D3DSTREAMSOURCE_INDEXEDDATA
+  constexpr std::uint32_t kInstanceData = 0x80000000;
+  std::uint32_t frequency = 1;
+  if (call.memory.word(exe::g_HasInstancing) == 0) {
+    device.set_field(exe::D3D9Device_instances, stream.instances);
+  } else {
+    device.set_field(exe::D3D9Device_instances, 1);
+    if (stream.by_instance) {
+      frequency = kInstanceData | 1U;
+    } else if (stream.instances > 1) {
+      frequency = kIndexedData | stream.instances;
+    }
+  }
+  device(kSetStreamSource, stream.number, resource(stream.buffer, kBufferInterface), 0U, stream.stride);
+  device.set_stream_frequency(stream.number, frequency);
+}
+
 } // namespace
 
-// __thiscall (shader, sampler, uniform, state, texture, mip bias, smallest mip, largest mip, linear minification)
-int d3d9_set_sampler(X86pCpu *cpu) {
-  constexpr std::uint32_t kArguments = 9;
-  Call call(*cpu);
-  const Device device(call);
+void set_sampler(Call &call, std::uint32_t device_address, const Sampler &binding) {
+  const Device device(call, device_address);
   if (device.lost()) {
-    return call.returns(kArguments);
+    return;
   }
   const Memory &memory = call.memory;
-  const std::uint32_t sampler = call.arg(1);
-  const std::uint32_t state = resource(call.arg(3), kSamplerStateInterface);
-  const std::uint32_t texture = resource(call.arg(4), kTextureInterface);
-  const float bias = call.float_arg(5);
+  const std::uint32_t sampler = binding.sampler;
+  const std::uint32_t state = resource(binding.state, kSamplerStateInterface);
+  const std::uint32_t texture = resource(binding.texture, kTextureInterface);
+  const float bias = binding.mip_bias;
   const auto set = [&](SamplerState which, std::uint32_t value) {
-    device(kSetSamplerState, sampler, static_cast<std::uint32_t>(which), value);
+    device.set_sampler_state(sampler, which, value);
   };
 
   std::uint32_t min_filter = memory.word(state + exe::D3D9SamplerState_minFilter);
@@ -188,53 +238,89 @@ int d3d9_set_sampler(X86pCpu *cpu) {
   }
   const bool srgb = (memory.word(exe::g_SrgbTextures) == 0 || memory.word(exe::g_SrgbTexturesToo) != 0) &&
                     (memory.load<std::uint8_t>(texture + exe::D3D9Texture_flags) & 1U) != 0;
-  const float largest_mip = call.float_arg(6);
 
   device(kSetTexture, sampler, memory.word(texture + exe::D3D9Texture_direct3d));
   set(kSrgbTexture, srgb ? 1 : 0);
   set(kMagFilter, memory.word(state + exe::D3D9SamplerState_magFilter));
-  set(kMinFilter, call.arg(8) != 0 ? kLinearFilter : min_filter);
+  set(kMinFilter, binding.linear ? kLinearFilter : min_filter);
   set(kMipFilter, mip_filter);
   set(kAddressU, memory.word(state + exe::D3D9SamplerState_addressU));
   set(kAddressV, memory.word(state + exe::D3D9SamplerState_addressV));
   set(kAddressW, memory.word(state + exe::D3D9SamplerState_addressW));
   set(kMipMapLodBias, own_bias != 0 ? own_bias : std::bit_cast<std::uint32_t>(bias));
-  set(kMaxMipLevel, 0.0F > largest_mip ? 0 : std::bit_cast<std::uint32_t>(truncated(largest_mip)));
+  set(kMaxMipLevel, 0.0F > binding.largest_mip ? 0 : std::bit_cast<std::uint32_t>(truncated(binding.largest_mip)));
   set(kBorderColor, memory.word(state + exe::D3D9SamplerState_borderColor));
-  return call.returns(kArguments);
+}
+
+void set_vertex_texture(Call &call, std::uint32_t device_address, const VertexTexture &binding) {
+  constexpr std::uint32_t kPointFilter = 1;
+  constexpr std::uint32_t kFirstVertexSampler = 0x101; // D3DVERTEXTEXTURESAMPLER0
+  const Device device(call, device_address);
+  const std::uint32_t sampler = kFirstVertexSampler + binding.number;
+  device(
+      kSetTexture, sampler, call.memory.word(resource(binding.texture, kTextureInterface) + exe::D3D9Texture_direct3d));
+  for (const SamplerState filter : {kMinFilter, kMagFilter, kMipFilter}) {
+    device.set_sampler_state(sampler, filter, kPointFilter);
+  }
+}
+
+// __thiscall (shader, sampler, uniform, state, texture, mip bias, largest mip, smallest mip, linear minification)
+int d3d9_set_sampler(X86pCpu *cpu) {
+  Call call(*cpu);
+  set_sampler(call,
+              call.object(),
+              {.sampler = call.arg(1),
+               .state = call.arg(3),
+               .texture = call.arg(4),
+               .mip_bias = call.float_arg(5),
+               .largest_mip = call.float_arg(6),
+               .linear = call.arg(8) != 0});
+  return call.returns(9);
 }
 
 // __thiscall (stream, vertex buffer, stride, by instance, vertices an instance, instances)
 int d3d9_set_vertex_stream(X86pCpu *cpu) {
-  constexpr std::uint32_t kArguments = 6;
   Call call(*cpu);
-  const Device device(call);
-  if (device.lost()) {
-    return call.returns(kArguments);
-  }
-  const std::uint32_t stream = call.arg(0);
-  const std::uint32_t buffer = resource(call.arg(1), kBufferInterface);
-  const bool by_instance = call.arg(3) != 0;
-  // Drawing instances one by one is for a device without them, which this one never is.
-  if (call.memory.word(exe::g_HasInstancing) == 0 && by_instance) {
+  const VertexStream stream{.number = call.arg(0),
+                            .buffer = call.arg(1),
+                            .stride = call.arg(2),
+                            .by_instance = call.arg(3) != 0,
+                            .instances = call.arg(5)};
+  if (!sets_vertex_stream(call.memory, stream)) {
     return kDeclined;
   }
-  constexpr std::uint32_t kIndexedData = 0x40000000; // D3DSTREAMSOURCE_INDEXEDDATA
-  constexpr std::uint32_t kInstanceData = 0x80000000;
-  std::uint32_t frequency = 1;
-  if (call.memory.word(exe::g_HasInstancing) == 0) {
-    device.set_field(exe::D3D9Device_instances, call.arg(5));
-  } else {
-    device.set_field(exe::D3D9Device_instances, 1);
-    if (by_instance) {
-      frequency = kInstanceData | 1U;
-    } else if (call.arg(5) > 1) {
-      frequency = kIndexedData | call.arg(5);
+  set_vertex_stream(call, call.object(), stream);
+  return call.returns(6);
+}
+
+// __thiscall ()
+int vertex_factory_set_streams(X86pCpu *cpu) {
+  Call call(*cpu);
+  const Memory &memory = call.memory;
+  const std::uint32_t factory = call.object();
+  const std::uint32_t device = memory.word(exe::g_RenderDevice);
+  if (memory.word(memory.word(device) + exe::RenderDeviceMethods_setVertexStream) != exe::D3D9Device_SetVertexStream) {
+    return kDeclined;
+  }
+  const std::uint32_t count = memory.word(factory + exe::VertexFactory_streamCount);
+  const auto stream = [&](std::uint32_t number) {
+    const std::uint32_t entry = factory + exe::VertexFactory_streams + number * exe::VertexFactoryStream_size;
+    return VertexStream{
+        .number = number,
+        .buffer = memory.word(memory.word(entry + exe::VertexFactoryStream_buffer) + exe::VertexBuffer_resource),
+        .stride = memory.word(entry + exe::VertexFactoryStream_stride),
+        .by_instance = memory.word(entry + exe::VertexFactoryStream_byInstance) != 0,
+        .instances = memory.word(factory + exe::VertexFactory_instances)};
+  };
+  for (std::uint32_t i = 0; i < count; ++i) {
+    if (!sets_vertex_stream(memory, stream(i))) {
+      return kDeclined;
     }
   }
-  device(kSetStreamSource, stream, buffer, 0U, call.arg(2));
-  device(kSetStreamSourceFreq, stream, frequency);
-  return call.returns(kArguments);
+  for (std::uint32_t i = 0; i < count; ++i) {
+    set_vertex_stream(call, device, stream(i));
+  }
+  return call.returns();
 }
 
 // __thiscall (enable, left, top, right, bottom)
@@ -250,7 +336,7 @@ int d3d9_set_scissor(X86pCpu *cpu) {
     // The four arguments are a RECT as they stand.
     device(kSetScissorRect, call.arg_address(1));
   }
-  device(kSetRenderState, static_cast<std::uint32_t>(kScissorTestEnable), enable);
+  device.set_render_state(kScissorTestEnable, enable);
   return call.returns(kArguments);
 }
 
@@ -261,7 +347,7 @@ int d3d9_set_raster_state(X86pCpu *cpu) {
   const Memory &memory = call.memory;
   const std::uint32_t state = call.arg(0);
   const auto set = [&](RenderState which, std::uint32_t value) {
-    device(kSetRenderState, static_cast<std::uint32_t>(which), value);
+    device.set_render_state(which, value);
   };
   const std::uint32_t fill = memory.word(state + exe::RasterState_fillMode);
   const std::uint32_t cull = memory.word(state + exe::RasterState_cullMode);
