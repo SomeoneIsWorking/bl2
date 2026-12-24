@@ -39,14 +39,20 @@ public:
   bool to_use(const win32guest::memory::AddressSpace &memory);
   // A character has one from their fifth level on.
   bool action_skill(const win32guest::memory::AddressSpace &memory);
+  // The gunzerker holds a second weapon, which the aiming button then fires.
+  bool two_guns(const win32guest::memory::AddressSpace &memory);
   bool driving(const win32guest::memory::AddressSpace &memory);
 
 private:
+  // The player's pawn, its class looked at; 0 for none.
+  std::uint32_t pawn(const win32guest::memory::AddressSpace &memory);
+
   std::array<std::uint32_t, 4> offsets_{}; // as in Crosshair
   std::uint32_t character_ = 0;
   std::uint32_t level_ = 0;
   std::uint32_t pawn_class_ = 0;
   bool vehicle_ = false;
+  std::uint32_t second_weapon_ = 0; // its offset, 0 when this pawn has none
 };
 
 // The game drops the mouse in its menus while a gamepad is in use, and the controls on the screen are one to it. While

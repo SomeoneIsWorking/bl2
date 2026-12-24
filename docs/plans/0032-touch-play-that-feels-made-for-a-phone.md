@@ -20,11 +20,13 @@ From the first play by hand on the phone, 2026-12-24: the controls of plan 0028 
 
 7. **Schemes of controls**, asked for the same evening, as the screen was still too full: with auto-fire there need be no fire button.
    A row TOUCH CONTROLS on the gameplay page chooses.
-   - *Simple*, the default: a tap on the view is a shot; a tap on the game's own ammunition bar reloads and a swipe across it changes
+   - *Simple*, the default: there is no shot by hand; a tap on the game's own ammunition bar reloads and a swipe across it changes
      weapons; a tap on the game's map opens it and the bag. USE shows while there is something to use, PUNCH in the same place while
      enemies are about, the action skill from the fifth level on. In a vehicle all buttons show.
-     The view keeps the middle of the right side free: crouch lies by the stick, the grenade above aiming, USE and PUNCH by jump.
+     The view keeps the middle of the right side free: crouch lies by the stick, the grenade at the right edge above, USE and PUNCH by jump.
    - *All, auto-fire* and *All buttons*.
+   - In all of them two taps on the view hold aiming or end it, and no button aims. While the gunzerker holds two guns there is no
+     aiming: auto-fire pulls both triggers, and without it a large button fires both guns and one at each side its own.
 
 Also from that play: the backdrop of dialogs ended at 16:9 (issue 0033), the frame rate is not good enough (plan 0028), and crouch as
 a toggle on the PC too, as an option (plan 0034).

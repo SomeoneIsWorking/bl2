@@ -31,28 +31,35 @@ constexpr const char *kChannel = "touch";
 // How far the mouse goes for a drag of the screen's whole height.
 constexpr float kMousePerHeight = 300;
 
+// Which of the buttons in play the moment calls for.
+enum class Need : std::uint8_t { kAlways, kOneGun, kTwoGuns, kTwoGunsByHand, kDriving };
+
 struct Button {
   const char *icon;
   touch_ui::Spot spot;
   int button;                             // SDL_GamepadButton
-  int trigger = -1;                       // SDL_GamepadAxis in place of the button
+  bool trigger = false;                   // it pulls triggers in place of the button (TouchControls::pull)
   bool look = false;                      // its finger also turns the view
-  bool latch = false;                     // a tap holds it
   int key = SDL_SCANCODE_UNKNOWN;         // the keyboard's, in place of the button
   std::optional<touch_ui::Spot> simple{}; // its place when few are shown; none when it is not among them
   title::Shown when = title::Shown::kPlay;
+  Need need = Need::kAlways;
 };
 using enum touch_ui::Anchor;
 // A control's action is the bit of its place here. The simple places leave the middle of the right side to the thumb
 // that turns the view. What the game does with a button is its default for gamepads. The thumb that fires reaches the
 // others in a ring around it; they stand clear of the health, the ammunition and the map.
 constexpr std::size_t kFire = 0;
+constexpr std::size_t kAim = 1;
 constexpr std::size_t kUse = 4;
 constexpr std::size_t kSwap = 5;
 constexpr std::size_t kPunch = 7;
 constexpr std::size_t kSkill = 8;
 constexpr std::size_t kBag = 10;
 constexpr std::size_t kReload = 12; // not drawn
+constexpr std::size_t kFireBoth = 13;
+constexpr std::size_t kFireLeft = 14;
+constexpr std::size_t kFireRight = 15;
 constexpr std::uint32_t action_of(std::size_t place) {
   return 1U << place;
 }
@@ -60,15 +67,15 @@ constexpr auto kButtons = std::to_array<Button>({
     {.icon = "fire",
      .spot = {bottom_right, 1.45F, 1.95F, 1.45F},
      .button = SDL_GAMEPAD_BUTTON_INVALID,
-     .trigger = SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
-     .look = true},
+     .trigger = true,
+     .look = true,
+     .need = Need::kOneGun},
     {.icon = "target",
      .spot = {bottom_right, 0.3F, 2.9F, 0.9F},
      .button = SDL_GAMEPAD_BUTTON_INVALID,
-     .trigger = SDL_GAMEPAD_AXIS_LEFT_TRIGGER,
+     .trigger = true,
      .look = true,
-     .latch = true,
-     .simple = touch_ui::Spot{bottom_right, 0.45F, 2.3F, 1.1F}},
+     .need = Need::kDriving},
     {.icon = "jump",
      .spot = {bottom_right, 0.25F, 0.95F, 0.95F},
      .button = SDL_GAMEPAD_BUTTON_SOUTH,
@@ -81,7 +88,10 @@ constexpr auto kButtons = std::to_array<Button>({
      .spot = {bottom_right, 2.75F, 1.1F, 0.8F},
      .button = SDL_GAMEPAD_BUTTON_WEST,
      .simple = touch_ui::Spot{bottom_right, 1.55F, 0.85F, 0.8F}},
-    {.icon = "swap", .spot = {bottom_right, 2.9F, 2.1F, 0.7F}, .button = SDL_GAMEPAD_BUTTON_NORTH},
+    {.icon = "swap",
+     .spot = {bottom_right, 2.9F, 2.1F, 0.7F},
+     .button = SDL_GAMEPAD_BUTTON_NORTH,
+     .need = Need::kOneGun},
     {.icon = "grenade",
      .spot = {bottom_right, 2.4F, 3.0F, 0.75F},
      .button = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
@@ -106,6 +116,29 @@ constexpr auto kButtons = std::to_array<Button>({
      .when = title::Shown::kMenu},
     // The gamepad's own reloads only while there is nothing to use.
     {.icon = nullptr, .spot = {}, .button = SDL_GAMEPAD_BUTTON_INVALID, .key = SDL_SCANCODE_R},
+    // Two guns: the large button fires both, those beside it one each, and the one that was there moves out.
+    {.icon = "fire",
+     .spot = {bottom_right, 1.45F, 1.95F, 1.45F},
+     .button = SDL_GAMEPAD_BUTTON_INVALID,
+     .trigger = true,
+     .look = true,
+     .need = Need::kTwoGuns},
+    {.icon = "fire",
+     .spot = {bottom_right, 2.9F, 2.1F, 0.95F},
+     .button = SDL_GAMEPAD_BUTTON_INVALID,
+     .trigger = true,
+     .look = true,
+     .need = Need::kTwoGunsByHand},
+    {.icon = "fire",
+     .spot = {bottom_right, 0.3F, 2.9F, 0.95F},
+     .button = SDL_GAMEPAD_BUTTON_INVALID,
+     .trigger = true,
+     .look = true,
+     .need = Need::kTwoGunsByHand},
+    {.icon = "swap",
+     .spot = {bottom_right, 3.9F, 1.6F, 0.7F},
+     .button = SDL_GAMEPAD_BUTTON_NORTH,
+     .need = Need::kTwoGuns},
 });
 constexpr touch_ui::Spot kStick{bottom_left, 1.2F, 1.75F, 1.8F};
 
@@ -127,8 +160,7 @@ touch_ui::Config layout(title::Shown shown, bool simple) {
                                  .icon = button.icon,
                                  .actions = action_of(place),
                                  .spot = few ? *button.simple : button.spot,
-                                 .look = button.look,
-                                 .latch = button.latch});
+                                 .look = button.look});
     }
   }
   if (shown == title::Shown::kPlay) {
@@ -244,12 +276,29 @@ void TouchControls::press(std::uint32_t action, bool down) {
   const Button &button = kButtons.at(place);
   if (button.key != SDL_SCANCODE_UNKNOWN) {
     press_key(button.key, down);
-  } else if (button.trigger < 0) {
+  } else if (!button.trigger) {
     control::press_pad_button(button.button, down);
   } else {
-    (place == kFire ? firing_ : aiming_) = down;
-    pull_trigger(button.trigger, down);
+    held_ = down ? held_ | action : held_ & ~action;
+    pull();
   }
+}
+
+// The right trigger fires; the left one aims, or fires the second gun.
+void TouchControls::pull() {
+  constexpr std::uint32_t kRight = action_of(kFire) | action_of(kFireBoth) | action_of(kFireRight);
+  constexpr std::uint32_t kSecond = action_of(kFireBoth) | action_of(kFireLeft);
+  firing_ = (held_ & (kRight | kSecond)) != 0;
+  const auto set = [](int axis, bool wanted, bool &pulled) {
+    if (wanted != pulled) {
+      pulled = wanted;
+      pull_trigger(axis, wanted);
+    }
+  };
+  set(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, (held_ & kRight) != 0 || auto_firing_, right_pulled_);
+  set(SDL_GAMEPAD_AXIS_LEFT_TRIGGER,
+      (held_ & (kSecond | action_of(kAim))) != 0 || aiming_ || (auto_firing_ && two_guns_),
+      left_pulled_);
 }
 
 void TouchControls::push_stick(touch_ui::Point deflection) {
@@ -285,28 +334,36 @@ void TouchControls::fire_at_enemies(Clock::time_point now, bool on_enemy) {
   const bool down = wanted && aimed >= kSure && (aimed - kSure) % kPeriod < kPull;
   if (down != auto_firing_) {
     auto_firing_ = down;
-    if (!firing_) {
-      pull_trigger(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down);
-    }
+    pull();
   }
 }
 
 void TouchControls::play(const win32guest::memory::AddressSpace &memory) {
   const title::Shown shown = title::shown(memory);
   // Behind the wheel the buttons do other things.
-  const bool simple = shown == title::Shown::kPlay && settings_.choices().touch_buttons == config::kSimpleTouch &&
-                      !chances_.driving(memory);
+  const bool in_play = shown == title::Shown::kPlay;
+  const int choice = settings_.choices().touch_buttons;
+  const bool driving = in_play && chances_.driving(memory);
+  const bool simple = in_play && choice == config::kSimpleTouch && !driving;
   if (shown != shown_ || simple != simple_) {
     shown_ = shown;
     simple_ = simple;
     controls_.set_config(layout(shown, simple));
     tap_.reset();
+    view_tap_.reset();
+    aiming_ = false;
+    pull();
     running_ = false;
     menu_touch_.cancel();
   }
   const Clock::time_point now = Clock::now();
   release_late(now);
-  const bool on_enemy = shown == title::Shown::kPlay && crosshair_.on_enemy(memory);
+  if (const bool two_guns = in_play && !driving && chances_.two_guns(memory); two_guns != two_guns_) {
+    two_guns_ = two_guns;
+    aiming_ = false;
+    pull();
+  }
+  const bool on_enemy = in_play && crosshair_.on_enemy(memory);
   if (on_enemy) {
     enemy_seen_ = now;
   }
@@ -314,7 +371,15 @@ void TouchControls::play(const win32guest::memory::AddressSpace &memory) {
   const bool use = !simple || chances_.to_use(memory);
   const bool punch = !simple || (!use && now - enemy_seen_ < kEnemyNear);
   const bool skill = !simple || chances_.action_skill(memory);
+  const bool by_hand = choice == config::kAllButtons;
   unavailable_ = (skill ? 0 : action_of(kSkill)) | (use ? 0 : action_of(kUse)) | (punch ? 0 : action_of(kPunch));
+  for (std::size_t place = 0; place < kButtons.size(); ++place) {
+    const Need need = kButtons.at(place).need;
+    const bool wanted = need == Need::kAlways || (need == Need::kOneGun && !two_guns_) ||
+                        (need == Need::kTwoGuns && two_guns_) ||
+                        (need == Need::kTwoGunsByHand && two_guns_ && by_hand) || (need == Need::kDriving && driving);
+    unavailable_ |= wanted ? 0 : action_of(place);
+  }
   controls_.set_unavailable_actions(unavailable_);
   fire_at_enemies(now, on_enemy);
   keep_running(now);
@@ -418,6 +483,7 @@ bool TouchControls::on_control(touch_ui::Point at) const {
 bool TouchControls::take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point at) {
   constexpr float kStill = 0.03F; // of the height
   constexpr auto kQuick = std::chrono::milliseconds(250);
+  constexpr float kSamePlace = 0.25F; // of the height
   const Clock::time_point now = Clock::now();
   const auto height = static_cast<float>(geometry_.output_height);
   if (finger.type == SDL_EVENT_FINGER_DOWN) {
@@ -426,9 +492,18 @@ bool TouchControls::take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point
     }
     const touch_ui::Point place{.x = (at.x - static_cast<float>(geometry_.output_width) / 2) / height,
                                 .y = at.y / height};
-    const TapPlace on = within(kAmmoPanel, place)  ? TapPlace::kAmmo
-                        : within(kMapPanel, place) ? TapPlace::kMap
-                                                   : TapPlace::kView;
+    const TapPlace on = simple_ && within(kAmmoPanel, place)  ? TapPlace::kAmmo
+                        : simple_ && within(kMapPanel, place) ? TapPlace::kMap
+                                                              : TapPlace::kView;
+    if (on == TapPlace::kView && view_tap_ && now < view_tap_->until &&
+        std::hypot(at.x - view_tap_->at.x, at.y - view_tap_->at.y) < kSamePlace * height) {
+      view_tap_.reset();
+      if (!two_guns_) {
+        aiming_ = !aiming_;
+        pull();
+      }
+      return false; // it may go on to turn the view
+    }
     tap_ = Tap{.finger = finger.fingerID, .at = at, .since = now, .on = on};
     return on != TapPlace::kView;
   }
@@ -447,7 +522,7 @@ bool TouchControls::take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point
     } else if (tap.on == TapPlace::kMap && !moved) {
       button = kBag;
     } else if (tap.on == TapPlace::kView && now - tap.since < kQuick) {
-      button = kFire;
+      view_tap_ = ViewTap{.at = at, .until = now + kQuick};
     }
     if (button) {
       touched(action_of(*button), true);
@@ -467,7 +542,7 @@ void TouchControls::take_finger(const win32guest::user::Desktop &desktop, const 
   const touch_ui::Point at{.x = finger.x * static_cast<float>(geometry_.output_width),
                            .y = finger.y * static_cast<float>(geometry_.output_height)};
   if (shown_ != title::Shown::kMenu) {
-    if (simple_ && take_tap(finger, at)) {
+    if (shown_ == title::Shown::kPlay && take_tap(finger, at)) {
       return;
     }
     controls_.handle_event(event);

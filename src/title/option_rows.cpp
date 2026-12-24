@@ -111,7 +111,7 @@ constexpr std::array<std::string_view, 3> kTouchValues{"Simple", "All, auto-fire
 constexpr Spinner kTouchSpinner{
     .row = kTouchButtons,
     .caption = "TOUCH CONTROLS",
-    .description = "Simple: your weapon fires at enemies by itself, and a tap on the view is a shot. Tap your ammo to "
+    .description = "Simple: your weapon fires at enemies by itself, and two taps on the view aim. Tap your ammo to "
                    "reload, swipe across it to change weapons, and tap the map for your bag.",
     .values = kTouchValues,
     .value =

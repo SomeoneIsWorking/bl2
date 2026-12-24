@@ -151,17 +151,28 @@ bool Chances::action_skill(const win32guest::memory::AddressSpace &memory) {
   return follow(memory, character, "ExpLevel", level_) >= kFirstWithSkill;
 }
 
-bool Chances::driving(const win32guest::memory::AddressSpace &memory) {
+std::uint32_t Chances::pawn(const win32guest::memory::AddressSpace &memory) {
   const std::uint32_t player = first_player_controller(memory);
   const std::uint32_t pawn = player == 0 ? 0 : memory.read32(player + exe::PlayerController_pawn).value_or(0);
   if (pawn == 0) {
-    return false;
+    return 0;
   }
   if (const std::uint32_t type = memory.read32(pawn + exe::UObject_class).value_or(0); type != pawn_class_) {
     pawn_class_ = type;
     vehicle_ = find_field(memory, pawn, "Driver") != 0;
+    const std::uint32_t second = find_field(memory, pawn, "OffHandWeapon");
+    second_weapon_ = second == 0 ? 0 : memory.read32(second + exe::UProperty_offset).value_or(0);
   }
-  return vehicle_;
+  return pawn;
+}
+
+bool Chances::driving(const win32guest::memory::AddressSpace &memory) {
+  return pawn(memory) != 0 && vehicle_;
+}
+
+bool Chances::two_guns(const win32guest::memory::AddressSpace &memory) {
+  const std::uint32_t character = pawn(memory);
+  return character != 0 && second_weapon_ != 0 && memory.read32(character + second_weapon_).value_or(0) != 0;
 }
 
 win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching) {

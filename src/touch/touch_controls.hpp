@@ -56,13 +56,16 @@ private:
   void touched(std::uint32_t action, bool down);
   void release_late(Clock::time_point now);
   void press(std::uint32_t action, bool down);
+  // Puts the triggers where all that holds them wants them.
+  void pull();
   // What the controls do of themselves, before each frame.
   void play(const win32guest::memory::AddressSpace &memory);
   void keep_running(Clock::time_point now);
   void fire_at_enemies(Clock::time_point now, bool on_enemy);
   // Whether a finger at `at`, in output pixels, is on a control that is shown.
   [[nodiscard]] bool on_control(touch_ui::Point at) const;
-  // With few buttons a tap beside them does something too. True when the finger is not to turn the view.
+  // Two taps on the view hold aiming or end it; with few buttons the game's own panels are touched too. True when the
+  // finger is not to turn the view.
   bool take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point at);
   // The game's stick; pushed all the way forward it also runs.
   void push_stick(touch_ui::Point deflection);
@@ -95,6 +98,12 @@ private:
     TapPlace on = TapPlace::kView;
   };
   std::optional<Tap> tap_;
+  // The last tap on the view; a second one soon after it aims.
+  struct ViewTap {
+    touch_ui::Point at;
+    Clock::time_point until;
+  };
+  std::optional<ViewTap> view_tap_;
   struct Release {
     std::uint32_t action = 0;
     Clock::time_point due;
@@ -102,7 +111,11 @@ private:
   std::vector<Release> late_releases_;
   std::array<Clock::time_point, 32> pressed_since_; // by the action's bit
   bool firing_ = false;                             // by a finger, as is the next
-  bool aiming_ = false;
+  bool aiming_ = false;                             // held by two taps
+  std::uint32_t held_ = 0;                          // the actions under a finger that pull triggers
+  bool right_pulled_ = false;
+  bool left_pulled_ = false;
+  bool two_guns_ = false;
   bool auto_firing_ = false;
   bool running_ = false; // the stick asks for it
   bool run_down_ = false;
