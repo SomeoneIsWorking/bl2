@@ -124,6 +124,7 @@ add_library(bl2functions STATIC
   src/title/native/material_lookups.cpp
   src/title/native/mesh_visibility.cpp
   src/title/native/native_functions.cpp
+  src/title/native/scene_passes.cpp
   src/title/native/shader_constants.cpp
   src/title/native/static_draw_list.cpp)
 target_include_directories(bl2functions PUBLIC src "${BL2_WIN32GUEST_DIR}/src")

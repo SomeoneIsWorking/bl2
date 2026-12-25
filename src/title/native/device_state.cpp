@@ -520,4 +520,23 @@ int d3d9_draw_indexed(X86pCpu *cpu) {
   return call.returns(kArguments);
 }
 
+// __thiscall (primitive type, first vertex, vertices, primitives, indices, bytes of an index, vertex data, stride)
+int d3d9_draw_indexed_from_memory(X86pCpu *cpu) {
+  constexpr std::uint32_t kTriangleList = 0;
+  constexpr std::uint32_t kIndices = 6;
+  Call call(*cpu);
+  const Device device(call);
+  const bool rectangle =
+      call.arg(0) == kTriangleList && call.arg(1) == 0 && call.arg(3) == 2 && call.arg(5) == sizeof(std::uint16_t);
+  if (before_rectangle && rectangle && !device.lost()) {
+    device.send_vertex_constants(); // they place the rectangle; the game then has none left to send
+    const std::uint32_t stride = call.arg(7);
+    before_rectangle({.direct3d = device.field(exe::D3D9Device_direct3d),
+                      .vertices = {call.memory.at(call.arg(6)), std::size_t{call.arg(2)} * stride},
+                      .stride = stride,
+                      .indices = {call.memory.at(call.arg(4)), kIndices * sizeof(std::uint16_t)}});
+  }
+  return kDeclined;
+}
+
 } // namespace bl2::title::native

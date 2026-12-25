@@ -109,6 +109,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.retail_menu_notices = read_flag(config, "BL2_RETAIL_MENU_NOTICES");
   config.retail_quality = read_flag(config, "BL2_RETAIL_QUALITY");
   config.retail_code = read_flag(config, "BL2_RETAIL_CODE");
+  config.depth_pass = !read_flag(config, "BL2_NO_DEPTH_PASS");
   config.silent_movies = read_flag(config, "BL2_SILENT_MOVIES");
   config.retail_dlc_install = read_flag(config, "BL2_RETAIL_DLC_INSTALL");
   config.retail_press_start = read_flag(config, "BL2_RETAIL_PRESS_START");

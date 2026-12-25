@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <span>
 
 // What the native functions share: guest memory and the calling conventions of the game's compiler.
 namespace bl2::title::native {
@@ -20,6 +22,16 @@ inline std::uint8_t *guest_memory = nullptr;
 inline int (*host_leaf)(X86pCpu *cpu) = nullptr;
 // The states the game's Direct3D device has already; null when nothing keeps them, and every call is made.
 inline const win32guest::d3d9::DeviceStates::Values *device_states = nullptr;
+
+// Two triangles the game draws from its memory, 16 bits an index.
+struct DrawnRectangle {
+  std::uint32_t direct3d; // the guest's device
+  std::span<const std::uint8_t> vertices;
+  std::uint32_t stride;
+  std::span<const std::uint8_t> indices;
+};
+// What the host does before such a draw, for one that replaces the whole target; may be empty.
+inline std::function<void(const DrawnRectangle &)> before_rectangle;
 
 // Plain accesses: a native function reads what its thread may read without a race, and the guest's own stores after it
 // publish what it wrote.
@@ -73,6 +85,7 @@ public:
   std::uint32_t method(std::uint32_t object, std::uint32_t slot, Arguments... arguments) {
     const std::array<std::uint32_t, 2 + sizeof...(arguments)> frame{memory.word(stack_), object, arguments...};
     const std::array registers = std::to_array(cpu_.reg);
+    const std::uint32_t function = cpu_.eip;
     const std::uint32_t top = stack_ - static_cast<std::uint32_t>(sizeof frame);
     memory.store(top, frame);
     cpu_.reg[kX86pEsp] = top;
@@ -82,6 +95,7 @@ public:
     }
     const std::uint32_t result = cpu_.reg[kX86pEax];
     std::ranges::copy(registers, cpu_.reg);
+    cpu_.eip = function; // where the game's own code starts if this function declines after all
     return result;
   }
   // The function's RET, popping `arguments` words of its own; the leaf's result.

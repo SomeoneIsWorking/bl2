@@ -126,6 +126,7 @@ int run(std::span<char *const> arguments) {
       }));
     }
 #if defined(__ANDROID__)
+    bridge->clear_what_is_overwritten();
     // The app shows its start screen until then.
     bridge->set_overlay(std::make_shared<bl2::app::FirstPicture>(
         [] {
@@ -235,7 +236,7 @@ int run(std::span<char *const> arguments) {
     }
     if (!config.retail_code) {
       options.overrides.push_back(bl2::title::memory_without_statistics_override());
-      options.native_code = bl2::title::native_code();
+      options.native_code = bl2::title::native_code(config.depth_pass);
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);

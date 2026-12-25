@@ -26,6 +26,8 @@ int d3d9_set_blend_state(X86pCpu *cpu);
 int d3d9_send_vertex_constants(X86pCpu *cpu);
 int d3d9_send_pixel_constants(X86pCpu *cpu);
 int d3d9_draw_indexed(X86pCpu *cpu);
+// Always leaves the draw to the game, once the host has seen a rectangle (before_rectangle).
+int d3d9_draw_indexed_from_memory(X86pCpu *cpu);
 
 // The part of D3D9Device_SetTargets that takes every texture off, called from its patched code. No texture may be drawn
 // from and to at once.

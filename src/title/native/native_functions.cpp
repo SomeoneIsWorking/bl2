@@ -59,6 +59,7 @@ constexpr std::array kFunctions{
     Function{exe::D3D9Device_SendVertexConstants, "D3D9Device_SendVertexConstants", d3d9_send_vertex_constants},
     Function{exe::D3D9Device_SendPixelConstants, "D3D9Device_SendPixelConstants", d3d9_send_pixel_constants},
     Function{exe::D3D9Device_DrawIndexed, "D3D9Device_DrawIndexed", d3d9_draw_indexed},
+    Function{exe::D3D9Device_DrawIndexedFromMemory, "D3D9Device_DrawIndexedFromMemory", d3d9_draw_indexed_from_memory},
     Function{
         exe::LocalVertexFactoryConstants_SetMesh, "LocalVertexFactoryConstants_SetMesh", local_vertex_factory_set_mesh},
 };
@@ -91,6 +92,7 @@ void bind_native_functions(const Host &host) {
   guest_memory = host.memory;
   host_leaf = host.leaf;
   device_states = host.device_states;
+  before_rectangle = host.before_rectangle;
 }
 
 } // namespace bl2::title::native

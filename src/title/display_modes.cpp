@@ -44,9 +44,15 @@ PictureSize DisplayModes::fit_window(PictureSize size) const {
   return of_height(screen_.height * kWindowShare / 100);
 }
 
-// An even width, as video modes have.
+// The width is a multiple of 8, as the game makes its own buffers: then a draw over the whole picture is one over the
+// whole buffer, which a phone's graphics chip draws faster (win32guest::d3d9::overwrites_target).
 PictureSize DisplayModes::of_height(int height) const {
-  return {.width = (height * screen_.width + screen_.height) / (2 * screen_.height) * 2, .height = height};
+  constexpr int kStep = 8;
+  if (height == screen_.height) {
+    return screen_;
+  }
+  const int unit = kStep * screen_.height;
+  return {.width = (height * screen_.width + unit / 2) / unit * kStep, .height = height};
 }
 
 } // namespace bl2::title

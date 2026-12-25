@@ -47,6 +47,9 @@ struct RunConfig {
   // BL2_RETAIL_CODE: the JIT runs the game's own hot functions, not the ones written for the host, and
   // the game keeps its statistics of memory (title::memory_without_statistics_override).
   bool retail_code = false;
+  // The game draws the world's depth before the world, as a PC's graphics chip likes it. BL2_NO_DEPTH_PASS leaves that
+  // out, to measure whether a phone's gains by it (plan 0028). BL2_RETAIL_CODE keeps it.
+  bool depth_pass = true;
   // Bink's DirectSoundCreate fails as on a host without a sound device, so movies play silent while
   // the game's own sound plays (`BL2_SILENT_MOVIES`): the cost of movie sound is measured against it.
   bool silent_movies = false;
@@ -90,9 +93,10 @@ struct RunConfig {
 // with the retail executable's path; `BL2_GUEST_SYSTEM32`, which the build tools prepare; `BL2_HIDDEN_WINDOW`;
 // `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_JOLT_PHYSICS`; `BL2_RETAIL_MOVIES`;
 // `BL2_RETAIL_SCENES`; `BL2_RETAIL_MENU_NOTICES`; `BL2_RETAIL_QUALITY`; `BL2_SILENT_MOVIES`; `BL2_RETAIL_DLC_INSTALL`;
-// `BL2_RETAIL_PRESS_START`; `BL2_RETAIL_SCOPED_STICK`; `BL2_RETAIL_RESOLUTIONS`; `BL2_TOUCH`; `BL2_SCREEN`; `BL2_CONTROL_PORT`;
-// `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created here. Throws std::invalid_argument
-// with the usage on a bad command line or a missing variable, std::runtime_error when the profile cannot be made.
+// `BL2_RETAIL_PRESS_START`; `BL2_RETAIL_SCOPED_STICK`; `BL2_RETAIL_RESOLUTIONS`; `BL2_TOUCH`; `BL2_SCREEN`;
+// `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created here. Throws
+// std::invalid_argument with the usage on a bad command line or a missing variable, std::runtime_error when the profile
+// cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);
 
 } // namespace bl2::config

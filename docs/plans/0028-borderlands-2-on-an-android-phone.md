@@ -98,6 +98,20 @@ those of two frames ago ends the wait (126 reads a frame, none blocks), but the 
 was missing for one frame. What holds the tablet at 40 is still to be found: a timeline of one frame, a tiny picture, and builds
 compared by turns at the same heat.
 
+2026-12-25, what limits the tablet: the graphics chip. Standing at the save, a frame at 1552x720 takes it about 25 ms and at 640x480 about
+16, so about half of the time does not follow the picture's size. By kind, in ms: the world 3.4 after a depth pass of 1.5, lights 3.2, shadows onto the
+picture 2.9, bloom and other small passes 2.7, copies of the whole picture 2.5, shadow maps 2.5, translucent things 1.8, the interface 1.5, enlarging to the
+screen 1.1, final colour 0.9, clears 0.7, outlines 0.65.
+
+2026-12-25, overwritten pictures: a chip that draws in tiles first reads a target's old colours back, also when the next draw replaces them all. The
+target is now cleared before such a draw, which spares the reading (`D3D9Device_DrawIndexedFromMemory`, win32-guest's `overwrites_target`), and a
+resolution's width is a multiple of 8, as the game makes its buffers. By turns with the build before, the median frame goes from 24.3-24.7 to 23.2-23.5 ms
+on the graphics chip and the tablet draws 5% more frames in the same time, with the same picture. Passes that leave a border as it was, or draw only some of the
+colours, still read. The phone is not measured with it.
+
+2026-12-25, no gain: leaving out the depth pass (`BL2_NO_DEPTH_PASS`) saves the render thread 4% of its instructions and the graphics chip nothing, for
+the world then costs as much more. It stays, until the phone says otherwise.
+
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
 height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
