@@ -44,7 +44,7 @@ SHARED_REPOS = (
 )
 # Taken by the Android build alone.
 ANDROID_PORT = SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
-                          "ecbe405cefeea433146b004ff3631d2add0f90f8", "tools/android_port.py")
+                          "a4ed10a33daf9979f26cdbfa9f44ba781d7e46b7", "tools/android_port.py")
 
 
 def git(arguments: list[str], cwd: Path | None = None) -> str:

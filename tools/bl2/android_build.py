@@ -1,15 +1,16 @@
 """The Android build under build/android: the native library, then the debug APK around it.
 
 SDL comes from android-port's dependency prefix, which all ports on the machine share
-(`$ANDROID_PORT_DEPS_DIR`, default `~/.local/share/android-port-deps`).
+(`$ANDROID_PORT_DEPS_DIR`, default `~/.local/share/android-port-deps`). The library in the CMake tree keeps the
+function names and lines a crash is read with; the APK's has none.
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -44,38 +45,30 @@ def _toolchain(ndk: Path) -> Path:
     return ndk / "toolchains" / "llvm" / "prebuilt" / f"{host}-x86_64"
 
 
+def _android_tools(android_port: Path) -> None:
+    """Makes android-port's own modules importable from its checkout, which `ensure_one` has put at the pin."""
+    sys.path.insert(0, str(android_port / "tools"))
+
+
 def _dependency_prefix(android_port: Path, ndk: Path) -> Path:
-    root = os.environ.get("ANDROID_PORT_DEPS_DIR")
-    deps = Path(root).expanduser() if root else Path.home() / ".local" / "share" / "android-port-deps"
-    prefix = deps / f"ndk-{DEPS_NDK_VERSION}" / f"android-{DEPS_API}" / ABI
-    manifest = prefix / "android-port-dependencies.json"
-    # The port's own check of a prefix against its pins needs a package profile; SDL's pin is what this package takes.
-    pins = (android_port / "android_port" / "native_deps" / "CMakeLists.txt").read_text()
-    if manifest.is_file():
-        built = re.search(r'"sdl3Revision": "([0-9a-f]+)"', manifest.read_text())
-        if built and built.group(1) in pins:
-            return prefix
+    contract = importlib.import_module("android_native_contract")
+    prefix = contract.shared_prefix(DEPS_NDK_VERSION, ABI, DEPS_API)
     command = [sys.executable, "tools/android_port.py", "build-native-deps", "--ndk", str(ndk),
-               "--abi", ABI, "--api", str(DEPS_API), "--prefix", str(prefix)]
-    if subprocess.run(command, cwd=android_port).returncode != 0:
+               "--abi", ABI, "--api", str(DEPS_API)]
+    # Its name holds what shaped it, so one that is there is the right one.
+    if not (prefix / "android-port-dependencies.json").is_file() and subprocess.run(command, cwd=android_port).returncode:
         refuse(f"android-port could not build {prefix}")
     return prefix
 
 
-def _java_home(android_port: Path) -> str:
-    code = "import android_java; print(android_java.select_java_home())"
-    result = subprocess.run([sys.executable, "-c", code], cwd=android_port / "tools", capture_output=True, text=True)
-    if result.returncode != 0:
-        refuse(result.stderr.strip())
-    return result.stdout.strip()
-
-
 def _native_library(ndk: Path, shared: dict[str, Path], prefix: Path, dxvk: Path) -> Path:
+    contract = importlib.import_module("android_native_contract")
     configure = [
         "cmake", "-S", str(ROOT), "-B", str(NATIVE), "-G", "Ninja",
-        f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build' / 'cmake' / 'android.toolchain.cmake'}",
-        f"-DANDROID_ABI={ABI}", f"-DANDROID_PLATFORM=android-{API}", "-DANDROID_STL=c++_shared",
+        *contract.toolchain_arguments(ndk, ABI, API),
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+        # Without CMake's own -g, which would undo the toolchain file's smaller debug information.
+        *(f"-DCMAKE_{language}_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG" for language in ("C", "CXX", "ASM")),
         f"-DCMAKE_FIND_ROOT_PATH={prefix};{dxvk}",
         f"-DBL2_VULKAN_INCLUDE_DIR={dxvk / dxvk_native.ANDROID_VULKAN_HEADERS}",
         f"-DBL2_GLSLANG={shutil.which('glslangValidator')}",
@@ -95,23 +88,22 @@ def build() -> Path:
     ndk = sdk / "ndk" / NDK_VERSION
     shared = shared_repos.ensure()
     android_port = shared_repos.ensure_one(shared_repos.ANDROID_PORT)
+    _android_tools(android_port)
     decomp.ensure()
     prefix = _dependency_prefix(android_port, sdk / "ndk" / DEPS_NDK_VERSION)
     toolchain = _toolchain(ndk)
     dxvk = dxvk_native.provision_android(toolchain, API, prefix)
     packaged = (_native_library(ndk, shared, prefix, dxvk), dxvk / "lib" / "libdxvk_d3d9.so", prefix / "lib" / "libSDL3.so",
                 toolchain / "sysroot" / "usr" / "lib" / "aarch64-linux-android" / "libc++_shared.so")
-    staged = LIBRARIES / ABI
-    staged.mkdir(parents=True, exist_ok=True)
+    package = importlib.import_module("android_package")
     for library in packaged:
-        strip = [str(toolchain / "bin" / "llvm-strip"), "--strip-debug", "-o", str(staged / library.name), str(library)]
-        if subprocess.run(strip).returncode != 0:
-            refuse(f"stripping {library} failed")
-    share = prefix / "share" / "android-port"
+        package.stage_stripped_library(library, LIBRARIES / ABI / library.name, ndk)
     gradle = ["sh", str(PROJECT / "gradlew"), "-p", str(PROJECT), "--no-daemon", "-q", "assembleDebug",
               "--project-cache-dir", str(BUILD / "android" / "gradle"), f"-Pbl2JniLibs={LIBRARIES}",
-              f"-Pbl2SdlJava={share / 'sdl3-java'}", f"-Pbl2FrameworkJava={share / 'framework-java'}"]
-    environment = {**os.environ, "ANDROID_HOME": str(sdk), "JAVA_HOME": _java_home(android_port)}
+              f"-Pbl2SdlJava={prefix / 'share' / 'android-port' / 'sdl3-java'}",
+              f"-Pbl2FrameworkJava={android_port / 'android_port' / 'java'}"]
+    java = importlib.import_module("android_java").select_java_home()
+    environment = {**os.environ, "ANDROID_HOME": str(sdk), "JAVA_HOME": str(java)}
     if subprocess.run(gradle, env=environment).returncode != 0:
         refuse("Gradle could not assemble the APK")
     return APK
