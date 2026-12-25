@@ -156,16 +156,21 @@ lucent::http::Response ControlServer::input(const lucent::http::Request &request
       return push_key(scancode, down);
     });
   } else if (request.path() == "/pad") {
-    const std::optional<Fields> fields = number_fields(request.query(), {"axis", "value", "button"});
+    const std::optional<Fields> fields = number_fields(request.query(), {"axis", "value", "button", "pad"});
     if (!fields || fields->contains("axis") == fields->contains("button") ||
-        fields->contains("axis") != fields->contains("value")) {
-      return Response::text(400, "Bad Request", "usage: /pad?axis=<n>&value=<v> or /pad?button=<n>[&state=down|up]\n");
+        fields->contains("axis") != fields->contains("value") ||
+        (fields->contains("pad") && (fields->at("pad") < 0 || fields->at("pad") >= kPads))) {
+      return Response::text(400,
+                            "Bad Request",
+                            "usage: /pad?axis=<n>&value=<v> or /pad?button=<n>[&state=down|up], [&pad=1] the second\n");
     }
+    const int pad = fields->contains("pad") ? fields->at("pad") : 0;
     refuse_other_pads();
-    pushed = fields->contains("axis") ? move_pad_axis({.axis = fields->at("axis"), .value = fields->at("value")})
-                                      : press(*fields, [&](bool down) {
-                                          return press_pad_button(fields->at("button"), down);
-                                        });
+    pushed = fields->contains("axis")
+                 ? move_pad_axis({.axis = fields->at("axis"), .value = fields->at("value"), .pad = pad})
+                 : press(*fields, [&](bool down) {
+                     return press_pad_button(fields->at("button"), down, pad);
+                   });
   } else {
     std::optional<Fields> fields = number_fields(request.query(), {"dx", "dy", "button"});
     if (!fields || (!fields->contains("dx") && !fields->contains("dy") && !fields->contains("button"))) {

@@ -1,7 +1,7 @@
 ---
 id: 0029
 title: Two players on one screen
-status: planned
+status: in-progress
 created: 2026-12-24
 ---
 
@@ -37,4 +37,23 @@ costs one copy's memory and simulates the world once.
 5. What the PC version never drew split: menus, inventory, the texture pack's memory, the port's own pages, the physics
    renderer's particles in both views.
 
-Open: whether the PC menus' layouts, made for the mouse, fit half a screen.
+## Progress
+
+2026-12-25, on the Ally at 1080p with two controllers (steps 1 to 4):
+
+- The switch is one global, and what then stood in the way was the Steam service, which knows one player: the join waited
+  for a sign-in page that does not exist, and leaving waited for a profile that is only reported to the first player.
+  `split_screen` answers both. The second player's own settings are in `profile2.bin` beside the first's
+  (bl2-decomp docs/notes/split-screen.md).
+- Seen: joining and leaving in the main menu and in the middle of a level, the second player's character picked from the
+  same folder, both characters saved when the first player quits, the map, inventory and skills open in each half at once,
+  shots and their smoke in both views.
+- The layout is the game's own SPLITSCREEN ORIENTATION row, which the PC's video page leaves out. The port keeps the choice,
+  since the profile says "horizontal" for a player who never saw it. It changes at once, in play too. A screen the game does
+  not count as wide always has the views one above the other.
+- 60 frames a second in both layouts at the start of A Dam Fine Rescue, the display's limit.
+- The PC menus fit: the status menu draws whole in a half when side by side, and crops at the top and bottom, following the
+  cursor, when one above the other.
+
+Open: keyboard and mouse for the first player with one controller for the second; vendors; the prompts' controller names
+while the first player uses the keyboard.

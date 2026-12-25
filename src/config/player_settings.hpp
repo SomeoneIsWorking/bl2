@@ -20,6 +20,7 @@ struct PlayerChoices {
   int outlines = kOutlinesAsInTheGame; // the ink outlines' strength, 0 for none
   int touch_buttons = kSimpleTouch;
   bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
+  bool split_side_by_side = true;     // two players' views; a screen that is not wide has them one above the other
 
   bool operator==(const PlayerChoices &) const = default;
 };

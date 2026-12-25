@@ -35,6 +35,7 @@
 #include "title/script_events.hpp"
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
+#include "title/split_screen.hpp"
 #include "title/startup_overrides.hpp"
 #include "title/torn_cloth.hpp"
 #include "touch/touch_controls.hpp"
@@ -296,6 +297,7 @@ int run(std::span<char *const> arguments) {
           config.guest_profile / bl2::title::kEngineSettingsRelativePath, kFirstQuality));
     }
     options.overrides.push_back(bl2::title::chat_without_block_list_override());
+    std::ranges::move(bl2::title::split_screen_overrides(), std::back_inserter(options.overrides));
     const bl2::physics::NxCensus *census = nullptr;
     if (config.nx_census) {
       auto counting = std::make_unique<bl2::physics::NxCensus>(catalog);
@@ -319,6 +321,7 @@ int run(std::span<char *const> arguments) {
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
+    bl2::title::allow_split_screen(process);
     if (touch) {
       touch->watch(process.memory());
     }

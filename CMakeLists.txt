@@ -217,6 +217,7 @@ set(bl2native_sources
   src/title/script_events.cpp
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
+  src/title/split_screen.cpp
   src/title/startup_overrides.cpp
   src/title/torn_cloth.cpp
   src/title/retail_build.cpp

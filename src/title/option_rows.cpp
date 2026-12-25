@@ -6,7 +6,9 @@
 #include "title/script_call.hpp"
 
 #include "win32guest/abi/guest_call.hpp"
+#include "win32guest/process/guest_thread.hpp"
 #include "win32guest/process/process.hpp"
+#include "win32guest/process/threads.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
 #include "cpu.h"
@@ -43,6 +45,10 @@ constexpr std::uint32_t kCrouchToggle = 134;
 constexpr std::uint32_t kZoomToggle = 135;
 constexpr std::uint32_t kGunzerkingAutoSwitch = 159;
 constexpr std::uint32_t kUiSway = 163;
+// The consoles' SPLITSCREEN ORIENTATION, which the PC's video page leaves out: 0 is horizontal, 1 vertical.
+constexpr std::uint32_t kSplitDirection = 147;
+constexpr std::string_view kSplitCaption = "$WillowMenu.MenuOptionDisplayNames.SplitDirection";
+constexpr std::string_view kSplitDescription = "$WillowMenu.MenuOptionDisplayNames.SplitDirectionDesc";
 // The controller page's rows that turn a stick's look, turn, move and strafe around, its first four.
 constexpr std::array<std::uint32_t, 4> kGamepadInverts{2, 154, 155, 156};
 
@@ -175,6 +181,9 @@ public:
   void value_asked(GuestCall &call, Process &process) {
     const win32guest::memory::AddressSpace &memory = process.memory();
     const std::uint32_t frame = call.arg(0);
+    if (object_named(memory, load32(memory, frame + exe::ScriptFrame_function), "SetSplitDirectionFromProfile")) {
+      profile_takes_split(process, call.thread_id(), call.cpu().reg[kX86pEcx]);
+    }
     // AddProfileSettingListItem(the list, the setting, ...)
     if (object_named(memory, load32(memory, frame + exe::ScriptFrame_function), "AddProfileSettingListItem")) {
       const std::uint32_t locals = load32(memory, frame + exe::ScriptFrame_locals);
@@ -209,15 +218,19 @@ public:
           add_spinner(process, call.thread_id(), {.page = page, .list = list}, kClaptrapSpinner);
         }
         spinner_changed_ = find_field(memory, list, "OnSpinnerValueChange");
-      } else if (shown_.outlines && setting == kUiSway && on_page("WillowScrollingListDataProviderVideoOptions")) {
-        add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
+      } else if (setting == kUiSway && on_page("WillowScrollingListDataProviderVideoOptions")) {
+        if (shown_.outlines) {
+          add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
+        }
+        add_split_direction(process, call.thread_id(), {.page = page, .list = list});
+        spinner_changed_ = find_field(memory, list, "OnSpinnerValueChange");
       }
     }
     continue_past_frame_setup(call, process, exe::PlayerStorage_execGetProfileSettingValueId);
   }
 
   // The list's OnSpinnerValueChange(the row's place, the choice's place, its text): the page drops a change to a row
-  // that is no setting of the game's.
+  // that is no setting of the game's, and the split's direction is kept with ours too.
   void script_event(GuestCall &call, Process &process) {
     if (spinner_changed_ == 0 || call.arg(0) != spinner_changed_) {
       return;
@@ -229,8 +242,14 @@ public:
     if (place >= load32(memory, rows + 4)) {
       return;
     }
-    const auto *const changed =
-        std::ranges::find(kSpinners, load32(memory, load32(memory, rows) + place * 4), &Spinner::row);
+    const std::uint32_t row = load32(memory, load32(memory, rows) + place * 4);
+    if (row == kSplitDirection) {
+      config::PlayerChoices choices = settings_.choices();
+      choices.split_side_by_side = load32(memory, parameters + 4) != 0;
+      settings_.choose(choices);
+      return;
+    }
+    const auto *const changed = std::ranges::find(kSpinners, row, &Spinner::row);
     if (changed != kSpinners.end()) {
       config::PlayerChoices choices = settings_.choices();
       changed->choose(choices, static_cast<int>(load32(memory, parameters + 4)));
@@ -262,6 +281,23 @@ private:
       throw std::runtime_error("AddProfileSettingListItem does not start as known");
     }
     store32(memory, frame + exe::ScriptFrame_code, script + (jump >> 8U & 0xFFFFU));
+  }
+
+  // `profile` says 0 for a player who never saw the setting, so the choice is ours and the profile follows it.
+  void profile_takes_split(Process &process, std::uint32_t thread_id, std::uint32_t profile) const {
+    const std::array<std::uint32_t, 2> arguments = {kSplitDirection, settings_.choices().split_side_by_side ? 1U : 0U};
+    static_cast<void>(process.threads().running(thread_id).call_member(
+        exe::PlayerStorage_SetProfileSettingValueId, profile, arguments));
+  }
+
+  // AddProfileSettingListItem(list, setting, caption, description, disabled): the game's own row, as on the consoles.
+  static void add_split_direction(Process &process, std::uint32_t thread_id, const Place &place) {
+    ParameterBlock block(process);
+    std::vector<std::uint32_t> row = {place.list, kSplitDirection};
+    block.add(row, kSplitCaption);
+    block.add(row, kSplitDescription);
+    row.push_back(0);
+    run_script(process, thread_id, place.page, "AddProfileSettingListItem", block.put(row));
   }
 
   // The game sends it to a fixed row, and we changed how many come before the presets.
