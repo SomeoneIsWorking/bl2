@@ -27,6 +27,8 @@ players run.
   does not; the user is fine with either.
 - Online play then needs a bridge: the port answers the game's Steam calls by asking the running Steam client through its
   64-bit library. The same bridge gives the Linux port online play, friends and invitations (0044's to-do).
+  fumarole brings a library of the same interface (`steamclient.so`, `steamclient64.dll`), so the bridge loads whichever
+  started the game: the Steam client's, or fumarole's with no Steam client running. The user wants both.
 - If the bridge cannot be made, the other way is a 32-bit program that hands the game the real Windows and the game's own
   `steam_api.dll`, with the physics in a 64-bit program beside it.
 - The patcher finds the installed game, renames its executable, puts ours in its place, and undoes both. It carries no file
@@ -64,4 +66,6 @@ players run.
 - What virus scanners say of a program that maps another one into itself.
 - Whether Windows keeps a 64-bit program's 32-bit code running correctly over task switches and errors; it is not a
   documented use. The translator is the way that needs nothing of Windows.
+- fumarole's library answers name, friends and DLC; lobbies and Steam's connections between players are to be added there,
+  by its owner, once the bridge works with the Steam client.
 - How much of the game's network code goes through Steam and how much through Windows sockets.
