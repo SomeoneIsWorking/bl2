@@ -145,4 +145,8 @@ also lie in the app's own storage (`files/game`), where a phone's `adb` can put 
 
 On the phone the controls were invisible, for its driver refuses the fixed-function pipeline they were drawn with (issue 0031).
 
+2026-12-25: `tools/set_up_android.py SERIAL` puts the app and the player's copy on a device with nothing to tap there (5.8 GB without DLC in
+4 min 18 s over Wi-Fi). The app moves the files to `steamapps/common/Borderlands 2` in its own folder by renaming, so they are stored once.
+Shown on the tablet from a fresh install to the main menu, and at the next start.
+
 Left: whether the player likes the places and the turning speed, moving the buttons, picking the game's files, packaging.

@@ -109,8 +109,9 @@ constexpr auto kButtons = std::to_array<Button>({
      .button = SDL_GAMEPAD_BUTTON_START,
      .simple = touch_ui::Spot{top_left, 0.2F, 0.2F, 0.55F}},
     {.icon = "bag", .spot = {top_left, 0.95F, 0.2F, 0.55F}, .button = SDL_GAMEPAD_BUTTON_BACK},
+    // Menus begin at the top left, right at the edge of a screen that is no wider than they are.
     {.icon = "back",
-     .spot = {top_left, 0.2F, 0.2F, 0.6F},
+     .spot = {bottom_left, 0.2F, 0.2F, 0.6F},
      .button = SDL_GAMEPAD_BUTTON_INVALID,
      .key = SDL_SCANCODE_ESCAPE,
      .when = title::Shown::kMenu},

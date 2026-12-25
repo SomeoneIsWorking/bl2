@@ -25,6 +25,8 @@ By how small the screen is: from 1 on a tablet to 1.5 on a phone (`TouchControls
 - The first tap in a menu opened in play did nothing: such a menu is a gamepad's until the mouse stirs, and forgets what the mouse is over as
   it turns. `touch::MenuTouch` moves the mouse twice, two frames apart, before it clicks.
 
+- The round back button lay over "Continue" on a 3:2 screen, where menus begin at the very edge; it is at the bottom left now.
+
 Seen on the tablet at the phone's screen shape, 2026-12-25; waits for the player's word.
 
 Still as small as before: the status menu (inventory, skills, missions, map), which already fills the screen's height, and the list of keys.

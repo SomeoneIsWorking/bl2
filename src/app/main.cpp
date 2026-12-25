@@ -1,4 +1,7 @@
 #include "app/first_picture.hpp"
+#if defined(__ANDROID__)
+#include "app/handed_game.hpp"
+#endif
 #include "config/player_settings.hpp"
 #include "config/run_config.hpp"
 #include "control/control_server.hpp"
@@ -31,6 +34,7 @@
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
 #include "title/startup_overrides.hpp"
+#include "title/torn_cloth.hpp"
 #include "touch/touch_controls.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
@@ -46,6 +50,7 @@
 #include <SDL3/SDL_init.h>
 #if defined(__ANDROID__)
 #include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_system.h>
 #endif
 #include <SDL3/SDL_video.h>
@@ -58,6 +63,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -108,8 +114,33 @@ float display_rate(const bl2::config::RunConfig &config) {
   return rate;
 }
 
+#if defined(__ANDROID__)
+// Without a game yet, the one a computer handed over, if any.
+void find_game() {
+  const char *const folder = std::getenv("GAME_PC_DIR");
+  if (folder != nullptr && std::filesystem::is_directory(folder)) {
+    return;
+  }
+  const char *const external = SDL_GetAndroidExternalStoragePath();
+  const std::optional<bl2::app::GameFiles> game = external == nullptr ? std::nullopt : bl2::app::game_in(external);
+  if (!game) {
+    throw std::runtime_error("There are no game files yet.");
+  }
+  setenv("GAME_PC_DIR", game->install.c_str(), 1);
+  setenv("BL2_GUEST_SYSTEM32", game->system32.c_str(), 1);
+}
+#endif
+
 int run(std::span<char *const> arguments) {
   try {
+#if defined(__ANDROID__)
+    try {
+      find_game();
+    } catch (const std::exception &failure) {
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Borderlands 2", failure.what(), nullptr);
+      throw;
+    }
+#endif
     const bl2::config::RunConfig config = bl2::config::load_run_config(arguments);
     const win32guest::image::ImageFile executable(config.executable);
     bl2::title::require_retail_build(executable);
@@ -230,6 +261,7 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
+    std::ranges::move(bl2::title::torn_cloth_overrides(), std::back_inserter(options.overrides));
     std::vector<bl2::title::MovieEdit> movie_edits;
     movie_edits.push_back([](std::string_view /*path*/, std::span<const std::uint8_t> movie) {
       return bl2::title::with_wide_backdrops(movie);

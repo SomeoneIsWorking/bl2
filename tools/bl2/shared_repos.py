@@ -32,7 +32,7 @@ SHARED_REPOS = (
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
                "893482271e0573d18e646da4e732f3f0e179b03c", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
-               "991b76e68d8e2b5f03f70cb8c0a4e2215d6a1ac7", "src/win32guest/process/process.hpp"),
+               "57e758f5a0aa4f762480b95b5b1a079bdefc1999", "src/win32guest/process/process.hpp"),
     SharedRepo("jolt", "https://github.com/jrouwe/JoltPhysics.git",
                "cf16769bb0ede9c45d57d06068ff0689e9702f5c", "Jolt/Jolt.h"),
     SharedRepo("symbol-constants", "https://github.com/SomeoneIsWorking/symbol-constants.git",
@@ -44,7 +44,7 @@ SHARED_REPOS = (
 )
 # Taken by the Android build alone.
 ANDROID_PORT = SharedRepo("android-port", "https://github.com/SomeoneIsWorking/android-port.git",
-                          "a4ed10a33daf9979f26cdbfa9f44ba781d7e46b7", "tools/android_port.py")
+                          "22000f2cfccc3cb427af4a584c010ab43f4e86b2", "tools/android_port.py")
 
 
 def git(arguments: list[str], cwd: Path | None = None) -> str:

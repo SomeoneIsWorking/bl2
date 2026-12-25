@@ -214,6 +214,7 @@ set(bl2native_sources
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
   src/title/startup_overrides.cpp
+  src/title/torn_cloth.cpp
   src/title/retail_build.cpp
   src/app/first_picture.cpp
   src/touch/frame_painter.cpp
@@ -223,6 +224,9 @@ if(ANDROID)
   # SDL's Activity loads libmain.so and calls its main.
   add_library(bl2native SHARED ${bl2native_sources})
   set_target_properties(bl2native PROPERTIES OUTPUT_NAME main)
+  # BL2_ANDROID_PORT_DIR: the checkout tools/bl2/android_build.py keeps at the pin.
+  target_sources(bl2native PRIVATE src/app/handed_game.cpp)
+  target_include_directories(bl2native SYSTEM PRIVATE ${BL2_ANDROID_PORT_DIR}/android_port/native)
 else()
   add_executable(bl2native ${bl2native_sources})
 endif()
