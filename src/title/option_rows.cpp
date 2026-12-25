@@ -182,7 +182,8 @@ public:
     const win32guest::memory::AddressSpace &memory = process.memory();
     const std::uint32_t frame = call.arg(0);
     if (object_named(memory, load32(memory, frame + exe::ScriptFrame_function), "SetSplitDirectionFromProfile")) {
-      profile_takes_split(process, call.thread_id(), call.cpu().reg[kX86pEcx]);
+      first_player_profile_ = call.cpu().reg[kX86pEcx]; // it asks for theirs alone
+      profile_takes_split(process, call.thread_id(), first_player_profile_);
     }
     // AddProfileSettingListItem(the list, the setting, ...)
     if (object_named(memory, load32(memory, frame + exe::ScriptFrame_function), "AddProfileSettingListItem")) {
@@ -222,7 +223,7 @@ public:
         if (shown_.outlines) {
           add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
         }
-        add_split_direction(process, call.thread_id(), {.page = page, .list = list});
+        add_split_direction(process, call, {.page = page, .list = list});
         spinner_changed_ = find_field(memory, list, "OnSpinnerValueChange");
       }
     }
@@ -291,13 +292,17 @@ private:
   }
 
   // AddProfileSettingListItem(list, setting, caption, description, disabled): the game's own row, as on the consoles.
-  static void add_split_direction(Process &process, std::uint32_t thread_id, const Place &place) {
+  // Its choice is the first player's; `call` is on the profile of whoever looks at the page.
+  void add_split_direction(Process &process, GuestCall &call, const Place &place) const {
+    const std::uint32_t profile = call.cpu().reg[kX86pEcx];
+    profile_takes_split(process, call.thread_id(), profile);
+    const bool first = profile == first_player_profile_;
     ParameterBlock block(process);
     std::vector<std::uint32_t> row = {place.list, kSplitDirection};
     block.add(row, kSplitCaption);
     block.add(row, kSplitDescription);
-    row.push_back(0);
-    run_script(process, thread_id, place.page, "AddProfileSettingListItem", block.put(row));
+    row.push_back(first ? 0 : 1);
+    run_script(process, call.thread_id(), place.page, "AddProfileSettingListItem", block.put(row));
   }
 
   // The game sends it to a fixed row, and we changed how many come before the presets.
@@ -356,6 +361,7 @@ private:
 
   config::PlayerSettings &settings_;
   OptionRowChoice shown_;
+  std::uint32_t first_player_profile_ = 0;
   std::uint32_t spinner_changed_ = 0; // known once our spinner is on a page
 };
 

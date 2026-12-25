@@ -55,5 +55,16 @@ costs one copy's memory and simulates the world once.
 - The PC menus fit: the status menu draws whole in a half when side by side, and crops at the top and bottom, following the
   cursor, when one above the other.
 
-Open: keyboard and mouse for the first player with one controller for the second; vendors; the prompts' controller names
-while the first player uses the keyboard.
+2026-12-26, keyboard and mouse against one controller (step 2):
+
+- The game gives the first player the keyboard, the mouse and the first gamepad together. `second_pad` hands that gamepad
+  over: when the first player last used the keyboard or mouse, its Start in the main menu or the pause menu makes it the
+  second player's. It goes back when they leave.
+- Seen: joining and leaving in the main menu and in a paused level; mouse and stick each turning their own view; the
+  mouse in the first player's map, in their half. The offered place now reads "Press (Start) to join!".
+- With two controllers Start joins in the pause menu too, where the game itself takes only A.
+- 49 frames a second with compilers running on the Ally, 60 without.
+
+Open: [0047](../issues/0047-some-prompts-name-the-other-players-buttons.md); a vendor's menu in a half (Fast Travel's
+fits); both players are called "Player" in the test runs, not tried with a Steam name; a controller unplugged while two
+play; physics particles beyond shots; a second player beside touch controls, which leave `second_pad` out.

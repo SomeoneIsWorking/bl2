@@ -33,6 +33,7 @@
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
 #include "title/script_events.hpp"
+#include "title/second_pad.hpp"
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
 #include "title/split_screen.hpp"
@@ -270,6 +271,13 @@ int run(std::span<char *const> arguments) {
     bl2::title::LeavingSave leaving = bl2::title::leaving_save();
     options.host_event_filters.push_back(std::move(leaving.events));
     ticks.push_back(std::move(leaving.tick));
+    if (!touch) {
+      bl2::title::SecondPad second = bl2::title::second_pad();
+      options.host_event_filters.push_back(std::move(second.events));
+      ticks.push_back(std::move(second.tick));
+      std::ranges::move(bl2::title::second_player_menu_overrides(std::move(second.first_player_has_one)),
+                        std::back_inserter(options.overrides));
+    }
     listeners.push_back(bl2::title::before_player_tick(std::move(ticks)));
     std::vector<bl2::title::ScriptEventRefusal> refusals;
     if (!config.retail_menu_notices) {

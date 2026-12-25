@@ -32,7 +32,8 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `src/title/memory_statistics.*` | the game's allocator without the layer that keeps statistics of memory | `title::memory_without_statistics_override` |
 | `src/title/play_state.*` | what the player has before them, read from the game's memory: a menu, play, an enemy in the crosshair, something to use; and what the game does otherwise while touched | `title::shown`, `title::Crosshair`, `title::Chances`, `title::menus_by_touch_override`, `title::ways_by_touch` |
 | `src/title/player_tick.*` | what the port does before each tick of the first player, on the game's thread | `title::before_player_tick` |
-| `src/title/split_screen.*` | the console versions' mode for two players, switched on, and the Steam service's answers for the second (plan 0029); its layout option is in `option_rows` | `title::allow_split_screen`, `split_screen_overrides` |
+| `src/title/split_screen.*` | the console versions' mode for two players, switched on, and the Steam service's answers for the second, and their menus' prompts (plan 0029); its layout option is in `option_rows` | `title::allow_split_screen`, `split_screen_overrides` |
+| `src/title/second_pad.*` | two players with one gamepad: Start hands the first player's gamepad to the second, over SDL and win32-guest's slots | `title::second_pad` |
 | `src/title/leaving_save.*` | the game saves before it is closed from outside or its app leaves the screen (issue 0040) | `title::leaving_save` |
 | `src/title/script_call.*`, `object_flags.*` | runs a script function of a game object by its name; its true-or-false fields | `title::run_script`, `title::flag_of` |
 | `src/title/opened_movies.*` | the game's Flash movies changed as it opens them, by a list of edits | `title::opened_movies_override` |
