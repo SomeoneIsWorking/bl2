@@ -130,6 +130,12 @@ little: three shadows laid on the picture take 2.8 ms, one by one or in one go, 
 the world 4.7-4.9 ms with its depth pass, shadows on the picture 2.8, lights 1.7, translucent things 1.4, bloom's first step 0.7. For 60 frames a second a
 frame has to lose 2.8 ms.
 
+In progress, 2026-12-25, cheaper shadows on the picture: there is no lighter filter to switch to, for the game picks its shader of 4 samples already (that of 16 is never
+used). Each of the sun's three shadows is two draws over the whole screen: one marks in the stencil the pixels in its range of distances, the next shades those
+(0x00BEE100). Two ways to spare work: the game knows NVIDIA's test of a depth range (`NVDB`), which the drivers of both the phone and the tablet have
+(`depthBounds`) but DXVK offers only to NVIDIA chips, and which could take the marking's place; or one shader of ours that picks the right map for a pixel and lays all three in one draw.
+First to measure on the phone: what the marking costs, and what the shading.
+
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
 height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
