@@ -112,6 +112,11 @@ colours, still read. The phone is not measured with it.
 2026-12-25, no gain: leaving out the depth pass (`BL2_NO_DEPTH_PASS`) saves the render thread 4% of its instructions and the graphics chip nothing, for
 the world then costs as much more. It stays, until the phone says otherwise.
 
+2026-12-25, shadow maps: Direct3D 9 draws no depth without a colour target, so the game kept one of 32 bits a pixel beside each shadow map (20 MB) that
+it never writes, and the tablet read all of it back each time. On Android they are now of the format NULL, which has no memory
+(`src/title/native/shadow_maps.cpp`). By turns, the three maps go from 2.4 to 1.6 ms, the median frame from 23.9-24.4 to 23.4-23.7 ms, and the tablet draws 4% more
+frames in the same time, with the same picture.
+
 Next, shadows: the game draws one shadow's map and lays it on the picture before it starts the next (`SceneRenderer_LightShadows`), three of them at
 the save, so the whole picture is written out and read back for each. Drawing every map first, small ones side by side in one texture, and then laying
 them on in one pass leaves two of these round trips out, by estimate about 1 ms a frame on the tablet.

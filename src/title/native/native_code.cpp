@@ -2,6 +2,7 @@
 
 #include "title/native/native_functions.hpp"
 #include "title/native/scene_passes.hpp"
+#include "title/native/shadow_maps.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
 #include "win32guest/process/leaf.hpp"
@@ -10,7 +11,7 @@
 
 namespace bl2::title {
 
-win32guest::process::NativeCode native_code(bool depth_pass) {
+win32guest::process::NativeCode native_code(const FramePasses &passes) {
   win32guest::process::NativeCode code{.module = "Borderlands2.exe", .functions = {}, .patches = {}};
   for (const native::Function &function : native::native_functions()) {
     code.functions.push_back({.address = function.address, .name = function.name, .leaf = function.leaf});
@@ -21,8 +22,11 @@ win32guest::process::NativeCode native_code(bool depth_pass) {
     }
   };
   add(native::native_patches());
-  if (!depth_pass) {
+  if (!passes.depth) {
     add(native::no_depth_pass_patches());
+  }
+  if (!passes.shadow_colour) {
+    add(native::no_shadow_colour_patches());
   }
   return code;
 }
