@@ -1,0 +1,18 @@
+<!-- The plate's own shape: some launchers draw the icon without cutting it to theirs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M27.75,6.75H80.25A21,21 0 0 1 101.25,27.75V80.25A21,21 0 0 1 80.25,101.25H27.75A21,21 0 0 1 6.75,80.25V27.75A21,21 0 0 1 27.75,6.75Z"
+        android:fillColor="#F5A31A" />
+    <path
+        android:pathData="M54,54L99.5,58.8L99.5,69.7ZM54,54L97.7,85.7L89.4,94.8ZM54,54L74.3,99.5L62.8,99.5ZM54,54L49.2,99.5L38.3,99.5ZM54,54L22.3,97.7L13.2,89.4ZM54,54L8.5,74.3L8.5,62.8ZM54,54L8.5,49.2L8.5,38.3ZM54,54L10.3,22.3L18.6,13.2ZM54,54L33.7,8.5L45.2,8.5ZM54,54L58.8,8.5L69.7,8.5ZM54,54L85.7,10.3L94.8,18.6ZM54,54L99.5,33.7L99.5,45.2Z"
+        android:fillColor="#E07F12" />
+    <path
+        android:pathData="M27.75,8.25H80.25A19.5,19.5 0 0 1 99.75,27.75V80.25A19.5,19.5 0 0 1 80.25,99.75H27.75A19.5,19.5 0 0 1 8.25,80.25V27.75A19.5,19.5 0 0 1 27.75,8.25Z"
+        android:strokeColor="#1B1512"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+</vector>

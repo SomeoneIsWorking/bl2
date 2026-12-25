@@ -1,0 +1,38 @@
+<!-- A 2 in a gunsight, our own drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M25,54A29,29 0 1 1 83,54A29,29 0 1 1 25,54Z"
+        android:strokeColor="#1B1512"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M52,20H56V29H52ZM52,79H56V88H52ZM20,52H29V56H20ZM79,52H88V56H79Z"
+        android:fillColor="#1B1512" />
+    <path
+        android:pathData="M40.5,50.5V39.5L47.5,32.5H67.5L74.5,39.5V51.5L56.5,69.5H74.5V82.5H40.5V69.5L60.5,49.5V45.5H53.5V50.5Z"
+        android:fillColor="#1B1512"
+        android:strokeColor="#1B1512"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M37,47V36L44,29H64L71,36V48L53,66H71V79H37V66L57,46V42H50V47Z"
+        android:fillColor="#FFF3D6"
+        android:strokeColor="#1B1512"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M37,47V36L44,29H64L71,36V48L53,66H71V79H37V66L57,46V42H50V47Z"
+        android:fillColor="#FFF3D6" />
+    <path
+        android:pathData="M37,72.5H71V79H37ZM64,29L71,36V48L62,57L58,53L66,45V38L57,29Z"
+        android:fillColor="#E9B98A" />
+    <path
+        android:pathData="M41,37L46,32M41,41.5L50.5,32M42,62.5L46,58.5"
+        android:strokeColor="#1B1512"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="round" />
+</vector>

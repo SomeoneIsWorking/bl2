@@ -3,7 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true" />
     <application
-        android:label="Borderlands 2"
+        android:label="@string/app_name"
+        android:icon="@mipmap/icon"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:hasFragileUserData="true"
@@ -12,6 +13,8 @@
         <profileable android:shell="true" />
         <activity
             android:name=".GameActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/icon"
             android:screenOrientation="sensorLandscape"
             android:launchMode="singleInstance"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
