@@ -7,8 +7,8 @@ namespace bl2::title {
 
 // What the game's own passes over a frame keep.
 struct FramePasses {
-  bool depth = true;         // the world's depth before the world (native/scene_passes.hpp)
-  bool shadow_colour = true; // an unused colour target beside each shadow map (native/shadow_maps.hpp)
+  bool depth = true;          // the world's depth before the world (native/scene_passes.hpp)
+  bool tiled_shadows = false; // the lights' shadows as a chip that draws in tiles wants them (native/shadow_maps.hpp)
 };
 
 // The game's hot functions written for the host (native_functions.hpp), as a process takes them.

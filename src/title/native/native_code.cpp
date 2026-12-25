@@ -13,20 +13,24 @@ namespace bl2::title {
 
 win32guest::process::NativeCode native_code(const FramePasses &passes) {
   win32guest::process::NativeCode code{.module = "Borderlands2.exe", .functions = {}, .patches = {}};
-  for (const native::Function &function : native::native_functions()) {
-    code.functions.push_back({.address = function.address, .name = function.name, .leaf = function.leaf});
-  }
+  const auto bind = [&code](std::span<const native::Function> functions) {
+    for (const native::Function &function : functions) {
+      code.functions.push_back({.address = function.address, .name = function.name, .leaf = function.leaf});
+    }
+  };
   const auto add = [&code](std::span<const native::Patch> patches) {
     for (const native::Patch &patch : patches) {
       code.patches.push_back({.address = patch.address, .bytes = {patch.bytes.begin(), patch.bytes.end()}});
     }
   };
+  bind(native::native_functions());
   add(native::native_patches());
   if (!passes.depth) {
     add(native::no_depth_pass_patches());
   }
-  if (!passes.shadow_colour) {
-    add(native::no_shadow_colour_patches());
+  if (passes.tiled_shadows) {
+    bind(native::tiled_shadow_functions());
+    add(native::tiled_shadow_patches());
   }
   return code;
 }

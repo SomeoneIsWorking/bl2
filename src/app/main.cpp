@@ -65,12 +65,12 @@ namespace {
 // ambient occlusion alone costs a sixth of the frame rate (plan 0028).
 constexpr int kAutoHeight = 720;
 constexpr std::uint32_t kFirstQuality = 3;
-// Their chips would read it back for every shadow.
-constexpr bool kShadowColour = false;
+// Their chips draw in tiles.
+constexpr bool kTiledShadows = true;
 #else
 constexpr int kAutoHeight = 0;
 constexpr std::uint32_t kFirstQuality = bl2::title::kHighestQuality;
-constexpr bool kShadowColour = true;
+constexpr bool kTiledShadows = false;
 #endif
 
 // The screen the guest gets: the one asked for, else the display's own in pixels; a hidden run's never depends on the
@@ -239,7 +239,7 @@ int run(std::span<char *const> arguments) {
     }
     if (!config.retail_code) {
       options.overrides.push_back(bl2::title::memory_without_statistics_override());
-      options.native_code = bl2::title::native_code({.depth = config.depth_pass, .shadow_colour = kShadowColour});
+      options.native_code = bl2::title::native_code({.depth = config.depth_pass, .tiled_shadows = kTiledShadows});
     }
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);

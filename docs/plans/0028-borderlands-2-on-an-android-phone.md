@@ -117,13 +117,12 @@ it never writes, and the tablet read all of it back each time. On Android they a
 (`src/title/native/shadow_maps.cpp`). By turns, the three maps go from 2.4 to 1.6 ms, the median frame from 23.9-24.4 to 23.4-23.7 ms, and the tablet draws 4% more
 frames in the same time, with the same picture.
 
-Next, shadows: the game draws one shadow's map and lays it on the picture before it starts the next (`SceneRenderer_LightShadows`), three of them at
-the save, so the whole picture is written out and read back for each. Drawing every map first, small ones side by side in one texture, and then laying
-them on in one pass leaves two of these round trips out, by estimate about 1 ms a frame on the tablet.
-
-In progress, 2026-12-25: that is written in `src/title/native/shadow_maps.cpp` (`tiled_shadow_patches`, `tiled_shadow_functions`; on for Android through
-`FramePasses::tiled_shadows`) but not yet compiled, run or committed. Left: build for Android, compare by turns with 53de11b on the tablet, look at the shadows'
-edges and at an object's shadow beside the sun's, run `native_check` and `native_replay`, then land it.
+2026-12-25, shadows in one go: the game draws one shadow's map and lays it on the picture before it starts the next, three of them at the save, and the
+whole picture was written out and read back for each. On Android every map is now drawn first, those of objects and of the sun's farther shadows side
+by side in one texture, and then all are laid on the picture (`src/title/native/shadow_maps.cpp`). Laying them goes from 3.6 to 2.7 ms and the median frame from
+23.1 to 22.1 ms, against runs of the build before at the same warmth; the number of frames drawn in 8 s did not change (366, before 366 and 373). A shared texture of
+2048 by 2048 cost 0.3 ms more than the 2048 by 1024 it has. The picture is the same at the save and in the lit cave behind it. Not seen yet: a light
+with more than two shadows of objects, which takes more than one round.
 
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
