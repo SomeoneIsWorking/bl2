@@ -19,12 +19,16 @@ players run.
 
 - One implementation for both. A change is written once and reached from the port through x86port's overrides and from the
   mod through hooks at the same addresses, as the port's own host-CPU mode does already (plan 0013).
-- The mod is the port built as a 32-bit Windows program without the translator, standing in for `Borderlands2.exe` (the
-  user's idea, 2026-12-26, in place of a DLL the game loads). It maps the player's own executable into its process, as the
-  port does in host-CPU mode, puts the changes in before any of the game's code runs, and starts it. The game's imports go
-  to Windows itself and to the DLLs it ships, `steam_api.dll` among them, not to win32-guest: that is what should keep
-  online play.
-- The game's executable has to lie at its own address, 0x400000. The program keeps that range free in its own image.
+- The mod is the port itself, built for Windows, standing in for `Borderlands2.exe` (the user's idea, 2026-12-26, in place
+  of a DLL the game loads). It maps the player's own executable, puts the changes in before any of the game's code runs,
+  and starts it.
+- It is a 64-bit program, as on Linux, so its own code and the physics are outside the game's 4 GB. The game's 32-bit code
+  runs on the processor directly where Windows allows that inside a 64-bit program, and through the translator where it
+  does not; the user is fine with either.
+- Online play then needs a bridge: the port answers the game's Steam calls by asking the running Steam client through its
+  64-bit library. The same bridge gives the Linux port online play, friends and invitations (0044's to-do).
+- If the bridge cannot be made, the other way is a 32-bit program that hands the game the real Windows and the game's own
+  `steam_api.dll`, with the physics in a 64-bit program beside it.
 - The patcher finds the installed game, renames its executable, puts ours in its place, and undoes both. It carries no file
   of the game's. An executable of a build it does not know is started unchanged, or not replaced at all. When Steam checks
   or updates the files it puts the original back, and the patcher has to run again.
@@ -45,7 +49,8 @@ players run.
 
 1. Split the changes from the port's host: guest memory, calls into the game, window, input and settings behind one small
    interface, with the port as its first user.
-2. The Windows program that maps and starts the unchanged game under Proton: menu, level, Steam's name and friends. Then
+2. The Steam bridge in the Linux port: name, friends, then joining a game of the regular version.
+   The Windows build of the port, first through the translator, then with the game's code on the processor directly. Then
    one simple change, the start in the main menu.
 3. The patcher: in, out, and refusing an unknown build.
 4. The other changes that are only hooks, then the physics.
@@ -57,7 +62,6 @@ players run.
   that touches the world must be looked at first.
 - Living beside other mod loaders players already use, which look for the game's module in the process.
 - What virus scanners say of a program that maps another one into itself.
-- Whether the physics fits in the memory a 32-bit program has left with the high resolution textures. The limit is the
-  address space of one process (4 GB), not the graphics card's memory, where the particles mostly are. If it does not
-  fit, the physics runs in a 64-bit program beside the game and shares its buffers. The whole mod as a 64-bit program, as
-  the port is on Linux, would need the port's own stand-ins for Windows and Steam again, which loses online play.
+- Whether Windows keeps a 64-bit program's 32-bit code running correctly over task switches and errors; it is not a
+  documented use. The translator is the way that needs nothing of Windows.
+- How much of the game's network code goes through Steam and how much through Windows sockets.
