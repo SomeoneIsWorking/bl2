@@ -19,6 +19,10 @@ const float kPush = 180.0;
 const float kPushNear = 220.0;
 const float kStopping = 0.9;
 const float kRestSpeed = 0.06;
+// The least friction of loose pieces, which the game gives as little as 0.05: in the original they settle within a
+// second all the same.
+const float kLeastSliding = 0.3;
+const float kLeastHolding = 0.5;
 
 // The velocity after touching a surface that faces `normal`.
 vec3 bounced(vec3 velocity, vec3 normal, Fluid fluid) {
@@ -89,6 +93,10 @@ void main() {
     return;
   }
   Fluid fluid = gFluids.list[p.fluid];
+  if (fluid.reach <= 0) {
+    fluid.dynamic_friction = max(fluid.dynamic_friction, kLeastSliding);
+    fluid.static_friction = max(fluid.static_friction, kLeastHolding);
+  }
   uint first = 0;
   uint count = 0;
   if (fluid.level != kNone && !find_brick(p.position, fluid.level, first, count)) {
@@ -171,6 +179,8 @@ void main() {
   }
   if (p.state == kTouching && fluid.reach <= 0 && length(p.velocity) < kRestSpeed) {
     p.velocity = vec3(0);
+    // What the step's own fall moved it along the surface would add up to a creep down every slope.
+    from = p.position + p.normal * dot(from - p.position, p.normal);
   }
   p.position = from;
   gMoved.list[i] = p;

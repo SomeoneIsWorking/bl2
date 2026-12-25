@@ -63,7 +63,8 @@ waits for the GPU.
 - **Level**: `LevelBricks` cuts the fixed shapes into 1 m cubes of triangles, each made when a particle
   comes near it. A particle in a cube the GPU does not have yet is held where it is.
 - **Contact**: the path of each step is tested against the cube's triangles, then the particle keeps its
-  radius from them. Restitution and friction are the descriptor's.
+  radius from them. Restitution and friction are the descriptor's, with a
+  floor under the friction of loose pieces, which the game gives as little as 0.05.
 - **Rest**: when every particle lies still, no step is run.
 - **Interacting fluids** (methods 1 and 4) push each other by their crowding, not by PhysX's own formula.
   No scene in the game has shown one yet.

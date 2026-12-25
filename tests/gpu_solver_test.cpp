@@ -133,6 +133,19 @@ void holds_on_a_slope() {
   const auto held =
       run({.slots = 1, .commands = {at(0, {0, 0.05f, 0}, {})}, .fluids = {chips()}, .level = floor_of(0.5f)}, 60);
   check(length(held[0].velocity) < 0.05f, "holds on a gentle slope", length(held[0].velocity));
+  // Where it settled in the first second is where it stays.
+  FluidSettings slippery = chips();
+  slippery.static_friction = slippery.dynamic_friction = 0.05f;
+  const auto lying = [&slippery](std::uint32_t steps) {
+    return run({.slots = 1,
+                .commands = {at(0, {0, 0.05f, 0}, {1, 0, 0})},
+                .fluids = {slippery},
+                .level = floor_of(0.3f)},
+               steps)[0]
+        .position;
+  };
+  const float crept = std::abs(lying(360)[0] - lying(60)[0]);
+  check(crept < 1.0e-3f, "does not creep down it", crept);
   const auto slid =
       run({.slots = 1, .commands = {at(0, {0, 0.05f, 0}, {})}, .fluids = {chips()}, .level = floor_of(1.5f)}, 60);
   check(length(slid[0].velocity) > 1, "slides down a steep one", length(slid[0].velocity));
