@@ -78,8 +78,19 @@ RunConfig load_run_config(std::span<char *const> arguments) {
       for (++i; i < arguments.size(); ++i) {
         config.guest_arguments += (config.guest_arguments.empty() ? "" : " ") + std::string(arguments[i]);
       }
+    } else if (argument == "--steam") {
+      config.steam = read_steam_start(arguments.subspan(i + 1));
+      if (!config.steam) {
+        config.nothing_to_run = true;
+        return config;
+      }
+      config.executable = config.steam->executable;
+      for (const std::string &option : config.steam->arguments) {
+        config.guest_arguments += (config.guest_arguments.empty() ? "" : " ") + option;
+      }
+      break;
     } else {
-      throw std::invalid_argument("usage: bl2native [--exe PATH] [-- GAME-ARGUMENTS]; unknown argument " +
+      throw std::invalid_argument("usage: bl2native [--exe PATH] [-- GAME-ARGUMENTS] | --steam ...; unknown argument " +
                                   std::string(argument));
     }
   }

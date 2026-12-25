@@ -151,6 +151,7 @@ set(bl2native_sources
   src/app/main.cpp
   src/config/player_settings.cpp
   src/config/run_config.cpp
+  src/config/steam_start.cpp
   src/control/control_server.cpp
   src/control/virtual_pad.cpp
   src/image/png_image.cpp
@@ -183,8 +184,11 @@ set(bl2native_sources
   src/report/bug_reports.cpp
   src/report/form_window.cpp
   src/steam/app_manifest.cpp
+  src/steam/key_values.cpp
+  src/steam/steam_account.cpp
   src/steam/steam_api_services.cpp
   src/steam/steam_host.cpp
+  src/steam/steam_saves.cpp
   src/title/call_trace.cpp
   src/title/display_modes.cpp
   src/title/display_overrides.cpp

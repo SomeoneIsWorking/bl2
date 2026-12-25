@@ -1,5 +1,7 @@
 #include "steam/app_manifest.hpp"
 
+#include "steam/key_values.hpp"
+
 #include <charconv>
 #include <format>
 #include <fstream>
@@ -9,23 +11,8 @@
 namespace bl2::steam {
 namespace {
 
-// The quoted tokens of one KeyValues line.
-std::vector<std::string_view> quoted_tokens(std::string_view line) {
-  std::vector<std::string_view> tokens;
-  std::size_t at = line.find('"');
-  while (at != std::string_view::npos) {
-    const std::size_t end = line.find('"', at + 1);
-    if (end == std::string_view::npos) {
-      break;
-    }
-    tokens.push_back(line.substr(at + 1, end - at - 1));
-    at = line.find('"', end + 1);
-  }
-  return tokens;
-}
-
-std::optional<std::uint32_t> number(std::string_view text) {
-  std::uint32_t value = 0;
+template <typename Number = std::uint32_t> std::optional<Number> number(std::string_view text) {
+  Number value = 0;
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
   if (error != std::errc() || end != text.data() + text.size()) {
     return std::nullopt;
@@ -58,6 +45,8 @@ std::optional<AppManifest> read_app_manifest(const std::filesystem::path &path) 
       if (const auto dlc = number(tokens[1])) {
         manifest.dlc.insert(*dlc);
       }
+    } else if (key == "LastOwner") {
+      manifest.owner = number<std::uint64_t>(tokens[1]).value_or(0);
     } else if (key == "language") {
       manifest.language = tokens[1];
     }

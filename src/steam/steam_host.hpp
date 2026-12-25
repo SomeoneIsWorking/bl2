@@ -1,6 +1,7 @@
 #pragma once
 
 #include "steam/app_manifest.hpp"
+#include "steam/steam_account.hpp"
 
 #include "win32guest/process/host_extension.hpp"
 #include "win32guest/process/process.hpp"
@@ -36,8 +37,9 @@ inline constexpr std::uint64_t kLocalSteamId = 0x0110000100000001;
 // the guest interface objects made on first request. No Steam client runs.
 class SteamHost final : public win32guest::process::HostExtension {
 public:
-  SteamHost(std::uint32_t app_id, std::optional<AppManifest> manifest)
-      : app_id_(app_id), manifest_(std::move(manifest)) {}
+  // Without an account the player is a local one.
+  SteamHost(std::uint32_t app_id, std::optional<AppManifest> manifest, std::optional<SteamAccount> account)
+      : app_id_(app_id), manifest_(std::move(manifest)), account_(std::move(account)) {}
 
   // SteamAPI_Init: succeeds when Steam's library records this app installed.
   bool initialise();
@@ -56,6 +58,10 @@ public:
     return language_;
   }
 
+  // GetSteamID: the game keeps the saves in a folder of this name.
+  [[nodiscard]] std::uint64_t steam_id() const {
+    return account_ ? account_->id : kLocalSteamId;
+  }
   // GetPersonaName: the guest string of the local user's name.
   [[nodiscard]] std::uint32_t persona() const {
     return persona_;
@@ -86,6 +92,7 @@ private:
 
   std::uint32_t app_id_;
   std::optional<AppManifest> manifest_;
+  std::optional<SteamAccount> account_;
   bool initialised_ = false;
   std::array<std::uint32_t, kInterfaceCount> objects_{};
   std::uint32_t language_ = 0;

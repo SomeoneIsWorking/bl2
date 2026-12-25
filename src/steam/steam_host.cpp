@@ -272,7 +272,9 @@ void SteamHost::build_objects(win32guest::process::Process &process) {
       !manifest_ || manifest_->language.empty() ? std::string(kDefaultLanguage) : manifest_->language;
   language_ = object_base + static_cast<std::uint32_t>(kInterfaceCount) * 4;
   persona_ = write_string(space, language_, language);
-  empty_ = write_string(space, persona_, win32guest::files::kUserName);
+  const std::string name =
+      account_ && !account_->persona.empty() ? account_->persona : std::string(win32guest::files::kUserName);
+  empty_ = write_string(space, persona_, name);
   country_ = write_string(space, empty_, "");
   write_string(space, country_, kCountry);
 }

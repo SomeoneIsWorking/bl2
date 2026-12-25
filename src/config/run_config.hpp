@@ -1,5 +1,7 @@
 #pragma once
 
+#include "config/steam_start.hpp"
+
 #include <SDL3/SDL_scancode.h>
 
 #include <cstdint>
@@ -14,6 +16,10 @@ namespace bl2::config {
 
 struct RunConfig {
   std::filesystem::path executable;
+  // Steam or fumarole started the game (`--steam`); empty for a start by hand.
+  std::optional<SteamStart> steam;
+  // `--steam` with another program than the game: the run ends at once, as done.
+  bool nothing_to_run = false;
   // The host directory the guest sees as C:\Windows\system32 (the Microsoft runtime DLLs).
   std::filesystem::path guest_system32;
   // The host directory the guest sees as the user profile (Documents, AppData): saves and settings.

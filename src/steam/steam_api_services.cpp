@@ -85,8 +85,8 @@ void utils_set_warning_message_hook(GuestCall &call, Process & /*process*/) {
 }
 
 // (CSteamID out): returned through the caller's slot, as a class with a constructor is.
-void user_get_steam_id(GuestCall &call, Process & /*process*/) {
-  win32guest::services::store64(call.memory(), call.arg(0), kLocalSteamId);
+void user_get_steam_id(GuestCall &call, Process &process) {
+  win32guest::services::store64(call.memory(), call.arg(0), host(process).steam_id());
   call.ret(call.arg(0));
 }
 

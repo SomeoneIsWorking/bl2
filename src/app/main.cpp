@@ -9,8 +9,10 @@
 #include "physics/nx_module.hpp"
 #include "report/bug_reports.hpp"
 #include "steam/app_manifest.hpp"
+#include "steam/steam_account.hpp"
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
+#include "steam/steam_saves.hpp"
 #include "title/call_trace.hpp"
 #include "title/display_modes.hpp"
 #include "title/display_overrides.hpp"
@@ -48,9 +50,9 @@
 #include <lucent/platform.h>
 
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_messagebox.h>
 #if defined(__ANDROID__)
 #include <SDL3/SDL_hints.h>
-#include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_system.h>
 #endif
 #include <SDL3/SDL_video.h>
@@ -65,6 +67,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -142,6 +145,9 @@ int run(std::span<char *const> arguments) {
     }
 #endif
     const bl2::config::RunConfig config = bl2::config::load_run_config(arguments);
+    if (config.nothing_to_run) {
+      return 0;
+    }
     const win32guest::image::ImageFile executable(config.executable);
     bl2::title::require_retail_build(executable);
 
@@ -177,9 +183,22 @@ int run(std::span<char *const> arguments) {
     auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
     bl2::report::BugReports &reports = *bug_reports;
     options.host_event_filters.push_back(std::move(bug_reports));
-    options.extensions.push_back(std::make_unique<bl2::steam::SteamHost>(
-        bl2::title::kSteamAppId,
-        bl2::steam::read_app_manifest(bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId))));
+    const std::filesystem::path record = bl2::steam::app_manifest_path(install, bl2::title::kSteamAppId);
+    const std::optional<bl2::steam::AppManifest> manifest = bl2::steam::read_app_manifest(record);
+    if (!manifest) {
+      throw std::runtime_error("Steam's record of the installed game is missing: " + record.string() +
+                               ". A copy of the game needs that file beside its steamapps/common folder.");
+    }
+    std::optional<bl2::steam::SteamAccount> account;
+    if (config.steam) {
+      account = bl2::steam::steam_account(config.steam->steam, config.steam->account, manifest);
+      if (account && !config.steam->windows_user.empty()) {
+        // Before the profile's own mount, which holds the folder's place.
+        options.mounts.push_back(bl2::steam::steam_saves(config.steam->windows_user, account->id));
+      }
+    }
+    options.extensions.push_back(
+        std::make_unique<bl2::steam::SteamHost>(bl2::title::kSteamAppId, manifest, std::move(account)));
     options.mounts.push_back({std::string(bl2::title::kGuestInstallRoot), install});
     options.mounts.push_back({std::string(win32guest::files::kSystemFolder), config.guest_system32});
     options.mounts.push_back({std::string(win32guest::files::kProfileFolder), config.guest_profile, true});
@@ -334,6 +353,12 @@ int run(std::span<char *const> arguments) {
     return 0;
   } catch (const std::exception &failure) {
     lucent::error("bl2native", "{}", failure.what());
+    // Started from Steam there is no terminal to read that in.
+    if (std::ranges::any_of(arguments, [](const char *argument) {
+          return std::string_view(argument) == "--steam";
+        })) {
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Borderlands 2", failure.what(), nullptr);
+    }
     return 1;
   }
 }
