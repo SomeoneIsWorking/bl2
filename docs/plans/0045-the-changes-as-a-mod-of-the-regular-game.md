@@ -41,20 +41,20 @@ players run.
 | start in the main menu, skippable scenes, the Claptrap option, no SHiFT news | hooks on the game's functions only |
 | scope sensitivity, crouch as a toggle, resolutions, frame rate limit, option rows | the same, plus what the port asks its own window for |
 | split screen ([0029](0029-split-screen.md)) | the game's own mode; the second pad has to come from Windows |
-| physics on the graphics card ([0015](0015-physics-on-the-gpu.md)) | behind the game's PhysX imports, with Vulkan inside the game's 32-bit memory |
+| physics on the graphics card ([0015](0015-physics-on-the-gpu.md)) | behind the game's PhysX imports, as in the port |
 | lighting ([0022](0022-lighting-that-replaces-the-cel-shading.md)) | once the port has it |
-| touch, Android, the translator, Steam start | port only |
+| touch, Android, Steam's compatibility tool | port only |
 
 ## Steps
 
 1. Split the changes from the port's host: guest memory, calls into the game, window, input and settings behind one small
    interface, with the port as its first user.
 2. The Steam bridge in the Linux port: name, friends, then joining a game of the regular version.
-   The Windows build of the port, first through the translator, then with the game's code on the processor directly. Then
+3. The Windows build of the port, first through the translator, then with the game's code on the processor directly. Then
    one simple change, the start in the main menu.
-3. The patcher: in, out, and refusing an unknown build.
-4. The other changes that are only hooks, then the physics.
-5. Windows itself, and online play with a player who does not have the mod.
+4. The patcher: in, out, and refusing an unknown build.
+5. The other changes, then the physics.
+6. Every change on Windows itself, and online play with a player who does not have the mod.
 
 ## Open
 
