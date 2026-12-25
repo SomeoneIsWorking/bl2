@@ -112,6 +112,10 @@ colours, still read. The phone is not measured with it.
 2026-12-25, no gain: leaving out the depth pass (`BL2_NO_DEPTH_PASS`) saves the render thread 4% of its instructions and the graphics chip nothing, for
 the world then costs as much more. It stays, until the phone says otherwise.
 
+Next, shadows: the game draws one shadow's map and lays it on the picture before it starts the next (`SceneRenderer_LightShadows`), three of them at
+the save, so the whole picture is written out and read back for each. Drawing every map first, small ones side by side in one texture, and then laying
+them on in one pass leaves two of these round trips out, by estimate about 1 ms a frame on the tablet.
+
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
 height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
