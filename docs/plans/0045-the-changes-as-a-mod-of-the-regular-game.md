@@ -57,4 +57,7 @@ players run.
   that touches the world must be looked at first.
 - Living beside other mod loaders players already use, which look for the game's module in the process.
 - What virus scanners say of a program that maps another one into itself.
-- Whether the physics fits in the memory a 32-bit game has left with the high resolution textures.
+- Whether the physics fits in the memory a 32-bit program has left with the high resolution textures. The limit is the
+  address space of one process (4 GB), not the graphics card's memory, where the particles mostly are. If it does not
+  fit, the physics runs in a 64-bit program beside the game and shares its buffers. The whole mod as a 64-bit program, as
+  the port is on Linux, would need the port's own stand-ins for Windows and Steam again, which loses online play.
