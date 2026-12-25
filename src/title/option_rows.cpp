@@ -3,11 +3,10 @@
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
+#include "title/script_call.hpp"
 
 #include "win32guest/abi/guest_call.hpp"
-#include "win32guest/process/guest_thread.hpp"
 #include "win32guest/process/process.hpp"
-#include "win32guest/process/threads.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
 #include "cpu.h"
@@ -278,19 +277,6 @@ private:
     store32(memory, place, (code & 0xFFFF00FFU) | row << 8U);
   }
 
-  static void run(Process &process,
-                  std::uint32_t thread_id,
-                  std::uint32_t object,
-                  std::string_view name,
-                  std::uint32_t parameters) {
-    const std::uint32_t function = find_field(process.memory(), object, name);
-    if (function == 0) {
-      throw std::runtime_error("the options page has no " + std::string(name));
-    }
-    const std::array<std::uint32_t, 3> arguments = {function, parameters, 0};
-    static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_RunFunction, object, arguments));
-  }
-
   // AddDescription(row, text)
   static void describe(Process &process,
                        std::uint32_t thread_id,
@@ -300,7 +286,7 @@ private:
                        std::string_view text) {
     std::vector<std::uint32_t> description = {row};
     block.add(description, text);
-    run(process, thread_id, page, "AddDescription", block.put(description));
+    run_script(process, thread_id, page, "AddDescription", block.put(description));
   }
 
   void add_slider(Process &process, std::uint32_t thread_id, const Place &place, const Slider &slider) const {
@@ -312,7 +298,7 @@ private:
     for (const int number : {settings_.choices().*(slider.value), slider.least, slider.most, 1}) {
       row.push_back(std::bit_cast<std::uint32_t>(static_cast<float>(number)));
     }
-    run(process, thread_id, place.list, "AddSliderListItem", block.put(row));
+    run_script(process, thread_id, place.list, "AddSliderListItem", block.put(row));
     describe(process, thread_id, place.page, block, slider.row, slider.description);
   }
 
@@ -328,7 +314,7 @@ private:
     block.add(spinner, added.caption);
     spinner.insert(spinner.end(),
                    {0, static_cast<std::uint32_t>(added.value(settings_.choices())), block.put(choices), count, count});
-    run(process, thread_id, place.list, "AddSpinnerListItem", block.put(spinner));
+    run_script(process, thread_id, place.list, "AddSpinnerListItem", block.put(spinner));
     describe(process, thread_id, place.page, block, added.row, added.description);
   }
 

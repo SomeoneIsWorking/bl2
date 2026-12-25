@@ -7,6 +7,7 @@ namespace {
 
 constexpr float kStill = 0.025F;   // of the screen's height: a finger that moved less was a tap
 constexpr float kPerNotch = 0.06F; // of the screen's height to a notch of the wheel
+constexpr int kFramesToTurn = 2;   // from a gamepad's menu to a mouse's
 constexpr int kFramesToPress = 3;  // the menu first sees the mouse over what it will click
 constexpr int kFramesToRelease = 2;
 
@@ -27,7 +28,9 @@ void MenuTouch::take(const SDL_TouchFingerEvent &finger, const Desk &desk) {
     window_ = finger.windowID;
     start_ = at;
     last_ = at;
-    move(at);
+    // A menu opened in play is one for a gamepad until the mouse stirs, and forgets what the mouse is over as it turns.
+    move({.x = at.x, .y = at.y + 1});
+    move(at, kFramesToTurn);
     return;
   }
   if (gesture_ == Gesture::kNone || finger.fingerID != finger_) {
@@ -78,8 +81,8 @@ void MenuTouch::cancel() {
   gesture_ = Gesture::kNone;
 }
 
-void MenuTouch::move(touch_ui::Point to) {
-  Step step{.frames = 0, .event = {}};
+void MenuTouch::move(touch_ui::Point to, int frames) {
+  Step step{.frames = frames, .event = {}};
   step.event.type = SDL_EVENT_MOUSE_MOTION;
   step.event.motion.windowID = window_;
   step.event.motion.xrel = std::round(to.x - pointer_.x);

@@ -13,13 +13,17 @@
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
 #include "title/input_overrides.hpp"
+#include "title/larger_movies.hpp"
+#include "title/leaving_save.hpp"
 #include "title/memory_statistics.hpp"
 #include "title/movie_backdrops.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/native/native_code.hpp"
+#include "title/opened_movies.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
 #include "title/play_state.hpp"
+#include "title/player_tick.hpp"
 #include "title/quality_level.hpp"
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
@@ -199,11 +203,23 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_press_start) {
       listeners.push_back(bl2::title::startup_without_press_start());
     }
+    std::vector<bl2::title::PlayerTickAction> ticks;
     if (touch) {
-      listeners.push_back(bl2::title::toggles_by_touch([touch] {
-        return touch->touching();
-      }));
+      ticks.push_back(bl2::title::ways_by_touch(
+          [touch] {
+            return touch->touching();
+          },
+          [touch] {
+            return touch->wants_run();
+          },
+          [touch] {
+            return bl2::title::panel_scale(touch->menu_scale());
+          }));
     }
+    bl2::title::LeavingSave leaving = bl2::title::leaving_save();
+    options.host_event_filters.push_back(std::move(leaving.events));
+    ticks.push_back(std::move(leaving.tick));
+    listeners.push_back(bl2::title::before_player_tick(std::move(ticks)));
     std::vector<bl2::title::ScriptEventRefusal> refusals;
     if (!config.retail_menu_notices) {
       options.overrides.push_back(bl2::title::menus_without_network_notices_override());
@@ -214,7 +230,16 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
-    options.overrides.push_back(bl2::title::wide_backdrops_override());
+    std::vector<bl2::title::MovieEdit> movie_edits;
+    movie_edits.push_back([](std::string_view /*path*/, std::span<const std::uint8_t> movie) {
+      return bl2::title::with_wide_backdrops(movie);
+    });
+    if (touch) {
+      movie_edits.push_back([touch](std::string_view path, std::span<const std::uint8_t> movie) {
+        return bl2::title::with_larger_menus(path, movie, touch->menu_scale());
+      });
+    }
+    options.overrides.push_back(bl2::title::opened_movies_override(std::move(movie_edits)));
     if (!config.retail_quality) {
       options.overrides.push_back(bl2::title::first_quality_override(
           config.guest_profile / bl2::title::kEngineSettingsRelativePath, kFirstQuality));

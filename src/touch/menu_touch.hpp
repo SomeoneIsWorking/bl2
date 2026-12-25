@@ -30,7 +30,7 @@ private:
     int frames = 0; // to wait first
     SDL_Event event;
   };
-  void move(touch_ui::Point to);
+  void move(touch_ui::Point to, int frames = 0);
   void press(bool down);
   void scroll(float notches);
 

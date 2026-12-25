@@ -41,6 +41,17 @@ public:
     return touching_;
   }
 
+  // Whether the player is to run: the stick is pushed all the way forward and they neither shoot nor aim. Any thread
+  // may ask.
+  [[nodiscard]] bool wants_run() const {
+    return wants_run_;
+  }
+
+  // How much larger the game's menus are to be to suit fingers on this screen, from 1. Any thread may ask.
+  [[nodiscard]] float menu_scale() const {
+    return menu_scale_;
+  }
+
   // From the game's drawing thread.
   void draw(IDirect3DDevice9 &device) override;
   void device_resets() override;
@@ -60,7 +71,7 @@ private:
   void pull();
   // What the controls do of themselves, before each frame.
   void play(const win32guest::memory::AddressSpace &memory);
-  void keep_running(Clock::time_point now);
+  void keep_running(bool driving);
   void fire_at_enemies(Clock::time_point now, bool on_enemy);
   // Whether a finger at `at`, in output pixels, is on a control that is shown.
   [[nodiscard]] bool on_control(touch_ui::Point at) const;
@@ -69,7 +80,7 @@ private:
   bool take_tap(const SDL_TouchFingerEvent &finger, touch_ui::Point at);
   // The game's stick; pushed all the way forward it also runs.
   void push_stick(touch_ui::Point deflection);
-  // The part of a window clear of cutouts and rounded corners, as fractions of it.
+  // The part of a window clear of cutouts and rounded corners, as fractions of it, and how large it is to the eye.
   void measure(SDL_Window *window);
   // True when the event is held back until our own pad has left the first place to it.
   bool pad_arrived(const SDL_Event &event);
@@ -78,6 +89,8 @@ private:
   const config::PlayerSettings &settings_;
   const win32guest::memory::AddressSpace *memory_ = nullptr;
   std::atomic<bool> touching_ = false;
+  std::atomic<bool> wants_run_ = false;
+  std::atomic<float> menu_scale_ = 1.0F;
 
   std::mutex mutex_; // the two threads share all below
   touch_ui::Controls controls_;
@@ -117,9 +130,8 @@ private:
   bool left_pulled_ = false;
   bool two_guns_ = false;
   bool auto_firing_ = false;
-  bool running_ = false; // the stick asks for it
-  bool run_down_ = false;
-  Clock::time_point run_since_;
+  bool running_ = false;  // the stick asks for it
+  bool boosting_ = false; // the button is held for it
   Clock::time_point enemy_since_;
   Clock::time_point enemy_seen_;
   bool started_ = false; // main thread only, as is the next

@@ -143,8 +143,8 @@ constexpr auto kButtons = std::to_array<Button>({
 constexpr touch_ui::Spot kStick{bottom_left, 1.2F, 1.75F, 1.8F};
 
 // The game's own panels, from the middle of the frame in heights of it: it keeps them within 16:9.
-constexpr touch_ui::Rect kAmmoPanel{.left = 0.47F, .top = 0.81F, .right = 0.86F, .bottom = 1.0F};
-constexpr touch_ui::Rect kMapPanel{.left = 0.57F, .top = 0.03F, .right = 0.83F, .bottom = 0.26F};
+constexpr touch_ui::Rect kAmmoPanel{.left = 0.38F, .top = 0.79F, .right = 0.86F, .bottom = 1.0F};
+constexpr touch_ui::Rect kMapPanel{.left = 0.53F, .top = 0.03F, .right = 0.83F, .bottom = 0.31F};
 
 bool within(const touch_ui::Rect &rect, touch_ui::Point at) {
   return at.x >= rect.left && at.x < rect.right && at.y >= rect.top && at.y < rect.bottom;
@@ -306,18 +306,12 @@ void TouchControls::push_stick(touch_ui::Point deflection) {
   running_ = shown_ == title::Shown::kPlay && runs(deflection, running_);
 }
 
-// The game ends a run on a shot, and takes the button for nothing while it runs: it is pressed again and again.
-void TouchControls::keep_running(Clock::time_point now) {
-  constexpr auto kDown = std::chrono::milliseconds(80);
-  constexpr auto kPeriod = std::chrono::milliseconds(250);
-  const bool wanted = running_ && !firing_ && !auto_firing_ && !aiming_;
-  if (!wanted) {
-    run_since_ = now;
-  }
-  const bool down = wanted && (now - run_since_) % kPeriod < kDown;
-  if (down != run_down_) {
-    run_down_ = down;
-    control::press_pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, down);
+// On foot the game is asked for the run itself (title::ways_by_touch); behind the wheel the button is held, for speed.
+void TouchControls::keep_running(bool driving) {
+  wants_run_ = running_ && !driving && !firing_ && !auto_firing_ && !aiming_;
+  if (const bool boost = running_ && driving; boost != boosting_) {
+    boosting_ = boost;
+    control::press_pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, boost);
   }
 }
 
@@ -382,7 +376,7 @@ void TouchControls::play(const win32guest::memory::AddressSpace &memory) {
   }
   controls_.set_unavailable_actions(unavailable_);
   fire_at_enemies(now, on_enemy);
-  keep_running(now);
+  keep_running(driving);
   menu_touch_.frame();
 }
 
@@ -438,6 +432,13 @@ void TouchControls::measure(SDL_Window *window) {
   }
   const auto across = static_cast<float>(width);
   const auto down = static_cast<float>(height);
+  // The menus fill the screen's height, so their rows shrink with it: on a phone 4 mm. From this many units of a 160th
+  // of an inch on they are left as they are.
+  constexpr float kTallEnough = 690.0F;
+  constexpr float kMostScale = 1.5F; // more leaves a list too few rows
+  if (const float units = down / SDL_GetWindowDisplayScale(window); units > 0) {
+    menu_scale_ = std::clamp(kTallEnough / units, 1.0F, kMostScale);
+  }
   const std::scoped_lock lock(mutex_);
   safe_ = {.left = static_cast<float>(safe.x) / across,
            .top = static_cast<float>(safe.y) / down,

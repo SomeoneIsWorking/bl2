@@ -197,7 +197,14 @@ set(bl2native_sources
   src/title/movie_overrides.cpp
   src/title/native/native_code.cpp
   src/title/movie_backdrops.cpp
+  src/title/movie_file.cpp
+  src/title/larger_movies.cpp
+  src/title/opened_movies.cpp
+  src/title/leaving_save.cpp
+  src/title/object_flags.cpp
   src/title/play_state.cpp
+  src/title/player_tick.cpp
+  src/title/script_call.cpp
   src/title/option_rows.cpp
   src/title/frame_rates.cpp
   src/title/outline_strength.cpp

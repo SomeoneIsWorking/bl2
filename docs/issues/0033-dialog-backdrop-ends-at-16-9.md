@@ -15,7 +15,7 @@ fitted to the screen's height. Any screen wider than 16:9 should show it, the PC
 ## Cause and fix
 
 The backdrop is a plain rectangle as wide as the movie's 16:9 stage, and the movie is fitted to the screen's height. As the game reads
-a menu movie, `title::wide_backdrops_override` hands it a copy in which every such rectangle reaches as far as a 4:1 screen shows; the
+a menu movie, `title::opened_movies_override` hands it a copy in which every such rectangle reaches as far as a 4:1 screen shows; the
 screen cuts off the rest.
 
 Seen 2026-12-24 on the tablet at 2.16:1: the pause menu darkens the full width. In the dialog's movie only its backdrop differs from the

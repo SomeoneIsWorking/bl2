@@ -1,6 +1,6 @@
 #pragma once
 
-#include "title/script_events.hpp"
+#include "title/player_tick.hpp"
 
 #include "win32guest/memory/address_space.hpp"
 #include "win32guest/process/guest_overrides.hpp"
@@ -60,7 +60,9 @@ private:
 win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching);
 
 // While `touching()`, a press of the game's crouch button toggles, and aiming lasts as long as its button is held,
-// whatever the player's options say.
-ScriptEventListener toggles_by_touch(std::function<bool()> touching);
+// whatever the player's options say; and while `runs()` too, a player who stands runs whenever the game lets them. The
+// panels shown in play (health, ammunition, the map) are `panel_scale()` times as large.
+PlayerTickAction
+ways_by_touch(std::function<bool()> touching, std::function<bool()> runs, std::function<float()> panel_scale);
 
 } // namespace bl2::title
