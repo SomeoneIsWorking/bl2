@@ -121,6 +121,10 @@ Next, shadows: the game draws one shadow's map and lays it on the picture before
 the save, so the whole picture is written out and read back for each. Drawing every map first, small ones side by side in one texture, and then laying
 them on in one pass leaves two of these round trips out, by estimate about 1 ms a frame on the tablet.
 
+In progress, 2026-12-25: that is written in `src/title/native/shadow_maps.cpp` (`tiled_shadow_patches`, `tiled_shadow_functions`; on for Android through
+`FramePasses::tiled_shadows`) but not yet compiled, run or committed. Left: build for Android, compare by turns with 53de11b on the tablet, look at the shadows'
+edges and at an object's shadow beside the sun's, run `native_check` and `native_replay`, then land it.
+
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
 height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
