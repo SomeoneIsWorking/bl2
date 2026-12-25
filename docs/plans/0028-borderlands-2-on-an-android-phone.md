@@ -124,6 +124,12 @@ by side in one texture, and then all are laid on the picture (`src/title/native/
 2048 by 2048 cost 0.3 ms more than the 2048 by 1024 it has. The picture is the same at the save and in the lit cave behind it. Not seen yet: a light
 with more than two shadows of objects, which takes more than one round.
 
+2026-12-25, the phone (Adreno 722) gains nothing from the three changes of this day: standing at the save at 1552x720, before, after and before again, it draws 51 frames a second
+each time (29 to 34 degrees), and its graphics chip needs 19.4 ms for a frame in all three. That chip sets the frame rate, but reading a target back costs it
+little: three shadows laid on the picture take 2.8 ms, one by one or in one go, and the shadow maps 1.6 ms in place of 1.2. What it needs is less work for each pixel:
+the world 4.7-4.9 ms with its depth pass, shadows on the picture 2.8, lights 1.7, translucent things 1.4, bloom's first step 0.7. For 60 frames a second a
+frame has to lose 2.8 ms.
+
 2026-12-24, touch controls: a stick that starts where the thumb lands, fire, aim (a tap holds it), jump, crouch, use and reload, next
 weapon, grenade, melee, action skill, sprint, pause and the status menu; a drag anywhere else turns the view, half the screen's
 height being about 70 degrees. The game knows them as a gamepad, and its menus ignore the mouse while one is plugged in, so menus show
