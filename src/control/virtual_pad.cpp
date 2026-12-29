@@ -2,32 +2,28 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gamepad.h>
-#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
 #include <lucent/log.h>
 
 #include <algorithm>
-#include <array>
-#include <cstddef>
-#include <format>
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace bl2::control {
 namespace {
 
-constexpr Uint16 kVendor = 0xFFFE; // no maker's, so that only this pad is let through
+constexpr Uint16 kVendor = 0xFFFE; // no maker's
 constexpr Uint16 kProduct = 0x0B12;
 
 struct Pad {
   SDL_JoystickID device = 0;
   SDL_Joystick *opened = nullptr;
 };
-std::array<Pad, kPads> pads; // main thread only
+Pad pad; // main thread only
 
-SDL_Joystick *plugged_in(int number) {
-  Pad &pad = pads.at(static_cast<std::size_t>(number));
+SDL_Joystick *plugged_in() {
   if (pad.opened != nullptr) {
     return pad.opened;
   }
@@ -51,17 +47,14 @@ SDL_Joystick *plugged_in(int number) {
   return pad.opened;
 }
 
-struct Change {
-  int pad;
-  std::function<bool(SDL_Joystick *)> made;
-};
+using Change = std::function<bool(SDL_Joystick *)>;
 
-bool change(int number, std::function<bool(SDL_Joystick *)> made) {
-  auto queued = std::make_unique<Change>(Change{.pad = number, .made = std::move(made)});
+bool change(Change made) {
+  auto queued = std::make_unique<Change>(std::move(made));
   const auto run = [](void *data) {
     const std::unique_ptr<Change> given(static_cast<Change *>(data));
-    SDL_Joystick *const pad = plugged_in(given->pad);
-    if (pad == nullptr || !given->made(pad)) {
+    SDL_Joystick *const opened = plugged_in();
+    if (opened == nullptr || !(*given)(opened)) {
       lucent::warn("control", "the port's own gamepad: {}", SDL_GetError());
     }
   };
@@ -76,32 +69,26 @@ bool change(int number, std::function<bool(SDL_Joystick *)> made) {
 } // namespace
 
 bool move_pad_axis(PadAxis moved) {
-  const auto [axis, value, number] = moved;
+  const auto [axis, value] = moved;
   const bool trigger = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
   const int raw = trigger ? (value * 2) + SDL_JOYSTICK_AXIS_MIN : value;
   const auto position = static_cast<Sint16>(std::clamp(raw, SDL_JOYSTICK_AXIS_MIN, SDL_JOYSTICK_AXIS_MAX));
-  return change(number, [axis = axis, position](SDL_Joystick *pad) {
-    return SDL_SetJoystickVirtualAxis(pad, axis, position);
+  return change([axis = axis, position](SDL_Joystick *opened) {
+    return SDL_SetJoystickVirtualAxis(opened, axis, position);
   });
 }
 
-bool press_pad_button(int button, bool down, int pad) {
-  return change(pad, [button, down](SDL_Joystick *pad) {
-    return SDL_SetJoystickVirtualButton(pad, button, down);
+bool press_pad_button(int button, bool down) {
+  return change([button, down](SDL_Joystick *opened) {
+    return SDL_SetJoystickVirtualButton(opened, button, down);
   });
-}
-
-void refuse_other_pads() {
-  SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,
-              std::format("0x{:04x}/0x{:04x}", kVendor, kProduct).c_str());
 }
 
 bool plug_in_pad() {
-  return plugged_in(0) != nullptr;
+  return plugged_in() != nullptr;
 }
 
 void unplug_pad() {
-  Pad &pad = pads.front();
   if (pad.opened == nullptr) {
     return;
   }

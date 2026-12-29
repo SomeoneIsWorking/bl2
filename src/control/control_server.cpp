@@ -1,24 +1,14 @@
 #include "control/control_server.hpp"
 
-#include "control/virtual_pad.hpp"
-
 #include "image/png_image.hpp"
 
-#include <SDL3/SDL_events.h>
-#include <SDL3/SDL_init.h>
-#include <SDL3/SDL_stdinc.h>
-#include <SDL3/SDL_video.h>
 #include <lucent/log.h>
 #include <lucent/text.h>
 
-#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <format>
-#include <functional>
-#include <initializer_list>
 #include <map>
-#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -32,30 +22,6 @@ namespace {
 constexpr std::chrono::seconds kFrameWait{30};
 // The game takes a report request at its next message pump, which a level load can hold off.
 constexpr std::chrono::seconds kReportWait{120};
-
-// The query's `name`s as whole numbers, `state` as down (1) or up (0); empty when any other field is there.
-using Fields = std::map<std::string, int, std::less<>>;
-std::optional<Fields> number_fields(std::string_view query, std::initializer_list<std::string_view> names) {
-  std::vector<lucent::http::FormField> given;
-  if (std::string error; !lucent::http::parse_form_urlencoded(query, given, error)) {
-    return std::nullopt;
-  }
-  Fields fields;
-  for (const lucent::http::FormField &field : given) {
-    if (field.name == "state" && (field.value == "down" || field.value == "up")) {
-      fields["state"] = field.value == "down" ? 1 : 0;
-      continue;
-    }
-    int value = 0;
-    const char *last = field.value.data() + field.value.size();
-    const auto [end, error] = std::from_chars(field.value.data(), last, value);
-    if (error != std::errc{} || end != last || std::ranges::find(names, field.name) == names.end()) {
-      return std::nullopt;
-    }
-    fields[field.name] = value;
-  }
-  return fields;
-}
 
 // "1,0" as its numbers; none for an empty text, nullopt when it is no such list.
 std::optional<std::vector<std::uint32_t>> number_list(std::string_view text) {
@@ -72,53 +38,6 @@ std::optional<std::vector<std::uint32_t>> number_list(std::string_view text) {
     at = end == last ? end : end + 1;
   }
   return numbers;
-}
-
-// The host's event queue, where the player's input arrives.
-bool push_key(SDL_Scancode scancode, bool down) {
-  SDL_Event event{};
-  event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-  event.key.scancode = scancode;
-  event.key.down = down;
-  return SDL_PushEvent(&event);
-}
-// The button over the game's window, as SDL reports a click; only SDL's main thread can name the window.
-bool push_button(int button, bool down) {
-  auto click = std::make_unique<SDL_Event>();
-  click->type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-  click->button.button = static_cast<Uint8>(button);
-  click->button.down = down;
-  const auto push = [](void *data) {
-    const std::unique_ptr<SDL_Event> event(static_cast<SDL_Event *>(data));
-    int count = 0;
-    const std::unique_ptr<SDL_Window *, decltype(&SDL_free)> windows(SDL_GetWindows(&count), &SDL_free);
-    event->button.windowID = count > 0 ? SDL_GetWindowID(*windows) : 0;
-    if (!SDL_PushEvent(event.get())) {
-      lucent::warn("control", "mouse button: {}", SDL_GetError());
-    }
-  };
-  SDL_Event *const queued = click.release(); // `push` owns it once it is queued
-  if (!SDL_RunOnMainThread(push, queued, false)) {
-    click.reset(queued);
-    return false;
-  }
-  return true;
-}
-bool push_motion(int dx, int dy) {
-  SDL_Event event{};
-  event.type = SDL_EVENT_MOUSE_MOTION;
-  event.motion.xrel = static_cast<float>(dx);
-  event.motion.yrel = static_cast<float>(dy);
-  return SDL_PushEvent(&event);
-}
-
-// What `push` is asked for: a press, a release, or both in turn when no state is given.
-template <class Push> bool press(const Fields &fields, Push push) {
-  const auto state = fields.find("state");
-  if (state != fields.end()) {
-    return push(state->second != 0);
-  }
-  return push(true) && push(false);
 }
 
 } // namespace
@@ -153,9 +72,6 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
       return Response::text(500, "Internal Server Error", std::string(failure.what()) + "\n");
     }
   }
-  if (request.path() == "/key" || request.path() == "/mouse" || request.path() == "/pad") {
-    return input(request);
-  }
   if (request.path() == "/game" || request.path().starts_with("/game/")) {
     return game(request);
   }
@@ -163,56 +79,7 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
     return bug_report(request);
   }
   return Response::text(
-      404,
-      "Not Found",
-      "routes: /game /game/call /game/console /game/device /status /screenshot /key /mouse /pad /bug-report\n");
-}
-
-lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
-  using lucent::http::Response;
-  bool pushed = false;
-  if (request.path() == "/key") {
-    const std::optional<Fields> fields = number_fields(request.query(), {"scancode"});
-    if (!fields || !fields->contains("scancode") || fields->at("scancode") <= SDL_SCANCODE_UNKNOWN ||
-        fields->at("scancode") >= SDL_SCANCODE_COUNT) {
-      return Response::text(400, "Bad Request", "usage: /key?scancode=<SDL scancode>[&state=down|up]\n");
-    }
-    const auto scancode = static_cast<SDL_Scancode>(fields->at("scancode"));
-    pushed = press(*fields, [&](bool down) {
-      return push_key(scancode, down);
-    });
-  } else if (request.path() == "/pad") {
-    const std::optional<Fields> fields = number_fields(request.query(), {"axis", "value", "button", "pad"});
-    if (!fields || fields->contains("axis") == fields->contains("button") ||
-        fields->contains("axis") != fields->contains("value") ||
-        (fields->contains("pad") && (fields->at("pad") < 0 || fields->at("pad") >= kPads))) {
-      return Response::text(400,
-                            "Bad Request",
-                            "usage: /pad?axis=<n>&value=<v> or /pad?button=<n>[&state=down|up], [&pad=1] the second\n");
-    }
-    const int pad = fields->contains("pad") ? fields->at("pad") : 0;
-    refuse_other_pads();
-    pushed = fields->contains("axis")
-                 ? move_pad_axis({.axis = fields->at("axis"), .value = fields->at("value"), .pad = pad})
-                 : press(*fields, [&](bool down) {
-                     return press_pad_button(fields->at("button"), down, pad);
-                   });
-  } else {
-    std::optional<Fields> fields = number_fields(request.query(), {"dx", "dy", "button"});
-    if (!fields || (!fields->contains("dx") && !fields->contains("dy") && !fields->contains("button"))) {
-      return Response::text(400, "Bad Request", "usage: /mouse?dx=<px>&dy=<px> or /mouse?button=<n>[&state=down|up]\n");
-    }
-    pushed = fields->contains("button") ? press(*fields,
-                                                [&](bool down) {
-                                                  return push_button(fields->at("button"), down);
-                                                })
-                                        : push_motion((*fields)["dx"], (*fields)["dy"]);
-  }
-  if (!pushed) {
-    return Response::text(503, "Service Unavailable", std::format("no host event queue: {}\n", SDL_GetError()));
-  }
-  lucent::info("control", "input {}?{}", request.path(), request.query());
-  return Response::text(200, "OK", "pressed\n");
+      404, "Not Found", "routes: /game /game/call /game/console /game/device /status /screenshot /bug-report\n");
 }
 
 lucent::http::Response ControlServer::game(const lucent::http::Request &request) {
