@@ -105,6 +105,8 @@ public:
   MaskFilter mask_filter;
   void set_group_collision(std::uint16_t a, std::uint16_t b, bool collides);
   [[nodiscard]] bool group_collision(std::uint16_t a, std::uint16_t b) const;
+  // Whether two shapes collide, by their own flags, groups and masks.
+  [[nodiscard]] bool shapes_meet(const NxShape &a, const NxShape &b) const;
   void set_actor_group_flags(std::uint16_t a, std::uint16_t b, std::uint32_t flags);
   [[nodiscard]] std::uint32_t actor_group_flags(std::uint16_t a, std::uint16_t b) const;
   void set_pair_flags(const NxActor &a, const NxActor &b, std::uint32_t flags);
@@ -170,6 +172,7 @@ private:
 
   JPH::PhysicsSystem system_;
   JPH::Ref<ActorFilter> filter_;
+  NxWheels wheels_{*this};
   float left_over_ = 0; // time not yet stepped
   float step_ = 0;      // the length of the step under way
   NxTally tally_;

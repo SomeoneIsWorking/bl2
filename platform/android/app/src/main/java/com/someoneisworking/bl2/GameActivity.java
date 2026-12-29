@@ -1,7 +1,9 @@
 package com.someoneisworking.bl2;
 
+import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.system.Os;
+import android.view.InputDevice;
 import android.widget.RelativeLayout;
 
 import io.github.someoneisworking.android.AndroidActivity;
@@ -41,7 +43,47 @@ public final class GameActivity extends AndroidActivity {
         mLayout.addView(startScreen, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         startScreen.postDelayed(this::endStartScreen, START_SCREEN_LIMIT_MS);
+        watchKeyboards();
     }
+
+    /** SDL's Android side reports no keyboard that comes or goes; the touch buttons return with the last one. */
+    private void watchKeyboards() {
+        getSystemService(InputManager.class).registerInputDeviceListener(new InputManager.InputDeviceListener() {
+            private boolean attached = keyboardAttached();
+
+            @Override
+            public void onInputDeviceAdded(int device) {
+                attached = keyboardAttached();
+            }
+
+            @Override
+            public void onInputDeviceChanged(int device) {
+                onInputDeviceRemoved(device);
+            }
+
+            @Override
+            public void onInputDeviceRemoved(int device) {
+                boolean still = keyboardAttached();
+                if (attached && !still) {
+                    nativeKeyboardGone();
+                }
+                attached = still;
+            }
+        }, null);
+    }
+
+    private static boolean keyboardAttached() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device != null && !device.isVirtual()
+                    && device.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static native void nativeKeyboardGone();
 
     private void takeEnvironment(String environment) {
         setShowWhenLocked(true); // a tool's run on a locked test phone

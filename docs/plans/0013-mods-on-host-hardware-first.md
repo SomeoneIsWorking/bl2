@@ -43,7 +43,7 @@ working on real hardware before those emulation fixes continue.
   writes the save and Continue returns to the level.
 - Physics: the census of the exe's PhysX calls runs ([PhysX](../../external/bl2-decomp/docs/notes/physx.md#run-time-census)): 73
   slots from boot to the first level, each named from PhysXCore's own method strings.
-- 2026-12-22, physics over Jolt: `BL2_JOLT_PHYSICS=1` replaces every scene the game makes
+- 2026-12-22, physics over Jolt: our physics (since 2026-12-26 the default, `BL2_RETAIL_PHYSICS=1` turns it off) replaces every scene the game makes
   ([how](../physics.md#the-jolt-replacement)). On the host CPU the retail game reaches the main menu,
   continues into Windshear Waste, and the player walks the glacier to Claptrap's Place, where the
   Knuckle Dragger scene plays, the "My First Gun" cabinet opens and its junk flies out and falls.

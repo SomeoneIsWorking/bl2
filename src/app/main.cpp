@@ -1,4 +1,5 @@
-#include "app/first_picture.hpp"
+#include "app/start_picture.hpp"
+
 #if defined(__ANDROID__)
 #include "app/handed_game.hpp"
 #endif
@@ -13,10 +14,12 @@
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
 #include "steam/steam_saves.hpp"
+#include "title/aim_help.hpp"
 #include "title/call_trace.hpp"
 #include "title/display_modes.hpp"
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
+#include "title/fire_key.hpp"
 #include "title/input_overrides.hpp"
 #include "title/larger_movies.hpp"
 #include "title/leaving_save.hpp"
@@ -27,11 +30,13 @@
 #include "title/opened_movies.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
+#include "title/physics_row.hpp"
 #include "title/play_state.hpp"
 #include "title/player_tick.hpp"
 #include "title/quality_level.hpp"
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
+#include "title/screen_shape.hpp"
 #include "title/script_events.hpp"
 #include "title/second_pad.hpp"
 #include "title/skippable_scenes.hpp"
@@ -54,8 +59,10 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_messagebox.h>
 #if defined(__ANDROID__)
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_system.h>
+#include <jni.h>
 #endif
 #include <SDL3/SDL_video.h>
 
@@ -136,6 +143,27 @@ void find_game() {
 }
 #endif
 
+// What covers the game until its menu is there: on Android the app's own start screen, the game's splash elsewhere.
+bl2::app::StartPicture::Parts start_picture(const std::filesystem::path &install,
+                                            std::shared_ptr<bl2::title::FirstMenu> menu,
+                                            std::shared_ptr<win32guest::d3d9::FrameOverlay> next) {
+  bl2::app::StartPicture::Parts parts{.menu_opens =
+                                          [menu = std::move(menu)] {
+                                            return menu->opens();
+                                          },
+                                      .picture = install / bl2::title::kSplashRelativePath,
+                                      .gone = {},
+                                      .next = std::move(next)};
+#if defined(__ANDROID__)
+  parts.picture.clear();
+  parts.gone = [] {
+    constexpr Uint32 kGameShows = 0x8001; // GameActivity.COMMAND_GAME_SHOWS
+    SDL_SendAndroidMessage(kGameShows, 0);
+  };
+#endif
+  return parts;
+}
+
 int run(std::span<char *const> arguments) {
   try {
 #if defined(__ANDROID__)
@@ -166,21 +194,19 @@ int run(std::span<char *const> arguments) {
     if (config.touch_controls) {
       touch = std::make_shared<bl2::touch::TouchControls>(settings);
       options.host_event_filters.push_back(bl2::touch::events_for(touch));
-      bridge->set_overlay(touch);
-      options.overrides.push_back(bl2::title::menus_by_touch_override([touch] {
-        return touch->touching();
-      }));
+      options.overrides.push_back(bl2::title::menus_by_touch_override(
+          [touch] {
+            return touch->touching();
+          },
+          [touch] {
+            return touch->typing();
+          }));
     }
 #if defined(__ANDROID__)
     bridge->clear_what_is_overwritten();
-    // The app shows its start screen until then.
-    bridge->set_overlay(std::make_shared<bl2::app::FirstPicture>(
-        [] {
-          constexpr Uint32 kGameShows = 0x8001; // GameActivity.COMMAND_GAME_SHOWS
-          SDL_SendAndroidMessage(kGameShows, 0);
-        },
-        touch));
 #endif
+    const auto menu = std::make_shared<bl2::title::FirstMenu>(config.retail_press_start);
+    bridge->set_overlay(std::make_shared<bl2::app::StartPicture>(start_picture(install, menu, touch)));
     options.extensions.push_back(std::move(bridge));
     auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
     bl2::report::BugReports &reports = *bug_reports;
@@ -256,7 +282,16 @@ int run(std::span<char *const> arguments) {
       listeners.push_back(bl2::title::startup_without_press_start());
     }
     std::vector<bl2::title::PlayerTickAction> ticks;
+    auto help = std::make_unique<bl2::title::AimHelp>(catalog, [&settings, by_touch = config.touch_controls] {
+      return bl2::config::aim_help_on(settings.choices(), by_touch);
+    });
+    const bl2::title::AimHelp &aim_help = *help;
+    options.extensions.push_back(std::move(help));
+    ticks.push_back(bl2::title::AimHelp::install_action());
     if (touch) {
+      ticks.push_back(bl2::title::fire_key([touch] {
+        return touch->typing();
+      }));
       ticks.push_back(bl2::title::ways_by_touch(
           [touch] {
             return touch->touching();
@@ -289,6 +324,7 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
+    options.overrides.push_back(bl2::title::narrow_layout_override());
     std::ranges::move(bl2::title::torn_cloth_overrides(), std::back_inserter(options.overrides));
     std::vector<bl2::title::MovieEdit> movie_edits;
     movie_edits.push_back([](std::string_view /*path*/, std::span<const std::uint8_t> movie) {
@@ -314,11 +350,12 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::physics::NxCensus::install_override());
     }
     const bl2::physics::NxModule *physics = nullptr;
-    if (config.jolt_physics) {
+    if (!config.retail_physics) {
       auto module = std::make_unique<bl2::physics::NxModule>(catalog);
       physics = module.get();
       options.extensions.push_back(std::move(module));
       options.overrides.push_back(bl2::physics::NxModule::install_override());
+      options.overrides.push_back(bl2::title::physics_row_override());
     }
     for (const std::uint32_t address : config.trace_calls) {
       options.overrides.push_back(bl2::title::call_trace_override(address));
@@ -330,6 +367,7 @@ int run(std::span<char *const> arguments) {
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
     bl2::title::allow_split_screen(process);
+    menu->watch(process.memory());
     if (touch) {
       touch->watch(process.memory());
     }
@@ -344,6 +382,7 @@ int run(std::span<char *const> arguments) {
       process.thunks().report();
       process.overrides().report();
       process.code().report();
+      aim_help.report();
       if (census != nullptr) {
         census->report();
       }
@@ -375,6 +414,16 @@ int run(std::span<char *const> arguments) {
 }
 
 } // namespace
+
+#if defined(__ANDROID__)
+// GameActivity's, on the app's own thread.
+extern "C" JNIEXPORT void JNICALL Java_com_someoneisworking_bl2_GameActivity_nativeKeyboardGone(JNIEnv * /*env*/,
+                                                                                                jclass /*type*/) {
+  SDL_Event event{};
+  event.type = SDL_EVENT_KEYBOARD_REMOVED;
+  SDL_PushEvent(&event);
+}
+#endif
 
 // Ends like ExitProcess: DXVK's compile threads still run, so library destructors must not.
 int main(int argc, char **argv) {

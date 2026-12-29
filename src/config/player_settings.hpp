@@ -11,6 +11,11 @@ inline constexpr int kSimpleTouch = 0;
 inline constexpr int kAllButtonsAutoFire = 1;
 inline constexpr int kAllButtons = 2;
 
+// Whether a shot goes to the enemy at the crosshair. Until the player chooses, where the weapon fires by itself.
+inline constexpr int kAimHelpWithAutoFire = -1;
+inline constexpr int kAimHelpOff = 0;
+inline constexpr int kAimHelpOn = 1;
+
 // The settings the port adds to the game's own menus.
 struct PlayerChoices {
   int picture_height = 0; // 720 for 720p and so on; 0 follows the display
@@ -19,11 +24,18 @@ struct PlayerChoices {
   int scope_sensitivity = 5;           // 1 to 10; 5 turns at the hip's speed across the screen
   int outlines = kOutlinesAsInTheGame; // the ink outlines' strength, 0 for none
   int touch_buttons = kSimpleTouch;
+  int aim_help = kAimHelpWithAutoFire;
   bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
   bool split_side_by_side = true;     // two players' views; a screen that is not wide has them one above the other
 
   bool operator==(const PlayerChoices &) const = default;
 };
+
+// Whether the aim help is on for a player who has `touch` controls or none.
+constexpr bool aim_help_on(const PlayerChoices &choices, bool touch) {
+  return choices.aim_help == kAimHelpWithAutoFire ? touch && choices.touch_buttons != kAllButtons
+                                                  : choices.aim_help == kAimHelpOn;
+}
 
 // The player's choices and the JSON file that keeps them.
 class PlayerSettings {

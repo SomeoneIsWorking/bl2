@@ -58,7 +58,7 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
           .sphere = {"sphere-shape", 44, {shape_slots(), sphere_slots()}},
           .box = {"box-shape", 44, {shape_slots(), box_slots()}},
           .capsule = {"capsule-shape", 47, {shape_slots(), capsule_slots()}},
-          .wheel = {"wheel-shape", 66, {shape_slots()}},
+          .wheel = {"wheel-shape", 66, {shape_slots(), wheel_slots()}},
           .convex = {"convex-shape", 43, {shape_slots(), convex_slots()}},
           .mesh = {"triangle-mesh-shape", 49, {shape_slots(), mesh_slots()}},
           .height_field = {"height-field-shape", 62, {shape_slots(), height_field_slots()}},
@@ -254,7 +254,8 @@ NxShape &NxModule::make_shape(const NxCall &call, NxActor &actor, std::uint32_t 
     break;
   }
   if (shape.type == nx::ShapeType::kWheel) {
-    not_simulated("a wheel");
+    shape.wheel = wheel_from(guest, desc);
+    actor.has_wheels = true;
   }
   shape.geometry = geometry_.make(call, shape);
   adopt(call.process, std::move(made), interfaces_->shape(shape.type), guest.word(desc + abi::NxShapeDesc_userData));

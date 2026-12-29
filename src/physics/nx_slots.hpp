@@ -136,6 +136,7 @@ std::vector<NxSlot> capsule_slots();
 std::vector<NxSlot> convex_slots();
 std::vector<NxSlot> mesh_slots();
 std::vector<NxSlot> height_field_slots();
+std::vector<NxSlot> wheel_slots();
 std::vector<NxSlot> joint_slots();
 std::vector<NxSlot> d6_slots();
 std::vector<NxSlot> material_slots();

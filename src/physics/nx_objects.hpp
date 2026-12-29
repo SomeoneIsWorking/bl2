@@ -2,6 +2,7 @@
 
 #include "physics/guest_values.hpp"
 #include "physics/nx_abi.hpp"
+#include "physics/nx_wheels.hpp"
 
 #include <Jolt/Jolt.h>
 
@@ -11,6 +12,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace bl2::physics {
@@ -73,6 +75,7 @@ struct NxShape final : NxObject {
   std::uint16_t hole_material = 0; // of a height field
   // Without the local pose; null for a shape that takes no part in collision (a wheel).
   JPH::RefConst<JPH::Shape> geometry;
+  std::unique_ptr<NxWheel> wheel; // of a wheel only
 };
 
 struct NxActor final : NxObject {
@@ -80,6 +83,7 @@ struct NxActor final : NxObject {
   std::vector<NxShape *> shapes;
   std::uint32_t shape_array = 0; // guest array getShapes() returns
   bool dynamic = false;
+  bool has_wheels = false;
   bool in_scene = false;
   std::uint32_t flags = 0;
   std::uint32_t body_flags = 0;

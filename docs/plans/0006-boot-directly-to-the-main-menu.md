@@ -34,5 +34,8 @@ it.
   title screen and its loading frame still show from about 45 s until the startup steps finish.
 - Step 1 shown: with `-nostartupmovies` (`title::kBootArguments`), the first frame comes at 50 s
   and "Press any key" is on screen at 60 s, with no logo movie.
-- 2026-12-26, asked for again after playing on the tablet: nothing of the title screen is to be seen. Until the menu is there the
-  port's own start picture and bar stay, in place of the title screen and its loading frame.
+- 2026-12-26, asked for again after playing on the tablet: the main menu follows the start picture, with nothing between. `app::StartPicture`
+  covers every frame with the game's own start picture (`WillowGame/Splash/PC/Splash.bmp`) and a moving bar until the main menu takes
+  input and its frame is lit; on Android the app's own start screen stays that long instead. After three minutes it gives way whatever
+  shows. `BL2_RETAIL_PRESS_START` shows the title screen again.
+  Shown on the Ally, a picture each second from the first frame: the start picture for 27 s, then the menu.

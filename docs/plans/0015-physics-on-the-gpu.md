@@ -13,7 +13,7 @@ not wanted: others have already done that with good performance.
 
 ## Where things stand
 
-`BL2_JOLT_PHYSICS=1` runs the game's rigid bodies and ragdolls over Jolt on the CPU
+The port runs the game's rigid bodies and ragdolls over Jolt on the CPU
 ([how](../physics.md#the-jolt-replacement)). Fluid particles run
 [on the GPU](../physics.md#particles-on-the-gpu), on any vendor's, and so does
 [cloth](../physics.md#cloth-on-the-gpu). Soft bodies are not simulated.

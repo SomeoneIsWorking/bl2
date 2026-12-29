@@ -245,6 +245,7 @@ NxWorld::NxWorld() {
   JoltRuntime::instance();
   system_.Init(kMaxBodies, 0, kMaxBodyPairs, kMaxContacts, kLayerTable, kLayerSweeps, kLayerPairs);
   system_.SetContactListener(this);
+  system_.AddStepListener(&wheels_);
   // Jolt puts an island to sleep once every body in it is allowed to; simulate() allows it by PhysX's rule, so
   // Jolt's own stillness test passes for any motion.
   JPH::PhysicsSettings settings = system_.GetPhysicsSettings();
@@ -504,15 +505,18 @@ const NxMaterial &NxWorld::material_at(const NxShape &shape, const JPH::SubShape
   return own != nullptr ? *own : *materials.front();
 }
 
+bool NxWorld::shapes_meet(const NxShape &a, const NxShape &b) const {
+  return ((a.flags | b.flags) & nx::kShapeNoCollision) == 0 && group_collision(a.group, b.group) &&
+         mask_filter.passes(a.mask, b.mask);
+}
+
 JPH::ValidateResult NxWorld::OnContactValidate(const JPH::Body &a,
                                                const JPH::Body &b,
                                                JPH::RVec3Arg /*base*/,
                                                const JPH::CollideShapeResult &result) {
   const NxShape &first = shape_at(actor_of(a), result.mSubShapeID1);
   const NxShape &second = shape_at(actor_of(b), result.mSubShapeID2);
-  const bool meet = ((first.flags | second.flags) & nx::kShapeNoCollision) == 0 &&
-                    group_collision(first.group, second.group) && mask_filter.passes(first.mask, second.mask);
-  return meet ? JPH::ValidateResult::AcceptContact : JPH::ValidateResult::RejectContact;
+  return shapes_meet(first, second) ? JPH::ValidateResult::AcceptContact : JPH::ValidateResult::RejectContact;
 }
 
 void NxWorld::OnContactAdded(const JPH::Body &a,

@@ -103,11 +103,50 @@ Shown shown(const win32guest::memory::AddressSpace &memory) {
                                                                                             : Shown::kNothing;
 }
 
+bool FirstMenu::opens() const {
+  const win32guest::memory::AddressSpace *const memory = memory_;
+  if (memory == nullptr) {
+    return false;
+  }
+  constexpr std::uint32_t kMost = 64;
+  const std::uint32_t open = memory->read32(exe::g_MoviePlayer).value_or(0);
+  const std::uint32_t movies = open == 0 ? 0 : memory->read32(open + exe::MoviePlayer_open).value_or(0);
+  const std::uint32_t count =
+      movies == 0 ? 0 : std::min(memory->read32(open + exe::MoviePlayer_open + 4).value_or(0), kMost);
+  bool found = false;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    const std::uint32_t movie = memory->read32(movies + i * 4).value_or(0);
+    const std::uint32_t object = movie == 0 ? 0 : memory->read32(movie + exe::OpenMovie_object).value_or(0);
+    const std::uint32_t type = object == 0 ? 0 : memory->read32(object + exe::UObject_class).value_or(0);
+    if (type == 0) {
+      continue;
+    }
+    if (!wants_title_ && object_named(*memory, type, "WillowGFxMoviePressStart")) {
+      return false;
+    }
+    found = found || (memory->read32(movie + exe::OpenMovie_visible).value_or(0) != 0 &&
+                      memory->read32(movie + exe::OpenMovie_takesInput).value_or(0) != 0);
+  }
+  return found;
+}
+
 bool Crosshair::on_enemy(const win32guest::memory::AddressSpace &memory) {
   constexpr std::uint32_t kRed = 2;
   const std::uint32_t hud = follow(memory, first_player_controller(memory), "myHUD", hud_);
   const std::uint32_t movie = follow(memory, hud, "HUDMovie", movie_);
   return (follow(memory, movie, "DesiredCrosshairColor", color_) & 0xFFU) == kRed;
+}
+
+std::uint32_t enemy_at_crosshair(const win32guest::memory::AddressSpace &memory) {
+  std::uint32_t hud = 0;
+  std::uint32_t movie = 0;
+  std::uint32_t target = 0;
+  if (!Crosshair().on_enemy(memory)) {
+    return 0;
+  }
+  const std::uint32_t shown = follow(memory, first_player_controller(memory), "myHUD", hud);
+  // An interface: the object, then its methods.
+  return follow(memory, follow(memory, shown, "HUDMovie", movie), "CurrentTargetable", target);
 }
 
 bool Chances::to_use(const win32guest::memory::AddressSpace &memory) {
@@ -152,23 +191,26 @@ bool Chances::two_guns(const win32guest::memory::AddressSpace &memory) {
   return character != 0 && second_weapon_ != 0 && memory.read32(character + second_weapon_).value_or(0) != 0;
 }
 
-win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching) {
-  return {
-      .module = "Borderlands2.exe",
-      .address = exe::WillowPlayerInput_UpdateUsingGamepad,
-      .name = "WillowPlayerInput_UpdateUsingGamepad",
-      .handler =
-          [touching = std::move(touching)](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
-            win32guest::memory::AddressSpace &memory = process.memory();
-            if (touching()) {
-              win32guest::services::store32(memory, exe::g_GamepadInUse, shown(memory) == Shown::kPlay ? 1U : 0U);
-            }
-            const std::uint32_t place = call.cpu().reg[kX86pEcx] + exe::PlayerInput_flags;
-            const std::uint32_t in_use = win32guest::services::load32(memory, exe::g_GamepadInUse) & 1U;
-            win32guest::services::store32(memory, place, (win32guest::services::load32(memory, place) & ~1U) | in_use);
-            call.ret(0);
-          },
-      .stdcall_arguments = 0};
+win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching,
+                                                           std::function<bool()> typing) {
+  return {.module = "Borderlands2.exe",
+          .address = exe::WillowPlayerInput_UpdateUsingGamepad,
+          .name = "WillowPlayerInput_UpdateUsingGamepad",
+          .handler =
+              [touching = std::move(touching), typing = std::move(typing)](win32guest::abi::GuestCall &call,
+                                                                           win32guest::process::Process &process) {
+                win32guest::memory::AddressSpace &memory = process.memory();
+                if (touching()) {
+                  win32guest::services::store32(
+                      memory, exe::g_GamepadInUse, shown(memory) == Shown::kPlay && !typing() ? 1U : 0U);
+                }
+                const std::uint32_t place = call.cpu().reg[kX86pEcx] + exe::PlayerInput_flags;
+                const std::uint32_t in_use = win32guest::services::load32(memory, exe::g_GamepadInUse) & 1U;
+                win32guest::services::store32(
+                    memory, place, (win32guest::services::load32(memory, place) & ~1U) | in_use);
+                call.ret(0);
+              },
+          .stdcall_arguments = 0};
 }
 
 PlayerTickAction

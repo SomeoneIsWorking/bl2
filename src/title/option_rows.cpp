@@ -38,6 +38,7 @@ constexpr std::uint32_t kScopeSensitivity = 900;
 constexpr std::uint32_t kClaptrap = 901;
 constexpr std::uint32_t kOutlines = 902;
 constexpr std::uint32_t kTouchButtons = 903;
+constexpr std::uint32_t kAimHelp = 904;
 // The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, the one after the content filter, and the field
 // of view.
 constexpr std::uint32_t kAimAssist = 113;
@@ -94,7 +95,7 @@ struct Spinner {
   std::string_view caption;
   std::string_view description;
   std::span<const std::string_view> values;
-  int (*value)(const config::PlayerChoices &);
+  int (*value)(const config::PlayerChoices &, bool touch);
   void (*choose)(config::PlayerChoices &, int);
 };
 constexpr std::array<std::string_view, 2> kOffOn{"Off", "On"};
@@ -105,7 +106,7 @@ constexpr Spinner kClaptrapSpinner{
         "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when you have to follow him.",
     .values = kOffOn,
     .value =
-        [](const config::PlayerChoices &choices) {
+        [](const config::PlayerChoices &choices, bool /*touch*/) {
           return choices.claptrap_is_not_funny ? 1 : 0;
         },
     .choose =
@@ -120,51 +121,29 @@ constexpr Spinner kTouchSpinner{
                    "reload, swipe across it to change weapons, and tap the map for your bag.",
     .values = kTouchValues,
     .value =
-        [](const config::PlayerChoices &choices) {
+        [](const config::PlayerChoices &choices, bool /*touch*/) {
           return choices.touch_buttons;
         },
     .choose =
         [](config::PlayerChoices &choices, int value) {
           choices.touch_buttons = std::clamp(value, config::kSimpleTouch, config::kAllButtons);
         }};
-constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner};
-
-// Text in guest memory while a script function takes it as a parameter; the function copies what it keeps.
-class ParameterBlock {
-public:
-  explicit ParameterBlock(Process &process) : process_(process), heap_(process.heaps().process_heap()) {}
-  ~ParameterBlock() {
-    for (const std::uint32_t block : blocks_) {
-      static_cast<void>(process_.heaps().free(heap_, block));
-    }
-  }
-  ParameterBlock(const ParameterBlock &) = delete;
-  ParameterBlock &operator=(const ParameterBlock &) = delete;
-  ParameterBlock(ParameterBlock &&) = delete;
-  ParameterBlock &operator=(ParameterBlock &&) = delete;
-
-  // Appends `text` as the engine's string: data, count, room.
-  void add(std::vector<std::uint32_t> &words, std::string_view text) {
-    words.insert(words.end(), {put(engine_text(text)), engine_text_units(text), engine_text_units(text)});
-  }
-
-  std::uint32_t put(std::span<const std::uint32_t> words) {
-    const auto block = process_.heaps().allocate(heap_, static_cast<std::uint32_t>(words.size() * 4), false);
-    if (!block) {
-      throw std::runtime_error("no guest room for a menu row");
-    }
-    blocks_.push_back(*block);
-    for (std::size_t i = 0; i < words.size(); ++i) {
-      store32(process_.memory(), *block + static_cast<std::uint32_t>(i * 4), words[i]);
-    }
-    return *block;
-  }
-
-private:
-  Process &process_;
-  std::uint32_t heap_;
-  std::vector<std::uint32_t> blocks_;
-};
+constexpr Spinner kAimHelpSpinner{
+    .row = kAimHelp,
+    .caption = "AIM HELP",
+    .description =
+        "A shot fired with an enemy at the crosshair goes for the enemy's body. Your view does not move, and "
+        "the weapon stays as accurate as it is.",
+    .values = kOffOn,
+    .value =
+        [](const config::PlayerChoices &choices, bool touch) {
+          return config::aim_help_on(choices, touch) ? 1 : 0;
+        },
+    .choose =
+        [](config::PlayerChoices &choices, int value) {
+          choices.aim_help = value != 0 ? config::kAimHelpOn : config::kAimHelpOff;
+        }};
+constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner, kAimHelpSpinner};
 
 // Where a row goes: the page, and the list that shows it.
 struct Place {
@@ -215,6 +194,7 @@ public:
         if (shown_.touch_buttons) {
           add_spinner(process, call.thread_id(), {.page = page, .list = list}, kTouchSpinner);
         }
+        add_spinner(process, call.thread_id(), {.page = page, .list = list}, kAimHelpSpinner);
         if (shown_.claptrap) {
           add_spinner(process, call.thread_id(), {.page = page, .list = list}, kClaptrapSpinner);
         }
@@ -354,7 +334,11 @@ private:
     std::vector<std::uint32_t> spinner = {added.row};
     block.add(spinner, added.caption);
     spinner.insert(spinner.end(),
-                   {0, static_cast<std::uint32_t>(added.value(settings_.choices())), block.put(choices), count, count});
+                   {0,
+                    static_cast<std::uint32_t>(added.value(settings_.choices(), shown_.touch_buttons)),
+                    block.put(choices),
+                    count,
+                    count});
     run_script(process, thread_id, place.list, "AddSpinnerListItem", block.put(spinner));
     describe(process, thread_id, place.page, block, added.row, added.description);
   }

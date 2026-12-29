@@ -70,6 +70,12 @@ inline constexpr std::uint32_t kShapeTrigger = 0x7u;
 inline constexpr std::uint32_t kShapeNoCollision = 0x10u;
 inline constexpr std::uint32_t kShapeNoResponse = 0x1000u;
 
+inline constexpr std::uint32_t kWheelPushesAlongAxis = 0x1u; // not along the ground's normal
+inline constexpr std::uint32_t kWheelLateralBySpeed = 0x2u;  // the slip is a speed, not an angle
+inline constexpr std::uint32_t kWheelLongitudinalBySpeed = 0x4u;
+inline constexpr std::uint32_t kWheelAxleSpeedGiven = 0x10u; // by the game
+inline constexpr std::uint32_t kWheelClampedFriction = 0x40u;
+
 inline constexpr std::uint32_t kPairIgnore = 0x1u;
 inline constexpr std::uint32_t kPairStartTouch = 0x2u;
 inline constexpr std::uint32_t kPairTouch = 0x8u;

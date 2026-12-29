@@ -1,7 +1,7 @@
 ---
 id: 0049
 title: Aim help that bends the shot and leaves the view alone
-status: planned
+status: in-progress
 created: 2026-12-26
 ---
 
@@ -22,3 +22,10 @@ since it fires as soon as the crosshair touches an enemy, before the enemy is in
 ## Open
 
 - In a shared game the host decides hits; whether the help reaches a guest's shots has to be looked at.
+
+## Built
+
+- `title::AimHelp`: a shot fired with an enemy within three half widths of its body from the crosshair leaves towards the body; a crosshair
+  already on the enemy is left as it is, so a head shot stays the player's own.
+- First counts, 2026-12-26 on a PC, shots fired as the crosshair turned red: 7 of 17 hit without it, 11 of 17 with it. Too few to settle
+  the reach.

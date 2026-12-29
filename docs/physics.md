@@ -7,8 +7,8 @@ interfaces, descriptors and buffers, is in the decomp:
 
 ## The Jolt replacement
 
-`BL2_JOLT_PHYSICS=1` (`physics::NxModule`) keeps the retail SDK object, cooking and meshes and
-replaces what `NxPhysicsSDK::createScene` returns: just before the exe makes its first scene
+The port runs the game's physics itself, on every platform (`physics::NxModule`); `BL2_RETAIL_PHYSICS=1` leaves it to the
+game's PhysXCore. It keeps the retail SDK object, cooking and meshes and replaces what `NxPhysicsSDK::createScene` returns: just before the exe makes its first scene
 (`0x00b3a0a0`) the SDK's vtable slots `+0x10` and `+0x14` are pointed at host services. The SDK is
 `*(0x01aae060)`. Everything in the scene is ours: a guest object is its vtable, the two words the
 game keeps for itself and a spare one. A slot nothing implements ends the run naming the interface
@@ -23,13 +23,15 @@ and the offset.
   speed of every body awake.
 - **Floats** come back in ST(0), which a host service cannot set on the host CPU, so a getter that
   returns one goes through a few bytes of guest code that load it from EAX.
-- **Not simulated**, logged once when asked for: wheel shapes and soft bodies. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
+- **Wheels** (`NxWheels`): PhysXCore's own wheel, a ray, a spring and a tyre, [as read from it](../external/bl2-decomp/docs/notes/physx.md#the-wheel-shape),
+  worked out before each step of Jolt's as pushes on the car.
+- **Not simulated**, logged once when asked for: soft bodies. [Fluids](#particles-on-the-gpu) and [cloth](#cloth-on-the-gpu) are, on the GPU. **Differs from PhysX**: soft angular limits are hard, a compartment steps with its scene
   (its bodies still ignore the other compartments' dynamic ones), anisotropic friction is not
   applied, contact forces are estimated before the solver runs.
 
 ### Cost against retail PhysX
 
-2026-12-22, `BL2_HOST_CPU=1`, one build with and without `BL2_JOLT_PHYSICS=1`, millions of user
+2026-12-22, `BL2_HOST_CPU=1`, one build with our physics and with the game's, millions of user
 instructions a second over all threads:
 
 | Scene in Windshear Waste | Retail PhysX | Jolt |
@@ -55,7 +57,7 @@ included. Limits:
 
 ### Particles on the GPU
 
-With `BL2_JOLT_PHYSICS=1` the scene's fluids are ours. `NxParticles` keeps which particles there are and
+The scene's fluids are ours. `NxParticles` keeps which particles there are and
 answers the game; `GpuSolver` moves them in Vulkan compute shaders (`src/physics/shaders`) through
 Jolt's compute layer, on a thread of its own. The game gets the last step that has come back and never
 waits for the GPU.

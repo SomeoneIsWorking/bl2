@@ -42,7 +42,6 @@ SCRIPT = '''#!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
 export LD_LIBRARY_PATH="$here/lib"
 export BL2_GUEST_SYSTEM32="$here/system32"
-export BL2_JOLT_PHYSICS=1
 exec "$here/bl2native" --steam "$@"
 '''
 # The host's own whatever else is taken along: the C library, and what must match it.

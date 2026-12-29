@@ -10,7 +10,7 @@
 #include "win32guest/process/host_event_filter.hpp"
 #include "win32guest/user/desktop.hpp"
 
-#include <SDL3/SDL_touch.h>
+#include <SDL3/SDL_events.h>
 #include <touch_ui/touch_ui.h>
 
 #include <array>
@@ -27,7 +27,8 @@ namespace bl2::touch {
 
 // The game on a touch screen: a stick and buttons drawn over its frames, which it knows as a gamepad, and a drag
 // anywhere else turns the view as the mouse does. Menus have
-// buttons of their own. While a gamepad of the player's is plugged in they step aside.
+// buttons of their own. While a gamepad of the player's is plugged in they step aside; once the player uses a keyboard
+// the stick and the buttons go, and drags still turn the view (plan 0050).
 class TouchControls final : public win32guest::d3d9::FrameOverlay {
 public:
   explicit TouchControls(const config::PlayerSettings &settings);
@@ -39,6 +40,11 @@ public:
   // Whether the player plays by touch: no gamepad but ours is connected. Any thread may ask.
   [[nodiscard]] bool touching() const {
     return touching_;
+  }
+
+  // Whether they do so with a keyboard, attached since. Any thread may ask.
+  [[nodiscard]] bool typing() const {
+    return typing_;
   }
 
   // Whether the player is to run: the stick is pushed all the way forward and they neither shoot nor aim. Any thread
@@ -85,10 +91,14 @@ private:
   // True when the event is held back until our own pad has left the first place to it.
   bool pad_arrived(const SDL_Event &event);
   void pad_left();
+  void key_used(const SDL_KeyboardEvent &key);
+  // A mouse's button fires whatever key the game has for it. True when the event is not for the game.
+  bool take_mouse(const SDL_MouseButtonEvent &button);
 
   const config::PlayerSettings &settings_;
   const win32guest::memory::AddressSpace *memory_ = nullptr;
   std::atomic<bool> touching_ = false;
+  std::atomic<bool> typing_ = false;
   std::atomic<bool> wants_run_ = false;
   std::atomic<float> menu_scale_ = 1.0F;
 
@@ -100,6 +110,7 @@ private:
   touch_ui::Geometry geometry_;
   title::Shown shown_ = title::Shown::kNothing;
   bool simple_ = false; // few buttons, and taps do the rest
+  bool bare_ = false;   // laid out for a keyboard, without any
   std::uint32_t unavailable_ = 0;
   title::Crosshair crosshair_;
   title::Chances chances_;

@@ -6,6 +6,7 @@
 #include "win32guest/process/guest_overrides.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 
@@ -20,6 +21,22 @@ enum class Shown : std::uint8_t {
 // Any thread may ask while the game runs.
 Shown shown(const win32guest::memory::AddressSpace &memory);
 
+// The start of the game: whether the main menu, or a question the game asks before it, is open. The title screen before
+// them takes input too, and counts only for one who `wants_title`.
+class FirstMenu {
+public:
+  explicit FirstMenu(bool wants_title) : wants_title_(wants_title) {}
+  void watch(const win32guest::memory::AddressSpace &memory) {
+    memory_ = &memory;
+  }
+  // From any thread; false until watch().
+  [[nodiscard]] bool opens() const;
+
+private:
+  bool wants_title_;
+  std::atomic<const win32guest::memory::AddressSpace *> memory_ = nullptr;
+};
+
 // Whether the game draws its crosshair red: an enemy is under it. Asked from one thread.
 class Crosshair {
 public:
@@ -31,6 +48,9 @@ private:
   std::uint32_t movie_ = 0;
   std::uint32_t color_ = 0;
 };
+
+// The enemy that makes the first player's crosshair red; 0 for none.
+std::uint32_t enemy_at_crosshair(const win32guest::memory::AddressSpace &memory);
 
 // What the player could do now. Asked from one thread.
 class Chances {
@@ -56,8 +76,10 @@ private:
 };
 
 // The game drops the mouse in its menus while a gamepad is in use, and the controls on the screen are one to it. While
-// `touching()`, its menus take the mouse and play has the gamepad (bl2-decomp docs/notes/look-input.md).
-win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching);
+// `touching()`, its menus take the mouse and play has the gamepad, or the keyboard while `typing()` (bl2-decomp
+// docs/notes/look-input.md).
+win32guest::process::GuestOverride menus_by_touch_override(std::function<bool()> touching,
+                                                           std::function<bool()> typing);
 
 // While `touching()`, a press of the game's crouch button toggles, and aiming lasts as long as its button is held,
 // whatever the player's options say; and while `runs()` too, a player who stands runs whenever the game lets them. The

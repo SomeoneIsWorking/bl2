@@ -1,7 +1,7 @@
 ---
 id: 0050
 title: A keyboard on a tablet takes the place of the touch buttons
-status: planned
+status: in-progress
 created: 2026-12-26
 ---
 
@@ -15,3 +15,12 @@ Asked for 2026-12-26, after playing on the tablet with a keyboard.
   be changed.
 - Prompts name keys then, not a gamepad's buttons.
 - Menus keep taking taps.
+
+## Built
+
+- `touch::TouchControls` counts the first press of an attached keyboard's key as "typing": the controls' layout is then empty but for
+  the look, wherever the touch falls, until Android's `InputManager` says that the last keyboard is gone (`GameActivity`, since SDL tells
+  neither arrival nor departure there). The keys the touch controls press themselves are marked and do not count.
+- `title::fire_key` gives FIRE the left Alt key, which no action has, through the game's own `ApplyKeyRebinding`, so the key list shows
+  it and changes it. It is not written into the profile. A player who has given FIRE another key, or Alt another action, keeps that.
+- Prompts name keys while typing (`title::menus_by_touch_override`). A mouse's left button fires too.

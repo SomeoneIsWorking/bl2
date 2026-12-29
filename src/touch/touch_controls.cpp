@@ -151,8 +151,12 @@ bool within(const touch_ui::Rect &rect, touch_ui::Point at) {
   return at.x >= rect.left && at.x < rect.right && at.y >= rect.top && at.y < rect.bottom;
 }
 
-touch_ui::Config layout(title::Shown shown, bool simple) {
+touch_ui::Config layout(title::Shown shown, bool simple, bool typing) {
   touch_ui::Config config;
+  if (typing) {
+    config.look = shown == title::Shown::kPlay;
+    return config;
+  }
   for (std::uint32_t place = 0; place < kButtons.size(); ++place) {
     const Button &button = kButtons.at(place);
     const bool few = simple && shown == title::Shown::kPlay;
@@ -171,9 +175,12 @@ touch_ui::Config layout(title::Shown shown, bool simple) {
   return config;
 }
 
+constexpr SDL_KeyboardID kOwnKeyboard = 0xB12; // the keys pressed here
+
 void press_key(int key, bool down) {
   SDL_Event event{};
   event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+  event.key.which = kOwnKeyboard;
   event.key.scancode = static_cast<SDL_Scancode>(key);
   event.key.key = SDL_GetKeyFromScancode(event.key.scancode, SDL_KMOD_NONE, false);
   event.key.down = down;
@@ -236,7 +243,8 @@ private:
 } // namespace
 
 TouchControls::TouchControls(const config::PlayerSettings &settings)
-    : settings_(settings), controls_(layout(title::Shown::kNothing, false), [this](std::uint32_t action, bool down) {
+    : settings_(settings),
+      controls_(layout(title::Shown::kNothing, false, false), [this](std::uint32_t action, bool down) {
         touched(action, down);
       }) {
   controls_.set_stick_sink([this](touch_ui::Point deflection) {
@@ -340,10 +348,12 @@ void TouchControls::play(const win32guest::memory::AddressSpace &memory) {
   const int choice = settings_.choices().touch_buttons;
   const bool driving = in_play && chances_.driving(memory);
   const bool simple = in_play && choice == config::kSimpleTouch && !driving;
-  if (shown != shown_ || simple != simple_) {
+  const bool typing = typing_;
+  if (shown != shown_ || simple != simple_ || typing != bare_) {
     shown_ = shown;
     simple_ = simple;
-    controls_.set_config(layout(shown, simple));
+    bare_ = typing;
+    controls_.set_config(layout(shown, simple, typing));
     tap_.reset();
     view_tap_.reset();
     aiming_ = false;
@@ -476,6 +486,26 @@ void TouchControls::pad_left() {
   touching_ = true;
 }
 
+void TouchControls::key_used(const SDL_KeyboardEvent &key) {
+  if (key.which != kOwnKeyboard && touching_ && !typing_.exchange(true)) {
+    lucent::info(kChannel, "a keyboard takes the place of the buttons");
+  }
+}
+
+bool TouchControls::take_mouse(const SDL_MouseButtonEvent &button) {
+  if (button.button != SDL_BUTTON_LEFT) {
+    return false;
+  }
+  const std::scoped_lock lock(mutex_);
+  const std::uint32_t fire = action_of(kFire);
+  // A click in a menu may close it before the button is let go.
+  if (button.down ? !typing_ || shown_ != title::Shown::kPlay : (held_ & fire) == 0) {
+    return false;
+  }
+  press(fire, button.down);
+  return true;
+}
+
 bool TouchControls::on_control(touch_ui::Point at) const {
   return std::ranges::any_of(controls_.layout().zones, [&](const touch_ui::Zone &zone) {
     return (zone.actions & unavailable_) == 0 && within(zone.bounds, at);
@@ -583,10 +613,17 @@ bool TouchControls::take(const win32guest::user::Desktop &desktop, const SDL_Eve
   case SDL_EVENT_KEY_DOWN:
   case SDL_EVENT_KEY_UP:
     if (event.key.scancode != SDL_SCANCODE_AC_BACK) {
+      key_used(event.key);
       return false;
     }
     press_key(SDL_SCANCODE_ESCAPE, event.key.down);
     return true;
+  case SDL_EVENT_KEYBOARD_REMOVED:
+    typing_ = false;
+    return false;
+  case SDL_EVENT_MOUSE_BUTTON_DOWN:
+  case SDL_EVENT_MOUSE_BUTTON_UP:
+    return take_mouse(event.button);
   case SDL_EVENT_GAMEPAD_ADDED:
     return pad_arrived(event);
   case SDL_EVENT_GAMEPAD_REMOVED:

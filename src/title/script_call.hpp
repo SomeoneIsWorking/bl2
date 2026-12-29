@@ -3,7 +3,9 @@
 #include "win32guest/process/process.hpp"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace bl2::title {
 
@@ -14,5 +16,26 @@ void run_script(win32guest::process::Process &process,
                 std::uint32_t object,
                 std::string_view name,
                 std::uint32_t parameters);
+
+// The parameters of a script function in guest memory, for as long as this lives; the function copies what it keeps.
+class ParameterBlock {
+public:
+  explicit ParameterBlock(win32guest::process::Process &process);
+  ~ParameterBlock();
+  ParameterBlock(const ParameterBlock &) = delete;
+  ParameterBlock &operator=(const ParameterBlock &) = delete;
+  ParameterBlock(ParameterBlock &&) = delete;
+  ParameterBlock &operator=(ParameterBlock &&) = delete;
+
+  // Appends `text` as the engine's string: data, count, room.
+  void add(std::vector<std::uint32_t> &words, std::string_view text);
+  // Where `words` now lie.
+  std::uint32_t put(std::span<const std::uint32_t> words);
+
+private:
+  win32guest::process::Process &process_;
+  std::uint32_t heap_;
+  std::vector<std::uint32_t> blocks_;
+};
 
 } // namespace bl2::title

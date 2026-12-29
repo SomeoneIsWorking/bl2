@@ -179,6 +179,8 @@ set(bl2native_sources
   src/physics/nx_scene_slots.cpp
   src/physics/nx_shape_slots.cpp
   src/physics/nx_slots.cpp
+  src/physics/nx_wheel_slots.cpp
+  src/physics/nx_wheels.cpp
   src/physics/nx_world.cpp
   src/report/bug_report_form.cpp
   src/report/bug_reports.cpp
@@ -206,9 +208,12 @@ set(bl2native_sources
   src/title/opened_movies.cpp
   src/title/leaving_save.cpp
   src/title/object_flags.cpp
+  src/title/physics_row.cpp
   src/title/play_state.cpp
   src/title/player_tick.cpp
   src/title/script_call.cpp
+  src/title/aim_help.cpp
+  src/title/fire_key.cpp
   src/title/option_rows.cpp
   src/title/frame_rates.cpp
   src/title/outline_strength.cpp
@@ -218,11 +223,12 @@ set(bl2native_sources
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
   src/title/second_pad.cpp
+  src/title/screen_shape.cpp
   src/title/split_screen.cpp
   src/title/startup_overrides.cpp
   src/title/torn_cloth.cpp
   src/title/retail_build.cpp
-  src/app/first_picture.cpp
+  src/app/start_picture.cpp
   src/touch/frame_painter.cpp
   src/touch/menu_touch.cpp
   src/touch/touch_controls.cpp)

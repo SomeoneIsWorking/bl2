@@ -29,6 +29,7 @@ constexpr std::array kNumbers{
     NumberMember{"scope_sensitivity", &PlayerChoices::scope_sensitivity, 1, 10},
     NumberMember{"outlines", &PlayerChoices::outlines, 0, kOutlinesAsInTheGame},
     NumberMember{"touch_buttons", &PlayerChoices::touch_buttons, kSimpleTouch, kAllButtons},
+    NumberMember{"aim_help", &PlayerChoices::aim_help, kAimHelpWithAutoFire, kAimHelpOn},
 };
 struct SwitchMember {
   const char *name;
