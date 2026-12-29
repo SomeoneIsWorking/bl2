@@ -17,3 +17,9 @@ supported host: either another physics engine behind the API the game calls,
 or a native clone of PhysX made fast on this hardware, substituted for the
 game's own. It uses the GPU, of any vendor, and has to look decent; it does not
 have to match PhysX's results.
+
+## Constraint — menus of a PC game
+
+The menus offer what a PC game would: display, graphics quality, sound, controls, language, extras of play, saves (decided 2026-12-29). How the
+port runs the game (engine, caches, threads, accuracy, workarounds) is never a menu's matter: the port chooses, and a developer changes it
+with an environment variable.

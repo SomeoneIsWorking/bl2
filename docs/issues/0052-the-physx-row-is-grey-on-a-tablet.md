@@ -29,8 +29,10 @@ variable, which the app never set.
 
 On a PC with an AMD graphics card, 2026-12-29: the row can be chosen, and a car spawns, is entered, drives, steers and collides.
 
+The car sat 1.5 m low and drove slower at first: the game gives its springs a target of -0.8, which PhysX adds to how far the spring is
+pressed and `NxWheels` took off. Now it stands within 0.1 m of where the game's own physics has it, and passes the same place on the same
+course as fast (58 m/s) and as high.
+
 ## Left
 
 - The tablet itself.
-- The car sits 1.5 m lower than with the game's own physics and is slower over the same course (24 to 44 m/s against 29 to 56): its
-  wheels are never made as PhysX wheel shapes, so what the game asks for instead has to be found.

@@ -69,3 +69,8 @@ players run.
 - fumarole's library answers name, friends and DLC; lobbies and Steam's connections between players are to be added there,
   by its owner, once the bridge works with the Steam client.
 - How much of the game's network code goes through Steam and how much through Windows sockets.
+
+## With the first package
+
+The port has no `.desktop` entry yet. The first package's names its game for openSU, `X-OpenSU-BoxArt=steam/49520/Borderlands 2`, so the
+port joins the game's page there with its own Play; `X-OpenSU-Label` is at most 24 characters, no platform or version.

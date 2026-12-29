@@ -1,11 +1,11 @@
 ---
 id: 0053
-title: Two players at one machine in different regions
+title: Co-op players in different regions, at one machine or over a network
 status: planned
 created: 2026-12-29
 ---
 
-# 0053 — Two players at one machine in different regions
+# 0053 — Co-op players in different regions
 
 Asked for 2026-12-29 with split screen ([0029](0029-split-screen.md)): each player goes where they like, also to another region, and a
 scene one of them starts need not stop the other. Scenes matter less, since they are skipped.
@@ -16,5 +16,17 @@ scene one of them starts need not stop the other. Scenes matter less, since they
 - Whether two copies of the game, each with half of the screen and its own player, can be one shared game while both are in the same
   region and two games while they are not: who hosts, how one leaves and joins without a loading screen for the other, and whose
   story, enemies and loot count.
-- What two copies cost in memory and time per frame on the PC and the Ally.
+- What two copies cost in time per frame on the PC and the Ally.
+- Whose music plays while the players are in different regions, and how the same line in both copies is recognised.
 - Either player can end a scene for both.
+
+## Rules
+
+- A Catch-A-Ride takes a player only to a car in the region they are in. While the other player drives in another region, their car
+  cannot be teleported to, and the station does not offer it (2026-12-29).
+- Two copies of the game may take the memory they need (2026-12-29).
+- Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue both copies speak plays once. The port mixes the
+  sound of both copies, or keeps one of them silent for what the other plays already.
+- All of this holds for co-op over a local network too (2026-12-29): players go to different regions, a scene one starts does not hold
+  up the others, a car is reached only from its own region, and no machine plays a line or the music twice. The two copies at one
+  machine are then the same case as two machines, with one screen and one sound between them.

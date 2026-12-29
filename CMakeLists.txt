@@ -222,10 +222,12 @@ set(bl2native_sources
   src/title/script_events.cpp
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
-  src/title/second_pad.cpp
+  src/title/player_seats.cpp
+  src/title/question.cpp
   src/title/screen_shape.cpp
   src/title/split_screen.cpp
   src/title/startup_overrides.cpp
+  src/title/object_mark.cpp
   src/title/torn_cloth.cpp
   src/title/retail_build.cpp
   src/app/start_picture.cpp
@@ -244,7 +246,7 @@ else()
 endif()
 target_include_directories(bl2native PRIVATE src)
 find_package(ZLIB REQUIRED)
-target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver lucent::lucent Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

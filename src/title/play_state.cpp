@@ -52,6 +52,22 @@ bool takes_input(const win32guest::memory::AddressSpace &memory, std::uint32_t l
   return false;
 }
 
+// The movies on the screen, each an OpenMovie.
+std::vector<std::uint32_t> open_movies(const win32guest::memory::AddressSpace &memory) {
+  constexpr std::uint32_t kMost = 64;
+  const std::uint32_t player = memory.read32(exe::g_MoviePlayer).value_or(0);
+  const std::uint32_t movies = player == 0 ? 0 : memory.read32(player + exe::MoviePlayer_open).value_or(0);
+  const std::uint32_t count =
+      movies == 0 ? 0 : std::min(memory.read32(player + exe::MoviePlayer_open + 4).value_or(0), kMost);
+  std::vector<std::uint32_t> open;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    if (const std::uint32_t movie = memory.read32(movies + i * 4).value_or(0); movie != 0) {
+      open.push_back(movie);
+    }
+  }
+  return open;
+}
+
 // What a player by touch has otherwise than the options say, set anew before each tick.
 class TouchWays {
 public:
@@ -103,20 +119,41 @@ Shown shown(const win32guest::memory::AddressSpace &memory) {
                                                                                             : Shown::kNothing;
 }
 
+std::vector<std::uint32_t> open_menus(const win32guest::memory::AddressSpace &memory) {
+  std::vector<std::uint32_t> menus;
+  for (const std::uint32_t movie : open_movies(memory)) {
+    if (memory.read32(movie + exe::OpenMovie_takesInput).value_or(0) != 0) {
+      if (const std::uint32_t object = memory.read32(movie + exe::OpenMovie_object).value_or(0); object != 0) {
+        menus.push_back(object);
+      }
+    }
+  }
+  return menus;
+}
+
+bool movie_open(const win32guest::memory::AddressSpace &memory, std::uint32_t object) {
+  return std::ranges::any_of(open_movies(memory), [&](std::uint32_t movie) {
+    return memory.read32(movie + exe::OpenMovie_object) == object;
+  });
+}
+
+bool has_menu(const win32guest::memory::AddressSpace &memory, std::uint32_t player) {
+  const std::uint32_t controller = player_controller(memory, player);
+  return controller != 0 && std::ranges::any_of(open_menus(memory), [&](std::uint32_t menu) {
+           const std::uint32_t owner = find_field(memory, menu, "WPCOwner");
+           return owner != 0 &&
+                  memory.read32(menu + memory.read32(owner + exe::UProperty_offset).value_or(0)) == controller;
+         });
+}
+
 bool FirstMenu::opens() const {
   const win32guest::memory::AddressSpace *const memory = memory_;
   if (memory == nullptr) {
     return false;
   }
-  constexpr std::uint32_t kMost = 64;
-  const std::uint32_t open = memory->read32(exe::g_MoviePlayer).value_or(0);
-  const std::uint32_t movies = open == 0 ? 0 : memory->read32(open + exe::MoviePlayer_open).value_or(0);
-  const std::uint32_t count =
-      movies == 0 ? 0 : std::min(memory->read32(open + exe::MoviePlayer_open + 4).value_or(0), kMost);
   bool found = false;
-  for (std::uint32_t i = 0; i < count; ++i) {
-    const std::uint32_t movie = memory->read32(movies + i * 4).value_or(0);
-    const std::uint32_t object = movie == 0 ? 0 : memory->read32(movie + exe::OpenMovie_object).value_or(0);
+  for (const std::uint32_t movie : open_movies(*memory)) {
+    const std::uint32_t object = memory->read32(movie + exe::OpenMovie_object).value_or(0);
     const std::uint32_t type = object == 0 ? 0 : memory->read32(object + exe::UObject_class).value_or(0);
     if (type == 0) {
       continue;

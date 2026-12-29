@@ -17,6 +17,9 @@ namespace exe = symbols::borderlands2;
 // The name of the g_Names entry `index` names; nullopt when the table or the entry is unreadable.
 std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &memory, std::uint32_t index);
 
+// The index of the g_Names entry `name`; 0, "None", when there is none. It looks at every entry.
+std::uint32_t find_name(const win32guest::memory::AddressSpace &memory, std::string_view name);
+
 // Whether `object`'s name is `name` (instance number aside).
 bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
 
@@ -24,7 +27,8 @@ bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t 
 // does.
 std::uint32_t find_field(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
 
-// The PlayerController of the first player at this machine; 0 before the engine and its player exist.
+// The PlayerController of a player at this machine, the first being 0; 0 while there is no such player.
+std::uint32_t player_controller(const win32guest::memory::AddressSpace &memory, std::uint32_t player);
 std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory);
 
 // What g_Objects holds now: how many object slots, and the package of each World object, which is

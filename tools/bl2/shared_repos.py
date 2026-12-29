@@ -30,7 +30,7 @@ SHARED_REPOS = (
     SharedRepo("x86port", "https://github.com/SomeoneIsWorking/x86port.git",
                "33b9086295bd48c1546fbffa261b34e3201b51de", "src/x86port/jit_engine.h"),
     SharedRepo("lucent", "https://github.com/SomeoneIsWorking/lucent.git",
-               "893482271e0573d18e646da4e732f3f0e179b03c", "include/lucent/log.h"),
+               "234f05a5d111d6365ec3a2d16e3f2fff3abac161", "include/lucent/log.h"),
     SharedRepo("win32-guest", "https://github.com/SomeoneIsWorking/win32-guest.git",
                "e29478d46e77fb712627214568f07ce965de671a", "src/win32guest/process/process.hpp"),
     SharedRepo("jolt", "https://github.com/jrouwe/JoltPhysics.git",

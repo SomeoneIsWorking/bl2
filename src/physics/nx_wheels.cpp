@@ -174,7 +174,7 @@ void NxWheels::turn(NxShape &shape, float step) {
   float pushed = std::max(0.0F,
                           lift.impulse({.stiffness = wheel.spring,
                                         .damper = wheel.damper,
-                                        .stretch = standing->distance - reach - wheel.target,
+                                        .stretch = standing->distance - reach + wheel.target,
                                         .rest_speed = 0},
                                        step));
   lift.push(pushed);

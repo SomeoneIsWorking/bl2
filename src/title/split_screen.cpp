@@ -3,6 +3,7 @@
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
+#include "title/play_state.hpp"
 
 #include "win32guest/abi/guest_call.hpp"
 #include "win32guest/process/guest_thread.hpp"
@@ -15,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -109,12 +111,12 @@ void profile_file_name(GuestCall &call, Process &process) {
 }
 
 // Whether a player uses a gamepad, by what `g_GamepadInUse` says of all of them; __thiscall on their PlayerInput.
-void update_using_gamepad(GuestCall &call, Process &process, const HasGamepad &first_player_has_one) {
+void update_using_gamepad(GuestCall &call, Process &process, const ByGamepad &by_gamepad) {
   AddressSpace &memory = process.memory();
   const std::uint32_t input = call.cpu().reg[kX86pEcx];
-  const bool has_none =
-      !first_player_has_one(process) && load32(memory, input + exe::UObject_outer) == first_player_controller(memory);
-  const std::uint32_t in_use = has_none ? 0 : load32(memory, exe::g_GamepadInUse) & 1U;
+  const bool first = load32(memory, input + exe::UObject_outer) == first_player_controller(memory);
+  const std::optional<bool> says = by_gamepad(memory, first ? 0 : kSecond);
+  const std::uint32_t in_use = says ? (*says ? 1U : 0U) : load32(memory, exe::g_GamepadInUse) & 1U;
   const std::uint32_t flags = input + exe::PlayerInput_flags;
   store32(memory, flags, (load32(memory, flags) & ~1U) | in_use);
   call.ret(0);
@@ -200,23 +202,13 @@ std::uint32_t players_here(const AddressSpace &memory) {
   return engine == 0 ? 0 : memory.read32(engine + exe::Engine_gamePlayers + 4).value_or(0);
 }
 
-// Whether a menu that lets a second player in is open: the main menu or the pause menu.
-bool offers_second_place(const AddressSpace &memory) {
-  constexpr std::uint32_t kMost = 64;
-  const std::uint32_t open = memory.read32(exe::g_MoviePlayer).value_or(0) + exe::MoviePlayer_open;
-  const std::uint32_t movies = memory.read32(open).value_or(0);
-  const std::uint32_t count = std::min(memory.read32(open + 4).value_or(0), kMost);
-  for (std::uint32_t i = 0; i < count; ++i) {
-    const std::uint32_t movie = memory.read32(movies + i * 4).value_or(0);
-    if (movie == 0 || memory.read32(movie + exe::OpenMovie_takesInput).value_or(0) == 0) {
-      continue;
-    }
-    const std::uint32_t object = memory.read32(movie + exe::OpenMovie_object).value_or(0);
-    if (object != 0 && find_field(memory, object, "HandleSplitscreenJoinAttempt") != 0) {
-      return true;
+std::uint32_t menu_with_second_place(const AddressSpace &memory) {
+  for (const std::uint32_t movie : open_menus(memory)) {
+    if (find_field(memory, movie, "HandleSplitscreenJoinAttempt") != 0) {
+      return movie;
     }
   }
-  return false;
+  return 0;
 }
 
 void allow_split_screen(Process &process) {
@@ -225,12 +217,12 @@ void allow_split_screen(Process &process) {
   }
 }
 
-std::vector<win32guest::process::GuestOverride> second_player_menu_overrides(HasGamepad first_player_has_one) {
+std::vector<win32guest::process::GuestOverride> second_player_menu_overrides(ByGamepad by_gamepad) {
   return {member(exe::WillowPlayerInput_UpdateUsingGamepad,
                  "WillowPlayerInput_UpdateUsingGamepad",
                  0,
-                 [has_one = std::move(first_player_has_one)](GuestCall &call, Process &process) {
-                   update_using_gamepad(call, process, has_one);
+                 [by_gamepad = std::move(by_gamepad)](GuestCall &call, Process &process) {
+                   update_using_gamepad(call, process, by_gamepad);
                  }),
           member(exe::GFxMoviePlayer_execResolveDataStoreMarkup,
                  "GFxMoviePlayer_execResolveDataStoreMarkup",

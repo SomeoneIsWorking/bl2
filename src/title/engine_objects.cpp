@@ -16,6 +16,16 @@ std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &m
   return memory.read_string(*entry + exe::NameEntry_text);
 }
 
+std::uint32_t find_name(const win32guest::memory::AddressSpace &memory, std::string_view name) {
+  const std::uint32_t count = memory.read32(exe::g_Names + 4).value_or(0);
+  for (std::uint32_t i = 0; i < count; ++i) {
+    if (engine_name(memory, i) == name) {
+      return i;
+    }
+  }
+  return 0;
+}
+
 bool object_named(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
   const std::optional<std::uint32_t> index = memory.read32(object + exe::UObject_name);
   if (!index) {
@@ -74,12 +84,19 @@ std::optional<LoadedObjects> loaded_objects(const win32guest::memory::AddressSpa
   return loaded;
 }
 
-std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory) {
+std::uint32_t player_controller(const win32guest::memory::AddressSpace &memory, std::uint32_t player) {
   std::uint32_t object = memory.read32(exe::g_Engine).value_or(0);
-  for (const std::uint32_t field : {exe::Engine_gamePlayers, std::uint32_t{0}, exe::LocalPlayer_actor}) {
+  if (object == 0 || player >= memory.read32(object + exe::Engine_gamePlayers + 4).value_or(0)) {
+    return 0;
+  }
+  for (const std::uint32_t field : {exe::Engine_gamePlayers, player * 4, exe::LocalPlayer_actor}) {
     object = object == 0 ? 0 : memory.read32(object + field).value_or(0);
   }
   return object;
+}
+
+std::uint32_t first_player_controller(const win32guest::memory::AddressSpace &memory) {
+  return player_controller(memory, 0);
 }
 
 } // namespace bl2::title

@@ -27,18 +27,19 @@
 #include "title/movie_backdrops.hpp"
 #include "title/movie_overrides.hpp"
 #include "title/native/native_code.hpp"
+#include "title/object_mark.hpp"
 #include "title/opened_movies.hpp"
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
 #include "title/physics_row.hpp"
 #include "title/play_state.hpp"
+#include "title/player_seats.hpp"
 #include "title/player_tick.hpp"
 #include "title/quality_level.hpp"
 #include "title/quiet_menus.hpp"
 #include "title/retail_build.hpp"
 #include "title/screen_shape.hpp"
 #include "title/script_events.hpp"
-#include "title/second_pad.hpp"
 #include "title/skippable_scenes.hpp"
 #include "title/skippable_speech.hpp"
 #include "title/split_screen.hpp"
@@ -271,11 +272,19 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(std::move(speech.tick));
       options.host_event_filters.push_back(std::move(speech.keys));
     }
+    std::shared_ptr<bl2::title::DeviceRows> devices; // by touch there is one player
+    if (!touch) {
+      bl2::title::PlayerSeats seats = bl2::title::player_seats();
+      options.host_event_filters.push_back(std::move(seats.events));
+      std::ranges::move(seats.overrides, std::back_inserter(options.overrides));
+      devices = std::move(seats.rows);
+    }
     bl2::title::OptionRows rows = bl2::title::option_rows(settings,
                                                           {.scope_sensitivity = !config.retail_scoped_stick,
                                                            .claptrap = !config.retail_scenes,
                                                            .toggles = !config.touch_controls,
-                                                           .touch_buttons = config.touch_controls});
+                                                           .touch_buttons = config.touch_controls},
+                                                          std::move(devices));
     std::ranges::move(rows.overrides, std::back_inserter(options.overrides));
     std::vector<bl2::title::ScriptEventListener> listeners = {std::move(rows.listener)};
     if (!config.retail_press_start) {
@@ -306,13 +315,6 @@ int run(std::span<char *const> arguments) {
     bl2::title::LeavingSave leaving = bl2::title::leaving_save();
     options.host_event_filters.push_back(std::move(leaving.events));
     ticks.push_back(std::move(leaving.tick));
-    if (!touch) {
-      bl2::title::SecondPad second = bl2::title::second_pad();
-      options.host_event_filters.push_back(std::move(second.events));
-      ticks.push_back(std::move(second.tick));
-      std::ranges::move(bl2::title::second_player_menu_overrides(std::move(second.first_player_has_one)),
-                        std::back_inserter(options.overrides));
-    }
     listeners.push_back(bl2::title::before_player_tick(std::move(ticks)));
     std::vector<bl2::title::ScriptEventRefusal> refusals;
     if (!config.retail_menu_notices) {
@@ -362,6 +364,7 @@ int run(std::span<char *const> arguments) {
     }
     if (!config.retail_code) {
       options.overrides.push_back(bl2::title::memory_without_statistics_override());
+      options.overrides.push_back(bl2::title::object_mark_override(config.check_mark));
       options.native_code = bl2::title::native_code({.depth = config.depth_pass, .tiled_shadows = kTiledShadows});
     }
     win32guest::process::Process process(executable, catalog, std::move(options));

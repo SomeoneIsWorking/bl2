@@ -1,7 +1,7 @@
 ---
 id: 0051
 title: Choosing which device plays for which player
-status: planned
+status: in-progress
 created: 2026-12-26
 ---
 
@@ -14,13 +14,21 @@ keyboard makes them player two without a question.
 
 - Start on a device that plays for nobody yet, or for a player who last used another one, asks: go on as player one, or join as
   player two. The device that asked answers.
-- A page "Players and controllers", in the options and the pause menu, lists the keyboard with the mouse and each gamepad with the
-  player it plays for. A change counts at once, in play too: a gamepad from one player to the other, the keyboard to player two.
-- A device that is moved shows itself: its row lights up when a button on it is pressed.
+- The options' controller page, also in the pause menu, lists the keyboard with the mouse and each gamepad with the player it plays
+  for: player 1, player 2 or nobody. A change counts at once, in play too: a gamepad from one player to the other, the keyboard to player two.
 - One that is unplugged keeps its player for when it comes back; the game pauses if that player has no other.
 
 X-Men Legends II's port wants such a page too, so what assigns devices to players is kept apart from this game's page.
 
-## Open
+## How
 
-- Whether the game takes keyboard and mouse for its second player, or the port has to turn them into a gamepad's input.
+Lucent's `player_devices` keeps who plays with what and decides about Start; `player_seats` reads the devices, moves gamepads between
+XInput's users and hands the keyboard's and mouse's input to the second player; `question` asks in the game's own dialog;
+`option_rows` adds the rows. The game takes keyboard and mouse for its second player as they are: only the controller number of the
+input has to change.
+
+## Shown
+
+On the ROG Ally with a simulated controller, 2026-12-29: Start asks in the main menu and in a paused level, and joining from there; keyboard
+and controller swapped on the page, both ways; mouse and keyboard turning, walking and opening the map for player 2 while the stick
+turns player 1's view, each with their own buttons in the prompts.

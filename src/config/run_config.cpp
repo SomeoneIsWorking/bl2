@@ -109,6 +109,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.host_cpu = read_flag(config, "BL2_HOST_CPU");
   config.profile_blocks = read_flag(config, "BL2_PROFILE");
   config.perf_map = read_flag(config, "BL2_PERF_MAP");
+  config.check_mark = read_flag(config, "BL2_CHECK_MARK");
   config.nx_census = read_flag(config, "BL2_NX_CENSUS");
   config.retail_physics = config.nx_census || read_flag(config, "BL2_RETAIL_PHYSICS");
   config.retail_movies = read_flag(config, "BL2_RETAIL_MOVIES");

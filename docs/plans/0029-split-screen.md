@@ -65,6 +65,9 @@ costs one copy's memory and simulates the world once.
 - With two controllers Start joins in the pause menu too, where the game itself takes only A.
 - 49 frames a second with compilers running on the Ally, 60 without.
 
+2026-12-29: `player_seats` takes over from `second_pad`: Start asks, and the devices are given out on the controller page
+([0051](0051-which-device-plays-for-whom.md)).
+
 Open: [0047](../issues/0047-some-prompts-name-the-other-players-buttons.md); a vendor's menu in a half (Fast Travel's
 fits); both players are called "Player" in the test runs, not tried with a Steam name; a controller unplugged while two
-play; physics particles beyond shots; a second player beside touch controls, which leave `second_pad` out.
+play; physics particles beyond shots; a second player beside touch controls, which leave `player_seats` out.

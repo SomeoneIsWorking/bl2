@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace bl2::title {
 
@@ -20,6 +21,13 @@ enum class Shown : std::uint8_t {
 };
 // Any thread may ask while the game runs.
 Shown shown(const win32guest::memory::AddressSpace &memory);
+
+// The menus, dialogs and the like that take input, as the GFxMoviePlayer each belongs to.
+std::vector<std::uint32_t> open_menus(const win32guest::memory::AddressSpace &memory);
+// Whether the movie of `object`, a GFxMoviePlayer, plays; `object` itself may be gone.
+bool movie_open(const win32guest::memory::AddressSpace &memory, std::uint32_t object);
+// Whether one of them is the player's own, 0 for the first.
+bool has_menu(const win32guest::memory::AddressSpace &memory, std::uint32_t player);
 
 // The start of the game: whether the main menu, or a question the game asks before it, is open. The title screen before
 // them takes input too, and counts only for one who `wants_title`.

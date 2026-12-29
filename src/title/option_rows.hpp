@@ -1,10 +1,12 @@
 #pragma once
 
 #include "config/player_settings.hpp"
+#include "title/device_rows.hpp"
 #include "title/script_events.hpp"
 
 #include "win32guest/process/guest_overrides.hpp"
 
+#include <memory>
 #include <vector>
 
 namespace bl2::title {
@@ -23,6 +25,8 @@ struct OptionRows {
   std::vector<win32guest::process::GuestOverride> overrides;
   ScriptEventListener listener;
 };
-OptionRows option_rows(config::PlayerSettings &settings, OptionRowChoice shown);
+// `devices`, if any, have their rows on the controller page, before the button preset (plan 0051).
+OptionRows
+option_rows(config::PlayerSettings &settings, OptionRowChoice shown, std::shared_ptr<DeviceRows> devices = nullptr);
 
 } // namespace bl2::title

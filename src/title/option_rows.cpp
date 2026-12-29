@@ -39,6 +39,7 @@ constexpr std::uint32_t kClaptrap = 901;
 constexpr std::uint32_t kOutlines = 902;
 constexpr std::uint32_t kTouchButtons = 903;
 constexpr std::uint32_t kAimHelp = 904;
+constexpr std::uint32_t kDevices = 910; // and one for each more device
 // The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, the one after the content filter, and the field
 // of view.
 constexpr std::uint32_t kAimAssist = 113;
@@ -145,6 +146,12 @@ constexpr Spinner kAimHelpSpinner{
         }};
 constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner, kAimHelpSpinner};
 
+// The devices' rows and what each is set to, in DeviceRows::User's order.
+constexpr std::uint32_t kMostDevices = 5; // the keyboard and four gamepads
+constexpr std::array<std::string_view, 3> kUsers{"Player 1", "Player 2", "Nobody"};
+constexpr std::string_view kDeviceDescription =
+    "Who plays with it. A second player given one joins as soon as you are back in the main or pause menu.";
+
 // Where a row goes: the page, and the list that shows it.
 struct Place {
   std::uint32_t page;
@@ -153,7 +160,8 @@ struct Place {
 
 class Rows {
 public:
-  Rows(config::PlayerSettings &settings, OptionRowChoice shown) : settings_(settings), shown_(shown) {}
+  Rows(config::PlayerSettings &settings, OptionRowChoice shown, std::shared_ptr<DeviceRows> devices)
+      : settings_(settings), shown_(shown), devices_(std::move(devices)) {}
 
   // execGetProfileSettingValueId(script frame, result), __thiscall: a page asks for a setting's value as it adds that
   // setting's row, so a row of ours goes in just before.
@@ -189,6 +197,7 @@ public:
         if (shown_.scope_sensitivity) {
           add_slider(process, call.thread_id(), {.page = page, .list = list}, kScopeSlider);
         }
+        device_rows_ = add_devices(process, call.thread_id(), {.page = page, .list = list});
         aim_swap_cursor(process.memory(), page);
       } else if (setting == kGunzerkingAutoSwitch && on_page("WillowScrollingListDataProviderGameOptions")) {
         if (shown_.touch_buttons) {
@@ -228,6 +237,12 @@ public:
       config::PlayerChoices choices = settings_.choices();
       choices.split_side_by_side = load32(memory, parameters + 4) != 0;
       settings_.choose(choices);
+      return;
+    }
+    if (devices_ != nullptr && row >= kDevices && row < kDevices + kMostDevices) {
+      const std::uint32_t user = std::min<std::uint32_t>(load32(memory, parameters + 4), kUsers.size() - 1);
+      devices_->choose(
+          row - kDevices, static_cast<DeviceRows::User>(user), {.list = call.cpu().reg[kX86pEcx], .row = place});
       return;
     }
     const auto *const changed = std::ranges::find(kSpinners, row, &Spinner::row);
@@ -293,7 +308,7 @@ private:
     if ((code & 0xFFU) != kByteConstant) {
       throw std::runtime_error("the controller page's Populate is not as known");
     }
-    const std::uint32_t row = kPresetRow + (shown_.scope_sensitivity ? 1U : 0U) -
+    const std::uint32_t row = kPresetRow + device_rows_ + (shown_.scope_sensitivity ? 1U : 0U) -
                               (shown_.gamepad_inverts ? 0U : static_cast<std::uint32_t>(kGamepadInverts.size()));
     store32(memory, place, (code & 0xFFFF00FFU) | row << 8U);
   }
@@ -324,6 +339,47 @@ private:
   }
 
   void add_spinner(Process &process, std::uint32_t thread_id, const Place &place, const Spinner &added) const {
+    add_choices(process,
+                thread_id,
+                place,
+                {.row = added.row,
+                 .caption = added.caption,
+                 .description = added.description,
+                 .values = added.values,
+                 .value = added.value(settings_.choices(), shown_.touch_buttons)});
+  }
+
+  // A row for each device; how many.
+  std::uint32_t add_devices(Process &process, std::uint32_t thread_id, const Place &place) {
+    if (devices_ == nullptr) {
+      return 0;
+    }
+    std::uint32_t row = kDevices;
+    for (const DeviceRows::Row &device : devices_->rows()) {
+      if (row < kDevices + kMostDevices) {
+        add_choices(process,
+                    thread_id,
+                    place,
+                    {.row = row++,
+                     .caption = device.caption,
+                     .description = kDeviceDescription,
+                     .values = kUsers,
+                     .value = static_cast<int>(device.user)});
+      }
+    }
+    spinner_changed_ = find_field(process.memory(), place.list, "OnSpinnerValueChange");
+    return row - kDevices;
+  }
+
+  // A row of named values.
+  struct Choices {
+    std::uint32_t row;
+    std::string_view caption;
+    std::string_view description;
+    std::span<const std::string_view> values;
+    int value;
+  };
+  static void add_choices(Process &process, std::uint32_t thread_id, const Place &place, const Choices &added) {
     ParameterBlock block(process);
     std::vector<std::uint32_t> choices;
     for (const std::string_view value : added.values) {
@@ -333,26 +389,23 @@ private:
     // AddSpinnerListItem(row, caption, disabled, choice, choices)
     std::vector<std::uint32_t> spinner = {added.row};
     block.add(spinner, added.caption);
-    spinner.insert(spinner.end(),
-                   {0,
-                    static_cast<std::uint32_t>(added.value(settings_.choices(), shown_.touch_buttons)),
-                    block.put(choices),
-                    count,
-                    count});
+    spinner.insert(spinner.end(), {0, static_cast<std::uint32_t>(added.value), block.put(choices), count, count});
     run_script(process, thread_id, place.list, "AddSpinnerListItem", block.put(spinner));
     describe(process, thread_id, place.page, block, added.row, added.description);
   }
 
   config::PlayerSettings &settings_;
   OptionRowChoice shown_;
+  std::shared_ptr<DeviceRows> devices_;
   std::uint32_t first_player_profile_ = 0;
+  std::uint32_t device_rows_ = 0;     // on the controller page last filled
   std::uint32_t spinner_changed_ = 0; // known once our spinner is on a page
 };
 
 } // namespace
 
-OptionRows option_rows(config::PlayerSettings &settings, OptionRowChoice shown) {
-  auto rows = std::make_shared<Rows>(settings, shown);
+OptionRows option_rows(config::PlayerSettings &settings, OptionRowChoice shown, std::shared_ptr<DeviceRows> devices) {
+  auto rows = std::make_shared<Rows>(settings, shown, std::move(devices));
   const auto entry = [&rows](std::uint32_t address, std::string name, void (Rows::*handler)(GuestCall &, Process &)) {
     return win32guest::process::GuestOverride{.module = "Borderlands2.exe",
                                               .address = address,
