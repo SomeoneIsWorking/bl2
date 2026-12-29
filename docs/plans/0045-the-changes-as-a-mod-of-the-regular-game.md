@@ -74,3 +74,6 @@ players run.
 
 The port has no `.desktop` entry yet. The first package's names its game for openSU, `X-OpenSU-BoxArt=steam/49520/Borderlands 2`, so the
 port joins the game's page there with its own Play; `X-OpenSU-Label` is at most 24 characters, no platform or version.
+
+Its first-run screen is the shared setup-ui's (38dcec3 or later, approved 2026-12-29), not one of our own: the port gives it a picture, an
+emblem and an accent colour (`docs/design.md` there).
