@@ -222,6 +222,8 @@ set(bl2native_sources
   src/title/script_events.cpp
   src/title/skippable_scenes.cpp
   src/title/skippable_speech.cpp
+  src/title/every_frame.cpp
+  src/title/game_commands.cpp
   src/title/player_seats.cpp
   src/title/question.cpp
   src/title/screen_shape.cpp

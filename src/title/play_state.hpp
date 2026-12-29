@@ -24,6 +24,8 @@ Shown shown(const win32guest::memory::AddressSpace &memory);
 
 // The menus, dialogs and the like that take input, as the GFxMoviePlayer each belongs to.
 std::vector<std::uint32_t> open_menus(const win32guest::memory::AddressSpace &memory);
+// The PlayerController one of them belongs to; 0 when it says none.
+std::uint32_t menu_owner(const win32guest::memory::AddressSpace &memory, std::uint32_t menu);
 // Whether the movie of `object`, a GFxMoviePlayer, plays; `object` itself may be gone.
 bool movie_open(const win32guest::memory::AddressSpace &memory, std::uint32_t object);
 // Whether one of them is the player's own, 0 for the first.

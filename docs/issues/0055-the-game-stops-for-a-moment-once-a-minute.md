@@ -38,4 +38,6 @@ Ours ran first each time, so the game's had the objects in the cache already.
 
 ## Left
 
-- The longest gap between two frames, before and after: the freeing itself follows the mark.
+- In 200 seconds of standing in the Bloodshot Stronghold, with other work on the machine, one frame took 150 ms and no other over 41;
+  usual ones take 26. When the long one came was not noted, so whether it belongs to this is open: measure again with times
+  (`/game` tells the longest frame since it was last asked).

@@ -57,6 +57,23 @@ std::optional<Fields> number_fields(std::string_view query, std::initializer_lis
   return fields;
 }
 
+// "1,0" as its numbers; none for an empty text, nullopt when it is no such list.
+std::optional<std::vector<std::uint32_t>> number_list(std::string_view text) {
+  std::vector<std::uint32_t> numbers;
+  const char *at = text.data();
+  const char *const last = at + text.size();
+  while (at != last) {
+    std::uint32_t number = 0;
+    const auto [end, error] = std::from_chars(at, last, number);
+    if (error != std::errc{} || (end != last && (*end != ',' || end + 1 == last))) {
+      return std::nullopt;
+    }
+    numbers.push_back(number);
+    at = end == last ? end : end + 1;
+  }
+  return numbers;
+}
+
 // The host's event queue, where the player's input arrives.
 bool push_key(SDL_Scancode scancode, bool down) {
   SDL_Event event{};
@@ -106,8 +123,11 @@ template <class Push> bool press(const Fields &fields, Push push) {
 
 } // namespace
 
-ControlServer::ControlServer(std::uint16_t port, win32guest::d3d9::FrameCapture &frames, report::BugReports &reports)
-    : frames_(frames), reports_(reports),
+ControlServer::ControlServer(std::uint16_t port,
+                             win32guest::d3d9::FrameCapture &frames,
+                             report::BugReports &reports,
+                             title::GameCommands &game)
+    : frames_(frames), reports_(reports), game_(game),
       server_(lucent::http::ServerOptions{.port = port}, [this](const lucent::http::Request &request) {
         return respond(request);
       }) {
@@ -136,10 +156,16 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
   if (request.path() == "/key" || request.path() == "/mouse" || request.path() == "/pad") {
     return input(request);
   }
+  if (request.path() == "/game" || request.path().starts_with("/game/")) {
+    return game(request);
+  }
   if (request.path() == "/bug-report") {
     return bug_report(request);
   }
-  return Response::text(404, "Not Found", "routes: /status /screenshot /key /mouse /pad /bug-report\n");
+  return Response::text(
+      404,
+      "Not Found",
+      "routes: /game /game/call /game/console /game/device /status /screenshot /key /mouse /pad /bug-report\n");
 }
 
 lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
@@ -187,6 +213,40 @@ lucent::http::Response ControlServer::input(const lucent::http::Request &request
   }
   lucent::info("control", "input {}?{}", request.path(), request.query());
   return Response::text(200, "OK", "pressed\n");
+}
+
+lucent::http::Response ControlServer::game(const lucent::http::Request &request) {
+  using lucent::http::Response;
+  std::vector<lucent::http::FormField> given;
+  if (std::string error; !lucent::http::parse_form_urlencoded(request.query(), given, error)) {
+    return Response::text(400, "Bad Request", error + "\n");
+  }
+  std::map<std::string, std::string, std::less<>> fields;
+  for (lucent::http::FormField &field : given) {
+    fields[field.name] = std::move(field.value);
+  }
+  title::GameCommands::Answer answer;
+  if (request.path() == "/game") {
+    answer = game_.state();
+  } else if (request.path() == "/game/call" && fields.contains("on") && fields.contains("function")) {
+    const std::optional<std::vector<std::uint32_t>> numbers = number_list(fields["numbers"]);
+    if (!numbers) {
+      return Response::text(400, "Bad Request", "numbers are whole and parted by commas\n");
+    }
+    answer = game_.call({.on = fields["on"], .function = fields["function"], .numbers = *numbers});
+  } else if (request.path() == "/game/console" && fields.contains("line")) {
+    answer = game_.console(fields["line"]);
+  } else if (const auto device = number_list(fields["device"]), player = number_list(fields["player"]);
+             request.path() == "/game/device" && device && player && device->size() == 1 && player->size() == 1) {
+    answer = game_.give_device(device->front(), player->front());
+  } else {
+    return Response::text(400,
+                          "Bad Request",
+                          "usage: /game, /game/call?on=<menu class|player1|player2>&function=<name>[&numbers=1,0], "
+                          "/game/console?line=<command>, /game/device?device=<n>&player=<0|1|2>\n");
+  }
+  return answer.done ? Response::json(200, "OK", answer.text + "\n")
+                     : Response::text(409, "Conflict", answer.text + "\n");
 }
 
 lucent::http::Response ControlServer::bug_report(const lucent::http::Request &request) {

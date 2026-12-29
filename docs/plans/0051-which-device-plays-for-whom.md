@@ -32,3 +32,9 @@ input has to change.
 On the ROG Ally with a simulated controller, 2026-12-29: Start asks in the main menu and in a paused level, and joining from there; keyboard
 and controller swapped on the page, both ways; mouse and keyboard turning, walking and opening the map for player 2 while the stick
 turns player 1's view, each with their own buttons in the prompts.
+A device given to player 2 on the page brings them in once the options are closed, and the keyboard leaves the options with Escape
+while it is player 2's.
+
+## Left
+
+- Changing devices from the pause menu, unplugging a controller, and real controllers.

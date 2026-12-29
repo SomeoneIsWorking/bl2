@@ -137,12 +137,15 @@ bool movie_open(const win32guest::memory::AddressSpace &memory, std::uint32_t ob
   });
 }
 
+std::uint32_t menu_owner(const win32guest::memory::AddressSpace &memory, std::uint32_t menu) {
+  const std::uint32_t owner = find_field(memory, menu, "WPCOwner");
+  return owner == 0 ? 0 : memory.read32(menu + memory.read32(owner + exe::UProperty_offset).value_or(0)).value_or(0);
+}
+
 bool has_menu(const win32guest::memory::AddressSpace &memory, std::uint32_t player) {
   const std::uint32_t controller = player_controller(memory, player);
   return controller != 0 && std::ranges::any_of(open_menus(memory), [&](std::uint32_t menu) {
-           const std::uint32_t owner = find_field(memory, menu, "WPCOwner");
-           return owner != 0 &&
-                  memory.read32(menu + memory.read32(owner + exe::UProperty_offset).value_or(0)) == controller;
+           return menu_owner(memory, menu) == controller;
          });
 }
 

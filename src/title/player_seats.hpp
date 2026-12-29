@@ -1,6 +1,7 @@
 #pragma once
 
 #include "title/device_rows.hpp"
+#include "title/every_frame.hpp"
 
 #include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/host_event_filter.hpp"
@@ -16,6 +17,7 @@ namespace bl2::title {
 struct PlayerSeats {
   std::unique_ptr<win32guest::process::HostEventFilter> events;
   std::vector<win32guest::process::GuestOverride> overrides;
+  FrameAction before_frame;
   std::shared_ptr<DeviceRows> rows;
 };
 PlayerSeats player_seats();

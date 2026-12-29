@@ -19,7 +19,9 @@
 #include "title/display_modes.hpp"
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
+#include "title/every_frame.hpp"
 #include "title/fire_key.hpp"
+#include "title/game_commands.hpp"
 #include "title/input_overrides.hpp"
 #include "title/larger_movies.hpp"
 #include "title/leaving_save.hpp"
@@ -273,12 +275,21 @@ int run(std::span<char *const> arguments) {
       options.host_event_filters.push_back(std::move(speech.keys));
     }
     std::shared_ptr<bl2::title::DeviceRows> devices; // by touch there is one player
+    std::vector<bl2::title::FrameAction> frame_actions;
     if (!touch) {
       bl2::title::PlayerSeats seats = bl2::title::player_seats();
       options.host_event_filters.push_back(std::move(seats.events));
       std::ranges::move(seats.overrides, std::back_inserter(options.overrides));
+      frame_actions.push_back(std::move(seats.before_frame));
       devices = std::move(seats.rows);
     }
+    bl2::title::GameCommands commands(devices);
+    if (config.control_port) {
+      frame_actions.push_back([&commands](const bl2::title::Frame &frame) {
+        commands.before_frame(frame);
+      });
+    }
+    options.overrides.push_back(bl2::title::before_every_frame(std::move(frame_actions)));
     bl2::title::OptionRows rows = bl2::title::option_rows(settings,
                                                           {.scope_sensitivity = !config.retail_scoped_stick,
                                                            .claptrap = !config.retail_scenes,
@@ -379,7 +390,7 @@ int run(std::span<char *const> arguments) {
     }
     std::optional<bl2::control::ControlServer> control;
     if (config.control_port) {
-      control.emplace(*config.control_port, frames, reports);
+      control.emplace(*config.control_port, frames, reports, commands);
     }
     const auto report = [&] {
       process.thunks().report();

@@ -82,6 +82,12 @@ std::string upper(std::string_view text) {
   return result;
 }
 
+// Whether the options are open over the main or the pause menu.
+bool options_open(const AddressSpace &memory, std::uint32_t menu) {
+  const std::uint32_t movie = find_field(memory, menu, "OptionsMovie");
+  return movie != 0 && load32(memory, menu + load32(memory, movie + exe::UProperty_offset)) != 0;
+}
+
 class Places final : public DeviceRows {
 public:
   Places() {
@@ -186,7 +192,7 @@ public:
     // The page shows the change; it is wrong when this one may not move or another one had to.
     std::vector<std::string> after = users();
     after[device] = moved ? before[device] : std::string();
-    if (after != before) {
+    if (after != before && place.list != 0) {
       refill_ = place;
     }
   }
@@ -303,7 +309,7 @@ private:
       return;
     }
     const std::uint32_t menu = joining_ && !question_.open() ? menu_with_second_place(memory) : 0;
-    if (menu == 0 || (after_page_ && open_menus(memory).back() != menu)) {
+    if (menu == 0 || (after_page_ && options_open(memory, menu))) {
       return;
     }
     joining_ = false;
@@ -410,15 +416,14 @@ PlayerSeats player_seats() {
                                               .handler = std::move(handler),
                                               .stdcall_arguments = arguments};
   };
-  PlayerSeats seats{.events = std::make_unique<PlaceEvents>(places), .overrides = {}, .rows = places};
+  PlayerSeats seats{
+      .events = std::make_unique<PlaceEvents>(places), .overrides = {}, .before_frame = {}, .rows = places};
   seats.overrides = second_player_menu_overrides([places](const AddressSpace &memory, std::uint32_t player) {
     return places->by_gamepad(memory, player);
   });
-  seats.overrides.push_back(
-      entry(exe::Viewport_PollGamepads, "Viewport_PollGamepads", 1, [places](GuestCall &call, Process &process) {
-        places->frame(process, call.thread_id());
-        continue_past_frame_setup(call, process, exe::Viewport_PollGamepads);
-      }));
+  seats.before_frame = [places](const Frame &frame) {
+    places->frame(frame.process, frame.thread_id);
+  };
   seats.overrides.push_back(entry(exe::WillowGameViewportClient_InputKey,
                                   "WillowGameViewportClient_InputKey",
                                   7,
