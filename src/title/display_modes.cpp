@@ -11,6 +11,8 @@ constexpr std::array kHeights{720, 900, 1080, 1440, 2160, 4320};
 // A window's picture takes at most this much of the screen, in percent: the title bar and the desktop's panels
 // have the rest.
 constexpr int kWindowShare = 85;
+// The game makes its own buffers with sides that are multiples of this.
+constexpr int kStep = 8;
 
 } // namespace
 
@@ -44,10 +46,13 @@ PictureSize DisplayModes::fit_window(PictureSize size) const {
   return of_height(screen_.height * kWindowShare / 100);
 }
 
-// The width is a multiple of 8, as the game makes its own buffers: then a draw over the whole picture is one over the
+PictureSize DisplayModes::for_window(PictureSize size) {
+  return {.width = size.width / kStep * kStep, .height = size.height / kStep * kStep};
+}
+
+// The width is a multiple of kStep: then a draw over the whole picture is one over the
 // whole buffer, which a phone's graphics chip draws faster (win32guest::d3d9::overwrites_target).
 PictureSize DisplayModes::of_height(int height) const {
-  constexpr int kStep = 8;
   if (height == screen_.height) {
     return screen_;
   }

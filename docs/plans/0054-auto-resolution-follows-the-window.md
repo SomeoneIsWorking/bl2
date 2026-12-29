@@ -31,13 +31,16 @@ Order: after the once-a-minute stutter and the page for players and controllers 
 
 ## Progress
 
-Written 2026-12-29 (`DisplayMenu::follow`, and win32-guest's `HostWindows::let_resize`, `free_pixels`, `display_pixels_of`,
-`Desktop::change_screen`), not built or run yet, so not on `main`.
+Works on the ROG Ally, main menu, 2026-12-29 (`DisplayMenu::follow`): a window made 1003x701, 800x600 and 1280x600 from outside gave
+pictures of 1000x696, 800x600 and 1280x600, the menu whole in each; back to full screen it was the display's 1920x1080 at once.
 
-To see in the game: dragging, maximizing, full screen both ways, another display, another scaling, the 15-second question, and the
-mouse in the menus after each.
+The second change crashed the game at first. The game's Direct3D objects have stand-ins in win32-guest, and that of a texture freed
+with its surface stayed; a new surface at the same address got it, and with it a texture's methods. Any level change could have met it.
+Fixed there; 11 changes in a row went through.
 
 ## Left
 
+- A change of size stops the game for 3 to 8 seconds, measured with the game's files read over the network. To measure with them at hand.
+- Not tried: maximizing, another display, another scaling, the video page's 15-second question, in a level, the mouse in menus after.
 - The "screen" frame rate limit is still the primary display's at start.
 - Android: Auto is a height for the graphics chip there, and a split or folded screen is not followed.

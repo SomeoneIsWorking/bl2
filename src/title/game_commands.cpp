@@ -122,15 +122,7 @@ GameCommands::Answer GameCommands::call(ScriptCall asked) {
 GameCommands::Answer GameCommands::console(std::string line) {
   return ask([this, line = std::move(line)](const Frame &frame) {
     lucent::info("control", "console: {}", line);
-    ParameterBlock block(frame.process);
-    std::vector<std::uint32_t> words;
-    block.add(words, line);
-    words.resize(kParameterWords);
-    run_script(frame.process,
-               frame.thread_id,
-               object_called(frame.process.memory(), "player1"),
-               "ConsoleCommand",
-               block.put(words));
+    run_console(frame.process, frame.thread_id, object_called(frame.process.memory(), "player1"), line);
     return describe(frame);
   });
 }

@@ -17,6 +17,12 @@ void run_script(win32guest::process::Process &process,
                 std::string_view name,
                 std::uint32_t parameters);
 
+// Has `controller`, a PlayerController, run a line of the game's console.
+void run_console(win32guest::process::Process &process,
+                 std::uint32_t thread_id,
+                 std::uint32_t controller,
+                 std::string_view line);
+
 // The parameters of a script function in guest memory, for as long as this lives; the function copies what it keeps.
 class ParameterBlock {
 public:

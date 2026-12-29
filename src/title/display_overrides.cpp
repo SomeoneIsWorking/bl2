@@ -3,6 +3,7 @@
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
+#include "title/script_call.hpp"
 
 #include "win32guest/abi/guest_call.hpp"
 #include "win32guest/process/process.hpp"
@@ -15,8 +16,10 @@
 #include <array>
 #include <bit>
 #include <charconv>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <optional>
@@ -43,6 +46,10 @@ constexpr std::uint32_t kNoName = 0; // "None"
 // The window modes offered, of the game's full screen, windowed and windowed full screen: the last is the first here.
 constexpr std::uint32_t kWindowModes = 2;
 constexpr std::uint32_t kNothingQueued = 0xFFFFFFFF;
+// The smallest window the game itself makes.
+constexpr win32guest::user::Point kSmallestWindow{.x = 640, .y = 480};
+// A new size makes every buffer of the picture anew, so one still changing is waited out.
+constexpr std::chrono::milliseconds kSizeSettles{250};
 
 std::uint32_t argument_address(GuestCall &call, std::uint32_t index) {
   return call.cpu().reg[kX86pEsp] + 4 + index * 4;
@@ -50,8 +57,8 @@ std::uint32_t argument_address(GuestCall &call, std::uint32_t index) {
 
 class DisplayMenu {
 public:
-  DisplayMenu(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings)
-      : modes_(std::move(modes)), rates_(std::move(rates)), settings_(settings) {}
+  DisplayMenu(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display)
+      : modes_(std::move(modes)), rates_(std::move(rates)), settings_(settings), on_display_(on_display) {}
 
   // LoadSystemSettings(skip the resolution), __thiscall: the options are filled here, and the game's own reading
   // of the display's modes is skipped.
@@ -103,12 +110,20 @@ public:
 
   // GameWindow_Resize(width, height, full screen, windowed full screen, x, y), __thiscall; first called at start,
   // before the first frame.
-  void resize(GuestCall &call, Process &process) const {
+  void resize(GuestCall &call, Process &process) {
     const win32guest::memory::AddressSpace &memory = process.memory();
     limit_frame_rate(process.memory());
     const PictureSize asked{static_cast<int>(call.arg(0)), static_cast<int>(call.arg(1))};
     const bool full_screen = call.arg(2) != 0 || call.arg(3) != 0;
-    const PictureSize size = full_screen ? asked : modes_.fit_window(asked);
+    PictureSize size = asked;
+    if (!following_ && !full_screen) {
+      size = DisplayModes::for_window(modes_.fit_window(asked));
+    } else if (!following_ && automatic() && !choosing(memory)) {
+      size = chosen().size; // not the size of the window it was
+    }
+    window_ = call.cpu().reg[kX86pEcx];
+    full_screen_ = full_screen;
+    picture_ = size;
     lucent::info("display",
                  "a {}x{} picture {}, asked for {}x{}",
                  size.width,
@@ -123,6 +138,62 @@ public:
     continue_past_frame_setup(call, process, exe::GameWindow_Resize);
   }
 
+  // On the game's thread, which is the one the host's windows belong to.
+  void follow(const Frame &frame) {
+    Process &process = frame.process;
+    win32guest::memory::AddressSpace &memory = process.memory();
+    const auto window =
+        window_ == 0 ? nullptr : process.windows().get(load32(memory, window_ + exe::GameWindow_window));
+    if (!window || window->host() == nullptr) {
+      return;
+    }
+    using win32guest::user::HostWindows;
+    if (const auto screen = on_display_ ? HostWindows::display_pixels_of(window->host()) : std::nullopt) {
+      change_screen(process, {.width = screen->x, .height = screen->y});
+    }
+    const bool by_hand = automatic() && !full_screen_;
+    if (std::exchange(by_hand_, by_hand) != by_hand) {
+      process.host_windows().let_resize(window->host(), by_hand, kSmallestWindow);
+    }
+    if (choosing(memory)) {
+      return;
+    }
+    std::optional<PictureSize> wanted;
+    if (full_screen_) {
+      wanted = chosen().size;
+    } else if (const auto free = by_hand ? HostWindows::free_pixels(window->host()) : std::nullopt) {
+      // The host may give a window a pixel more or less than asked for.
+      const PictureSize picture = DisplayModes::for_window({.width = free->x, .height = free->y});
+      const bool same = std::abs(free->x - picture_.width) < free->x - picture.width + kNear &&
+                        std::abs(free->y - picture_.height) < free->y - picture.height + kNear;
+      wanted = same ? picture_ : picture;
+    }
+    if (!wanted || *wanted == picture_) {
+      settling_ = {};
+      return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (*wanted != settling_) {
+      settling_ = *wanted;
+      settling_since_ = now;
+      return;
+    }
+    const std::uint32_t player = player_controller(memory, 0);
+    if (now - settling_since_ < kSizeSettles || player == 0) {
+      return;
+    }
+    following_ = true;
+    run_console(process,
+                frame.thread_id,
+                player,
+                std::format("SetRes {}x{}{}", wanted->width, wanted->height, full_screen_ ? 'f' : 'w'));
+    following_ = false;
+    if (picture_ != *wanted) {
+      lucent::warn("display", "the game did not take a {}x{} picture", wanted->width, wanted->height);
+      picture_ = *wanted; // asked for once
+    }
+  }
+
   // SystemSettings_ConsoleCommand: the menu applies a choice by several commands, the size's or the mode's own not the
   // last, so by one of them the choice is in the game's settings.
   void keep_choice(GuestCall &call, Process &process) {
@@ -133,16 +204,12 @@ public:
         rate && *rate < rates_.rates().size()) {
       choices.frame_rate = rates_.rates()[*rate].choice;
     }
-    // Once the page is closed the engine collects it, and its memory may be gone.
-    const std::optional<std::uint32_t> type = memory.read32(menu_ + exe::UObject_class);
-    if (type && object_named(memory, *type, "WillowSystemSettings")) {
-      const std::uint32_t queued =
-          memory.read32(menu_ + exe::WillowSystemSettings_queuedResolution).value_or(kNothingQueued);
+    // Queued while the dialog still asks, too, but then the saved size is the old one.
+    if (const std::optional<std::uint32_t> queued = queued_mode(memory)) {
       const PictureSize saved{static_cast<int>(load32(memory, exe::g_ResX)),
                               static_cast<int>(load32(memory, exe::g_ResY))};
-      // Queued while the dialog still asks, too, but then the saved size is the old one.
-      if (queued < modes_.modes().size() && modes_.modes()[queued].size == saved) {
-        choices.picture_height = modes_.modes()[queued].height;
+      if (modes_.modes()[*queued].size == saved) {
+        choices.picture_height = modes_.modes()[*queued].height;
       }
     }
     settings_.choose(choices);
@@ -151,6 +218,52 @@ public:
   }
 
 private:
+  static constexpr int kNear = 2;
+
+  [[nodiscard]] const DisplayModes::Mode &chosen() const {
+    return modes_.modes()[modes_.index_of(settings_.choices().picture_height)];
+  }
+  [[nodiscard]] bool automatic() const {
+    return chosen().height == 0;
+  }
+  // The size the options page waits to apply for good.
+  [[nodiscard]] std::optional<std::uint32_t> queued_mode(const win32guest::memory::AddressSpace &memory) const {
+    // Once the page is closed the engine collects it, and its memory may be gone.
+    const std::optional<std::uint32_t> type = memory.read32(menu_ + exe::UObject_class);
+    if (!type || !object_named(memory, *type, "WillowSystemSettings")) {
+      return std::nullopt;
+    }
+    const std::uint32_t queued =
+        memory.read32(menu_ + exe::WillowSystemSettings_queuedResolution).value_or(kNothingQueued);
+    return queued < modes_.modes().size() ? std::optional(queued) : std::nullopt;
+  }
+  [[nodiscard]] bool choosing(const win32guest::memory::AddressSpace &memory) const {
+    return queued_mode(memory).has_value();
+  }
+
+  // The window is on another display, or its display has another mode. The game reads its screen only at start.
+  void change_screen(Process &process, PictureSize screen) {
+    if (screen == modes_.screen()) {
+      return;
+    }
+    lucent::info("display", "the window is on a {}x{} display", screen.width, screen.height);
+    modes_ = DisplayModes(screen);
+    std::vector<win32guest::user::Point> sizes;
+    for (const DisplayModes::Mode &mode : modes_.modes()) {
+      sizes.push_back({mode.size.width, mode.size.height});
+    }
+    process.desktop().change_screen({screen.width, screen.height}, std::move(sizes));
+    const win32guest::memory::AddressSpace &memory = process.memory();
+    const auto width = static_cast<std::uint32_t>(screen.width);
+    const auto height = static_cast<std::uint32_t>(screen.height);
+    store32(memory, exe::g_ScreenWidth, width);
+    store32(memory, exe::g_ScreenHeight, height);
+    for (const std::uint32_t area : {exe::g_WorkArea, exe::g_VirtualScreen}) {
+      store32(memory, area + 8, width);
+      store32(memory, area + 12, height);
+    }
+  }
+
   // The choice in a command that ends in "FramerateLocking N", N being its place in the list we offer.
   static std::optional<std::uint32_t> asked_frame_rate(const win32guest::memory::AddressSpace &memory,
                                                        std::uint32_t command) {
@@ -186,7 +299,15 @@ private:
   DisplayModes modes_;
   FrameRates rates_;
   config::PlayerSettings &settings_;
-  std::uint32_t menu_ = 0; // the WillowSystemSettings of the last options page
+  bool on_display_;
+  std::uint32_t menu_ = 0;   // the WillowSystemSettings of the last options page
+  std::uint32_t window_ = 0; // the engine's GameWindow
+  bool full_screen_ = false;
+  bool by_hand_ = false;   // the player may drag the window's size
+  bool following_ = false; // the size being set is the window's own
+  PictureSize picture_;    // the size last given to the game
+  PictureSize settling_;   // the size it gets next, once it stops changing
+  std::chrono::steady_clock::time_point settling_since_;
 };
 
 // The mouse in the picture. A full-screen picture smaller than the display is drawn over all of it and the cursor stays
@@ -222,57 +343,59 @@ win32guest::process::GuestOverride mouse_override(std::uint32_t address,
 
 } // namespace
 
-std::vector<win32guest::process::GuestOverride>
-display_overrides(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings) {
-  auto menu = std::make_shared<DisplayMenu>(std::move(modes), std::move(rates), settings);
-  return {{.module = "Borderlands2.exe",
-           .address = exe::WillowSystemSettings_LoadSystemSettings,
-           .name = "WillowSystemSettings_LoadSystemSettings",
-           .handler =
-               [menu](GuestCall &call, Process &process) {
-                 menu->load(call, process);
-               },
-           .stdcall_arguments = 1},
-          {.module = "Borderlands2.exe",
-           .address = exe::GameWindow_Resize,
-           .name = "GameWindow_Resize",
-           .handler =
-               [menu](GuestCall &call, Process &process) {
-                 menu->resize(call, process);
-               },
-           .stdcall_arguments = 6},
-          {.module = "Borderlands2.exe",
-           .address = exe::SystemSettings_ConsoleCommand,
-           .name = "SystemSettings_ConsoleCommand",
-           .handler =
-               [menu](GuestCall &call, Process &process) {
-                 menu->keep_choice(call, process);
-               },
-           .stdcall_arguments = 2},
-          mouse_override(
-              exe::Viewport_GetMouseX,
-              "Viewport_GetMouseX",
-              [](GuestCall &call, PictureSize at) {
-                call.ret(static_cast<std::uint32_t>(at.width));
-              },
-              0),
-          mouse_override(
-              exe::Viewport_GetMouseY,
-              "Viewport_GetMouseY",
-              [](GuestCall &call, PictureSize at) {
-                call.ret(static_cast<std::uint32_t>(at.height));
-              },
-              0),
-          // (the place, out)
-          mouse_override(
-              exe::Viewport_GetMousePos,
-              "Viewport_GetMousePos",
-              [](GuestCall &call, PictureSize at) {
-                store32(call.memory(), call.arg(0), static_cast<std::uint32_t>(at.width));
-                store32(call.memory(), call.arg(0) + 4, static_cast<std::uint32_t>(at.height));
-                call.ret(0);
-              },
-              1)};
+DisplayMenus display_menus(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display) {
+  auto menu = std::make_shared<DisplayMenu>(std::move(modes), std::move(rates), settings, on_display);
+  return {.overrides = {{.module = "Borderlands2.exe",
+                         .address = exe::WillowSystemSettings_LoadSystemSettings,
+                         .name = "WillowSystemSettings_LoadSystemSettings",
+                         .handler =
+                             [menu](GuestCall &call, Process &process) {
+                               menu->load(call, process);
+                             },
+                         .stdcall_arguments = 1},
+                        {.module = "Borderlands2.exe",
+                         .address = exe::GameWindow_Resize,
+                         .name = "GameWindow_Resize",
+                         .handler =
+                             [menu](GuestCall &call, Process &process) {
+                               menu->resize(call, process);
+                             },
+                         .stdcall_arguments = 6},
+                        {.module = "Borderlands2.exe",
+                         .address = exe::SystemSettings_ConsoleCommand,
+                         .name = "SystemSettings_ConsoleCommand",
+                         .handler =
+                             [menu](GuestCall &call, Process &process) {
+                               menu->keep_choice(call, process);
+                             },
+                         .stdcall_arguments = 2},
+                        mouse_override(
+                            exe::Viewport_GetMouseX,
+                            "Viewport_GetMouseX",
+                            [](GuestCall &call, PictureSize at) {
+                              call.ret(static_cast<std::uint32_t>(at.width));
+                            },
+                            0),
+                        mouse_override(
+                            exe::Viewport_GetMouseY,
+                            "Viewport_GetMouseY",
+                            [](GuestCall &call, PictureSize at) {
+                              call.ret(static_cast<std::uint32_t>(at.height));
+                            },
+                            0),
+                        // (the place, out)
+                        mouse_override(
+                            exe::Viewport_GetMousePos,
+                            "Viewport_GetMousePos",
+                            [](GuestCall &call, PictureSize at) {
+                              store32(call.memory(), call.arg(0), static_cast<std::uint32_t>(at.width));
+                              store32(call.memory(), call.arg(0) + 4, static_cast<std::uint32_t>(at.height));
+                              call.ret(0);
+                            },
+                            1)},
+          .follow_window = [menu](const Frame &frame) {
+            menu->follow(frame);
+          }};
 }
 
 std::string display_arguments(const DisplayModes &modes, const config::PlayerChoices &choices) {

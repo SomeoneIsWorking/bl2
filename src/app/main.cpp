@@ -248,6 +248,7 @@ int run(std::span<char *const> arguments) {
     if (!config.guest_arguments.empty()) {
       options.arguments += " " + config.guest_arguments;
     }
+    std::vector<bl2::title::FrameAction> frame_actions;
     if (!config.retail_resolutions) {
       const bl2::title::DisplayModes modes({options.screen_width, options.screen_height}, kAutoHeight);
       for (const bl2::title::DisplayModes::Mode &mode : modes.modes()) {
@@ -258,8 +259,13 @@ int run(std::span<char *const> arguments) {
       if (!config.hidden_windows) {
         options.arguments += " -vsync";
       }
-      std::ranges::move(bl2::title::display_overrides(modes, bl2::title::FrameRates(display_rate(config)), settings),
-                        std::back_inserter(options.overrides));
+      const bool on_display = !config.screen && !config.hidden_windows;
+      bl2::title::DisplayMenus menus =
+          bl2::title::display_menus(modes, bl2::title::FrameRates(display_rate(config)), settings, on_display);
+      std::ranges::move(menus.overrides, std::back_inserter(options.overrides));
+#if !defined(__ANDROID__) // there Auto is a height for the chip, and the screen stays the same
+      frame_actions.push_back(std::move(menus.follow_window));
+#endif
     }
     options.dll_directories.push_back(config.guest_system32);
     options.host_modules.assign(bl2::title::kHostModules.begin(), bl2::title::kHostModules.end());
@@ -275,7 +281,6 @@ int run(std::span<char *const> arguments) {
       options.host_event_filters.push_back(std::move(speech.keys));
     }
     std::shared_ptr<bl2::title::DeviceRows> devices; // by touch there is one player
-    std::vector<bl2::title::FrameAction> frame_actions;
     if (!touch) {
       bl2::title::PlayerSeats seats = bl2::title::player_seats();
       options.host_event_filters.push_back(std::move(seats.events));

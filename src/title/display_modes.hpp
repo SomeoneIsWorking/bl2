@@ -27,6 +27,9 @@ public:
   // `auto_height` 0: Auto is the screen's own size.
   explicit DisplayModes(PictureSize screen, int auto_height = 0);
 
+  [[nodiscard]] PictureSize screen() const {
+    return screen_;
+  }
   [[nodiscard]] std::span<const Mode> modes() const {
     return modes_;
   }
@@ -34,6 +37,8 @@ public:
   [[nodiscard]] std::size_t index_of(int height) const;
   // `size`, or the largest offered size that leaves room for the desktop around the window.
   [[nodiscard]] PictureSize fit_window(PictureSize size) const;
+  // The largest size within `size` that the game draws in a window pixel for pixel: its sides are multiples of 8.
+  [[nodiscard]] static PictureSize for_window(PictureSize size);
 
 private:
   [[nodiscard]] PictureSize of_height(int height) const;

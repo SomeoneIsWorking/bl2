@@ -27,6 +27,18 @@ void run_script(win32guest::process::Process &process,
   static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_RunFunction, object, arguments));
 }
 
+void run_console(win32guest::process::Process &process,
+                 std::uint32_t thread_id,
+                 std::uint32_t controller,
+                 std::string_view line) {
+  constexpr std::size_t kWords = 16; // the line, whether to log it, and room for the answer
+  ParameterBlock block(process);
+  std::vector<std::uint32_t> words;
+  block.add(words, line);
+  words.resize(kWords);
+  run_script(process, thread_id, controller, "ConsoleCommand", block.put(words));
+}
+
 ParameterBlock::ParameterBlock(win32guest::process::Process &process)
     : process_(process), heap_(process.heaps().process_heap()) {}
 
