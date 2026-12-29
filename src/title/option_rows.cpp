@@ -60,6 +60,10 @@ constexpr std::uint32_t kJumpIfNot = 0x07;
 // The controller page's Populate: the row the cursor goes to while buttons are swapped, a byte constant and its token.
 constexpr std::uint32_t kSwapCursor = 0x6C1;
 constexpr std::uint32_t kByteConstant = 0x2C;
+// The video page's Populate: whether PhysX Effects, its one row with that said, asks for a restart.
+constexpr std::uint32_t kPhysicsRestart = 0xB3F;
+constexpr std::uint32_t kTrue = 0x27;
+constexpr std::uint32_t kFalse = 0x28;
 // The button preset's row, where the swapping starts, as the game has the page.
 constexpr std::uint32_t kPresetRow = 8;
 
@@ -212,6 +216,7 @@ public:
           add_slider(process, call.thread_id(), {.page = page, .list = list}, kOutlinesSlider);
         }
         add_split_direction(process, call, {.page = page, .list = list});
+        physics_without_restart(process.memory(), page);
         spinner_changed_ = find_field(memory, list, "OnSpinnerValueChange");
       }
     }
@@ -310,6 +315,18 @@ private:
     const std::uint32_t row = kPresetRow + device_rows_ + (shown_.scope_sensitivity ? 1U : 0U) -
                               (shown_.gamepad_inverts ? 0U : static_cast<std::uint32_t>(kGamepadInverts.size()));
     store32(memory, place, (code & 0xFFFF00FFU) | row << 8U);
+  }
+
+  // PhysX Effects comes after our rows on the page and takes effect as it is changed (physics_level_follows).
+  static void physics_without_restart(win32guest::memory::AddressSpace &memory, std::uint32_t page) {
+    const std::uint32_t place =
+        load32(memory, find_field(memory, page, "Populate") + exe::UStruct_script) + kPhysicsRestart;
+    const std::uint32_t code = load32(memory, place);
+    if ((code & 0xFFU) == kTrue) {
+      store32(memory, place, (code & 0xFFFFFF00U) | kFalse);
+    } else if ((code & 0xFFU) != kFalse) {
+      throw std::runtime_error("the video page's Populate is not as known");
+    }
   }
 
   // AddDescription(row, text)

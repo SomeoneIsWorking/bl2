@@ -288,6 +288,8 @@ int run(std::span<char *const> arguments) {
       frame_actions.push_back(std::move(seats.before_frame));
       devices = std::move(seats.rows);
     }
+    frame_actions.push_back(bl2::title::physics_level_follows());
+    options.overrides.push_back(bl2::title::fluids_drawn_at_any_level_override());
     bl2::title::GameCommands commands(devices);
     if (config.control_port) {
       frame_actions.push_back([&commands](const bl2::title::Frame &frame) {
@@ -344,6 +346,7 @@ int run(std::span<char *const> arguments) {
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
     options.overrides.push_back(bl2::title::narrow_layout_override());
     std::ranges::move(bl2::title::torn_cloth_overrides(), std::back_inserter(options.overrides));
+    std::ranges::move(bl2::title::no_crossplay_overlay_overrides(), std::back_inserter(options.overrides));
     std::vector<bl2::title::MovieEdit> movie_edits;
     movie_edits.push_back([](std::string_view /*path*/, std::span<const std::uint8_t> movie) {
       return bl2::title::with_wide_backdrops(movie);
@@ -383,6 +386,10 @@ int run(std::span<char *const> arguments) {
       options.overrides.push_back(bl2::title::object_mark_override(config.check_mark));
       options.native_code = bl2::title::native_code({.depth = config.depth_pass, .tiled_shadows = kTiledShadows});
     }
+    if (!options.native_code) {
+      options.native_code = {.module = "Borderlands2.exe", .functions = {}, .patches = {}};
+    }
+    std::ranges::move(bl2::title::fluids_in_every_scene_patches(), std::back_inserter(options.native_code->patches));
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
     bl2::title::allow_split_screen(process);

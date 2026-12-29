@@ -38,9 +38,15 @@ The second change crashed the game at first. The game's Direct3D objects have st
 with its surface stayed; a new surface at the same address got it, and with it a texture's methods. Any level change could have met it.
 Fixed there; 11 changes in a row went through.
 
+A change used to stop the game for 3 to 8 seconds. Nearly all of it was the game's crossplay friends overlay: it reads some 170 pictures
+through D3DX, and again after every device reset, whether it was opened or not. The port has no service to sign it in to, so it is left
+out (`no_crossplay_overlay_overrides`). 2026-12-30, the longest frame of each change: 71 to 101 ms in the main menu and 104 to 148 ms
+in a level, once 499 ms, both once loaded; windowed and full screen, the picture right after them. The start is spared the same work.
+
 ## Left
 
-- A change of size stops the game for 3 to 8 seconds, measured with the game's files read over the network. To measure with them at hand.
-- Not tried: maximizing, another display, another scaling, the video page's 15-second question, in a level, the mouse in menus after.
+- A change of size right after the menu or a level comes up still takes seconds on the ROG Ally with the game's files read over the
+  network. The game probably waits for what it is still reading first; to look at with the files at hand.
+- Not tried: maximizing, another display, another scaling, the video page's 15-second question, the mouse in menus after.
 - The "screen" frame rate limit is still the primary display's at start.
 - Android: Auto is a height for the graphics chip there, and a split or folded screen is not followed.
