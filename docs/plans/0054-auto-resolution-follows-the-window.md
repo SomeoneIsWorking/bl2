@@ -43,10 +43,14 @@ through D3DX, and again after every device reset, whether it was opened or not. 
 out (`no_crossplay_overlay_overrides`). 2026-12-30, the longest frame of each change: 71 to 101 ms in the main menu and 104 to 148 ms
 in a level, once 499 ms, both once loaded; windowed and full screen, the picture right after them. The start is spared the same work.
 
+A window as large as the display, as Gamescope makes them, never came to rest: the game shrinks a window that has no room for its frame
+on the screen, the port took that for a new wish, and window and picture changed each other three times a second. A size that comes from
+the window itself is no longer shrunk (`room_for_windows`); on the desktop PC, 2026-12-30, each change came to rest in one step.
+
 ## Left
 
-- A change of size right after the menu or a level comes up still takes seconds on the ROG Ally with the game's files read over the
-  network. The game probably waits for what it is still reading first; to look at with the files at hand.
-- Not tried: maximizing, another display, another scaling, the video page's 15-second question, the mouse in menus after.
+- The first change after the menu or a level comes up stops the game for seconds, with the files on the PC's own disk too: 2.9 s in the
+  menu, 1.4 to 8.7 s in a level on the desktop PC, against 0.14 to 0.19 s for the ones after it. What it waits for is not known.
+- Not tried: maximizing by hand, another display, another scaling, the video page's 15-second question, the mouse in menus after.
 - The "screen" frame rate limit is still the primary display's at start.
 - Android: Auto is a height for the graphics chip there, and a split or folded screen is not followed.

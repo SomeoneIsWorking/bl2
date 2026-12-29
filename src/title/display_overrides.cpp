@@ -121,6 +121,9 @@ public:
     } else if (!following_ && automatic() && !choosing(memory)) {
       size = chosen().size; // not the size of the window it was
     }
+    // The game shrinks a window that has no room for its frame on the screen, and one that fills the display never has.
+    // Its size would then differ from the host's for good, each following the other.
+    room_for_windows(process.memory(), following_ ? kAnySize : modes_.screen());
     window_ = call.cpu().reg[kX86pEcx];
     full_screen_ = full_screen;
     picture_ = size;
@@ -219,6 +222,7 @@ public:
 
 private:
   static constexpr int kNear = 2;
+  static constexpr PictureSize kAnySize{.width = 1 << 16, .height = 1 << 16};
 
   [[nodiscard]] const DisplayModes::Mode &chosen() const {
     return modes_.modes()[modes_.index_of(settings_.choices().picture_height)];
@@ -254,13 +258,15 @@ private:
     }
     process.desktop().change_screen({screen.width, screen.height}, std::move(sizes));
     const win32guest::memory::AddressSpace &memory = process.memory();
-    const auto width = static_cast<std::uint32_t>(screen.width);
-    const auto height = static_cast<std::uint32_t>(screen.height);
-    store32(memory, exe::g_ScreenWidth, width);
-    store32(memory, exe::g_ScreenHeight, height);
+    store32(memory, exe::g_ScreenWidth, static_cast<std::uint32_t>(screen.width));
+    store32(memory, exe::g_ScreenHeight, static_cast<std::uint32_t>(screen.height));
+  }
+
+  // What the game keeps its windows within; only GameWindow_Resize asks.
+  static void room_for_windows(const win32guest::memory::AddressSpace &memory, PictureSize room) {
     for (const std::uint32_t area : {exe::g_WorkArea, exe::g_VirtualScreen}) {
-      store32(memory, area + 8, width);
-      store32(memory, area + 12, height);
+      store32(memory, area + 8, static_cast<std::uint32_t>(room.width));
+      store32(memory, area + 12, static_cast<std::uint32_t>(room.height));
     }
   }
 
