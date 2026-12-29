@@ -1,7 +1,7 @@
 ---
 id: 0055
 title: The game stops for a moment about once a minute
-status: investigating
+status: resolved
 symptom: play freezes for a fraction of a second, about once a minute and after a level change
 state_items: []
 tags: [performance, stutter]
@@ -36,8 +36,6 @@ with the game's own.
 
 Ours ran first each time, so the game's had the objects in the cache already.
 
-## Left
-
-- In 200 seconds of standing in the Bloodshot Stronghold, with other work on the machine, one frame took 150 ms and no other over 41;
-  usual ones take 26. When the long one came was not noted, so whether it belongs to this is open: measure again with times
-  (`/game` tells the longest frame since it was last asked).
+Standing for 420 seconds in the first level on the Ally with other work running, measured by the second: the marks came once a minute and
+took 14 to 25 ms, and the longest frame around each was 30 to 47 ms, where a usual second's longest is 18. The one long frame of that time
+(123 ms) came between two marks: [0057](0057-a-single-long-frame-now-and-then.md).
