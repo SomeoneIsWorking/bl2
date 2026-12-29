@@ -12,13 +12,27 @@ scene one of them starts need not stop the other. Scenes matter less, since they
 
 ## To find out first
 
-- The game loads one region at a time and takes every player along when one leaves; whether its shared games over a network do the same.
 - Whether two copies of the game, each with half of the screen and its own player, can be one shared game while both are in the same
   region and two games while they are not: who hosts, how one leaves and joins without a loading screen for the other, and whose
   story, enemies and loot count.
 - What two copies cost in time per frame on the PC and the Ally.
 - Whose music plays while the players are in different regions, and how the same line in both copies is recognised.
 - Either player can end a scene for both.
+
+## Found so far (read in the game's scripts, 2026-12-29)
+
+- A shared game over a network has one region too. A player who picks a Fast Travel station asks the host (`ServerTeleportPlayerToStation`),
+  the host counts down for everyone (`InitiateTravel`, `TravelCountdown`) and sends every player on (`ProcessServerTravel`,
+  `ProcessClientTravel`). So different regions mean different games running, on a network as at one machine.
+- Every player of a shared game has their own mission list next to the host's (`ClientReceiveMissionData`), which a player who goes on
+  alone needs.
+- Leaving is easy for a player who is not the host: their copy starts its own game in the new region, with the loading screen it has
+  anyway, and the one who stays notices nothing but the leaving.
+- The host is the hard case: the region lives in the host's game, so when the host leaves, the one who stays has to load the region
+  again as its new host, and its enemies and loot start afresh. The way around it is a copy without a player for each region, both
+  players being guests in it; that is a third copy's memory and time while they are together, and up to four while apart.
+
+First step: two copies at one machine, joined over the local network, and a guest who leaves for another region and comes back.
 
 ## Rules
 
