@@ -84,7 +84,8 @@ std::vector<std::string> BugReportForm::lines() const {
   lines.emplace_back(std::format("{} summary", field_ == Field::Summary ? '>' : ' '));
   wrap(summary_ + (field_ == Field::Summary ? "_" : ""), lines);
   lines.emplace_back("");
-  lines.emplace_back(std::format("{} what happened, what you expected", field_ == Field::Description ? '>' : ' '));
+  lines.emplace_back(
+      std::format("{} what happened, what should have happened", field_ == Field::Description ? '>' : ' '));
   wrap(description_ + (field_ == Field::Description ? "_" : ""), lines);
   lines.emplace_back("");
   lines.emplace_back(status_.empty() ? "tab switches field, enter saves, esc discards" : status_);

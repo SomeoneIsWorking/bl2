@@ -65,7 +65,7 @@ constexpr std::uint32_t kPresetRow = 8;
 
 constexpr std::string_view kScopeCaption = "SCOPE SENSITIVITY";
 constexpr std::string_view kScopeDescription =
-    "How fast the right stick turns while you look down a scope. At 5 it keeps up with your normal aim.";
+    "How fast the right stick turns while looking down a scope. At 5 it keeps up with normal aim.";
 
 // A slider in whole steps over one of the player's choices.
 struct Slider {
@@ -104,7 +104,7 @@ constexpr Spinner kClaptrapSpinner{
     .row = kClaptrap,
     .caption = "I DON'T THINK CLAPTRAP IS FUNNY",
     .description =
-        "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when you have to follow him.",
+        "Claptrap keeps it to himself: his lines end at once, and he goes twice as fast when he has to be followed.",
     .values = kOffOn,
     .value =
         [](const config::PlayerChoices &choices, bool /*touch*/) {
@@ -118,8 +118,8 @@ constexpr std::array<std::string_view, 3> kTouchValues{"Simple", "All, auto-fire
 constexpr Spinner kTouchSpinner{
     .row = kTouchButtons,
     .caption = "TOUCH CONTROLS",
-    .description = "Simple: your weapon fires at enemies by itself, and two taps on the view aim. Tap your ammo to "
-                   "reload, swipe across it to change weapons, and tap the map for your bag.",
+    .description = "Simple: the weapon fires at enemies by itself, and two taps on the view aim. Tap the ammo to "
+                   "reload, swipe across it to change weapons, and tap the map for the backpack.",
     .values = kTouchValues,
     .value =
         [](const config::PlayerChoices &choices, bool /*touch*/) {
@@ -132,9 +132,8 @@ constexpr Spinner kTouchSpinner{
 constexpr Spinner kAimHelpSpinner{
     .row = kAimHelp,
     .caption = "AIM HELP",
-    .description =
-        "A shot fired with an enemy at the crosshair goes for the enemy's body. Your view does not move, and "
-        "the weapon stays as accurate as it is.",
+    .description = "A shot fired with an enemy at the crosshair goes for the enemy's body. The view does not move, and "
+                   "the weapon stays as accurate as it is.",
     .values = kOffOn,
     .value =
         [](const config::PlayerChoices &choices, bool touch) {
@@ -150,7 +149,7 @@ constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner, kAimHelpSpinner}
 constexpr std::uint32_t kMostDevices = 5; // the keyboard and four gamepads
 constexpr std::array<std::string_view, 3> kUsers{"Player 1", "Player 2", "Nobody"};
 constexpr std::string_view kDeviceDescription =
-    "Who plays with it. A second player given one joins as soon as you are back in the main or pause menu.";
+    "Who plays with it. A second player given one joins on return to the main or pause menu.";
 
 // Where a row goes: the page, and the list that shows it.
 struct Place {
