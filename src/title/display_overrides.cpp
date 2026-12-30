@@ -222,7 +222,7 @@ public:
 
 private:
   static constexpr int kNear = 2;
-  static constexpr PictureSize kAnySize{.width = 1 << 16, .height = 1 << 16};
+  static constexpr PictureSize kAnySize{.width = 65536, .height = 65536};
 
   [[nodiscard]] const DisplayModes::Mode &chosen() const {
     return modes_.modes()[modes_.index_of(settings_.choices().picture_height)];

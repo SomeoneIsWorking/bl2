@@ -35,6 +35,12 @@ turns player 1's view, each with their own buttons in the prompts.
 A device given to player 2 on the page brings them in once the options are closed, and the keyboard leaves the options with Escape
 while it is player 2's.
 
+On a desktop PC with a simulated controller, 2026-12-30: the same from the pause menu in a level, with the text under the list
+staying when one choice moves two devices; split screen with player 1 on the controller and player 2 on the keyboard; unplugging
+player 1's only controller opens the pause menu, and plugged in again it is player 1's and closes it.
+
 ## Left
 
-- Changing devices from the pause menu, unplugging a controller, and real controllers.
+- Real controllers.
+- The pause menu while player 2 has the keyboard: its line of buttons names X for player 2's options, and nothing player 2 has
+  opens them.

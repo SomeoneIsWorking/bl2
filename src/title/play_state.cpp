@@ -37,6 +37,13 @@ std::uint32_t follow(const win32guest::memory::AddressSpace &memory,
   return offset == 0 ? 0 : memory.read32(object + offset).value_or(0);
 }
 
+// A line of text over the game, such as that a player has joined, stays among the movies once it is gone from the
+// screen, and has the mark for input but not the one for the focus.
+bool is_menu(const win32guest::memory::AddressSpace &memory, std::uint32_t movie) {
+  return memory.read32(movie + exe::OpenMovie_takesInput).value_or(0) != 0 &&
+         memory.read32(movie + exe::OpenMovie_takesFocus).value_or(0) != 0;
+}
+
 // Whether one of the movies in the array at `list` is there to be used. The game's thread may be changing it.
 bool takes_input(const win32guest::memory::AddressSpace &memory, std::uint32_t list) {
   constexpr std::uint32_t kMost = 64;
@@ -44,8 +51,7 @@ bool takes_input(const win32guest::memory::AddressSpace &memory, std::uint32_t l
   const std::uint32_t count = std::min(memory.read32(list + 4).value_or(0), kMost);
   for (std::uint32_t i = 0; i < count; ++i) {
     const std::uint32_t movie = memory.read32(movies + i * 4).value_or(0);
-    if (movie != 0 && memory.read32(movie + exe::OpenMovie_visible).value_or(0) != 0 &&
-        memory.read32(movie + exe::OpenMovie_takesInput).value_or(0) != 0) {
+    if (movie != 0 && memory.read32(movie + exe::OpenMovie_visible).value_or(0) != 0 && is_menu(memory, movie)) {
       return true;
     }
   }
@@ -122,7 +128,7 @@ Shown shown(const win32guest::memory::AddressSpace &memory) {
 std::vector<std::uint32_t> open_menus(const win32guest::memory::AddressSpace &memory) {
   std::vector<std::uint32_t> menus;
   for (const std::uint32_t movie : open_movies(memory)) {
-    if (memory.read32(movie + exe::OpenMovie_takesInput).value_or(0) != 0) {
+    if (is_menu(memory, movie)) {
       if (const std::uint32_t object = memory.read32(movie + exe::OpenMovie_object).value_or(0); object != 0) {
         menus.push_back(object);
       }

@@ -135,6 +135,12 @@ public:
       ParameterBlock block(process);
       run_script(
           process, thread_id, place->list, "SetSelectedIndex", block.put(std::array<std::uint32_t, 2>{place->row}));
+      // Filling cleared the text under the list, which only a move to another row would bring back.
+      run_script(process,
+                 thread_id,
+                 place->page,
+                 "HandleSelectionChange",
+                 block.put(std::array<std::uint32_t, 3>{place->event, place->list}));
     }
     if (const auto player = std::exchange(without_, std::nullopt)) {
       const std::uint32_t controller = player_controller(process.memory(), static_cast<std::uint32_t>(*player));

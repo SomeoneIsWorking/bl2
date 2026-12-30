@@ -73,6 +73,15 @@ bool change(int number, std::function<bool(SDL_Joystick *)> made) {
   return true;
 }
 
+void unplug(Pad &pad) {
+  if (pad.opened == nullptr) {
+    return;
+  }
+  SDL_CloseJoystick(pad.opened);
+  SDL_DetachVirtualJoystick(pad.device);
+  pad = {};
+}
+
 } // namespace
 
 bool move_pad_axis(PadAxis moved) {
@@ -101,13 +110,14 @@ bool plug_in_pad() {
 }
 
 void unplug_pad() {
-  Pad &pad = pads.front();
-  if (pad.opened == nullptr) {
-    return;
-  }
-  SDL_CloseJoystick(pad.opened);
-  SDL_DetachVirtualJoystick(pad.device);
-  pad = {};
+  unplug(pads.front());
+}
+
+bool pull_pad(int pad) {
+  const auto run = [](void *data) {
+    unplug(*static_cast<Pad *>(data));
+  };
+  return SDL_RunOnMainThread(run, &pads.at(static_cast<std::size_t>(pad)), false);
 }
 
 } // namespace bl2::control

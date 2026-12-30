@@ -245,8 +245,9 @@ public:
     }
     if (devices_ != nullptr && row >= kDevices && row < kDevices + kMostDevices) {
       const std::uint32_t user = std::min<std::uint32_t>(load32(memory, parameters + 4), kUsers.size() - 1);
-      devices_->choose(
-          row - kDevices, static_cast<DeviceRows::User>(user), {.list = call.cpu().reg[kX86pEcx], .row = place});
+      devices_->choose(row - kDevices,
+                       static_cast<DeviceRows::User>(user),
+                       {.page = devices_page_, .list = call.cpu().reg[kX86pEcx], .row = place, .event = row});
       return;
     }
     const auto *const changed = std::ranges::find(kSpinners, row, &Spinner::row);
@@ -370,6 +371,7 @@ private:
     if (devices_ == nullptr) {
       return 0;
     }
+    devices_page_ = place.page;
     std::uint32_t row = kDevices;
     for (const DeviceRows::Row &device : devices_->rows()) {
       if (row < kDevices + kMostDevices) {
@@ -413,6 +415,7 @@ private:
   config::PlayerSettings &settings_;
   OptionRowChoice shown_;
   std::shared_ptr<DeviceRows> devices_;
+  std::uint32_t devices_page_ = 0; // which has their rows
   std::uint32_t first_player_profile_ = 0;
   std::uint32_t device_rows_ = 0;     // on the controller page last filled
   std::uint32_t spinner_changed_ = 0; // known once our spinner is on a page
