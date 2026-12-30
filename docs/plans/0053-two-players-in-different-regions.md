@@ -19,8 +19,9 @@ One machine:
 - When one of them goes elsewhere, the port asks whether both go or one alone. Alone, the second player leaves the split screen
   and a second copy of the game, without a window, loads that region with their character. The first copy shows its picture in their half
   and hands it their input. The picture goes through memory both processes share, one half of the screen a frame.
-- Is it the first player who goes, they take their own copy along, and the second copy opens the region both were in for the one
-  who stays. Its enemies and loot start afresh.
+- Is it the first player who goes, the first copy keeps the region as it is, enemies and loot included, for the one who stays, and
+  the second copy takes the first player to the new region. The two halves show each player's picture where it was before. The first
+  player's character is out of the first copy's world until they come back.
 - Back in the same region, the second copy saves and ends, and its player joins the split screen again.
 - The second copy plays no music. Its dialogue and sounds are heard: apart, the two never have the same line at the same time.
 
@@ -28,7 +29,8 @@ A network:
 
 - Every copy keeps its region open to the others and tells them which region it is in. Whoever travels joins the player who has that region
   open, or opens it themselves when nobody has.
-- When the one who has a region open leaves it, one of those who stay opens it again, afresh, and the others join them.
+- When the one who has a region open leaves it and others stay, their machine keeps that copy running for them, without a picture, and
+  a second copy takes the player to the new region. It ends once nobody is left in its region.
 
 Together or alone is asked there too. A scene one player starts runs in their own region; in a shared region either player ends it for
 both.
@@ -45,6 +47,8 @@ both.
 - The host is the hard case: the region lives in the host's game, so when the host leaves, the one who stays has to load the region
   again as its new host, and its enemies and loot start afresh. The way around it is a copy without a player for each region, both
   players being guests in it; that is a third copy's memory and time while they are together, and up to four while apart.
+  Loading the region again is ruled out (2026-12-30): nobody who stays may lose the state of their region because another left. Hence
+  the design above, where the copy stays and its player goes on in another one.
 
 ## Shown
 
@@ -62,7 +66,8 @@ both.
 
 1. The guest arrives in its region and comes back to the host's.
 2. The second copy's picture in half of the first one's screen, and its input.
-3. Leaving the split screen into the second copy and coming back.
+3. Leaving the split screen into the second copy and coming back, for either player. To find out: whether a copy runs on with its
+   first player's character gone, and the second player's or the guests' game undisturbed.
 4. The question, the music, the car of the other region, then the network's rule for who opens a region.
 
 ## Rules
