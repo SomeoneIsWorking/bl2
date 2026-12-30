@@ -12,28 +12,23 @@ scene one of them starts need not stop the other. Scenes matter less, since they
 
 ## Design
 
-One machine:
+One copy of the game holds every region somebody is in (decided 2026-12-30, in place of a second copy of the game per region):
 
-- Together, the two play in one copy of the game with its own split screen ([0029](0029-split-screen.md)), as now: one world, one
-  sound, one copy's cost.
-- When one of them goes elsewhere, the port asks whether both go or one alone. Alone, the second player leaves the split screen
-  and a second copy of the game, without a window, loads that region with their character. The first copy shows its picture in their half
-  and hands it their input. The picture goes through memory both processes share, one half of the screen a frame.
-- Is it the first player who goes, the first copy keeps the region as it is, enemies and loot included, for the one who stays, and
-  the second copy takes the first player to the new region. The two halves show each player's picture where it was before. The first
-  player's character is out of the first copy's world until they come back.
-- Back in the same region, the second copy saves and ends, and its player joins the split screen again.
-- The second copy plays no music. Its dialogue and sounds are heard: apart, the two never have the same line at the same time.
+- The engine works on one current world. The port keeps one world for each region and makes each the current one in turn: a frame runs
+  every world, then draws each player's part of the screen from the world they are in. The engine's editor does the same to play a map
+  beside the one being edited.
+- A region is loaded beside the others: the engine takes the old world down only when there is a current one, so there is none while it loads.
+- Whoever leaves takes only themselves along. The region they leave stays as it is for those in it, and goes once nobody is.
+- One copy means one sound, one music, one profile, one set of saves and one picture.
 
-A network:
+Whether players may part is a setting of the session, chosen as it starts (decided 2026-12-30): travel together, as the original game
+does it, or each player goes where they like. Nothing is asked when somebody sets off.
 
-- Every copy keeps its region open to the others and tells them which region it is in. Whoever travels joins the player who has that region
-  open, or opens it themselves when nobody has.
-- When the one who has a region open leaves it and others stay, their machine keeps that copy running for them, without a picture, and
-  a second copy takes the player to the new region. It ends once nobody is left in its region.
+On a network each copy holds the regions of its own players, and whoever travels joins the player who has that region open, or opens it when
+nobody has. When they leave and others stay, their copy keeps that world running.
 
-Together or alone is asked there too. A scene one player starts runs in their own region; in a shared region either player ends it for
-both.
+To find out first: whether two regions fit in the 4 GB a 32-bit game can address, and what of the engine outside the world is made
+for one region at a time (the loading map every region shares, streaming, missions, the mix of the sound).
 
 ## Found so far (read in the game's scripts, 2026-12-29)
 
@@ -44,11 +39,9 @@ both.
   alone needs.
 - Leaving is easy for a player who is not the host: their copy starts its own game in the new region, with the loading screen it has
   anyway, and the one who stays notices nothing but the leaving.
-- The host is the hard case: the region lives in the host's game, so when the host leaves, the one who stays has to load the region
-  again as its new host, and its enemies and loot start afresh. The way around it is a copy without a player for each region, both
-  players being guests in it; that is a third copy's memory and time while they are together, and up to four while apart.
-  Loading the region again is ruled out (2026-12-30): nobody who stays may lose the state of their region because another left. Hence
-  the design above, where the copy stays and its player goes on in another one.
+- The host is the hard case: the region lives in the host's game, so when the host leaves, the one who stays would have to load
+  the region again as its new host, with its enemies and loot afresh. That is ruled out (2026-12-30): nobody who stays may lose the state
+  of their region because another left. Hence the design above.
 
 ## Shown
 
@@ -64,18 +57,20 @@ both.
 
 ## Next
 
-1. The guest arrives in its region and comes back to the host's.
-2. The second copy's picture in half of the first one's screen, and its input.
-3. Leaving the split screen into the second copy and coming back, for either player. To find out: whether a copy runs on with its
-   first player's character gone, and the second player's or the guests' game undisturbed.
-4. The question, the music, the car of the other region, then the network's rule for who opens a region.
+1. The memory of one region, and of two.
+2. A second region loaded beside the first, in one copy.
+3. Both run in every frame, then both drawn.
+4. A player moves from one world to the other and back.
+5. The session's setting, the car of the other region, then the network.
+
+A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
+at 2.3 GB for each copy. It is set aside.
 
 ## Rules
 
 - A Catch-A-Ride takes a player only to a car in the region they are in. While the other player drives in another region, their car
   cannot be teleported to, and the station does not offer it (2026-12-29).
-- Two copies of the game may take the memory they need (2026-12-29).
-- Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue both copies speak plays once. The design above has
-  no two copies in one region at one machine.
+- More memory than one region takes is fine (2026-12-29).
+- Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue plays once.
 - All of this holds for co-op over a local network too (2026-12-29): players go to different regions, a scene one starts does not hold
   up the others, a car is reached only from its own region, and no machine plays a line or the music twice. 
