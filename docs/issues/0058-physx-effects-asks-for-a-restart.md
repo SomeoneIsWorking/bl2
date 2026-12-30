@@ -35,4 +35,4 @@ The level's own cloth (the `_Px` sublevels) is streamed in and out by the level 
 Seen on the ROG Ally on Windshear Waste's ice, 2026-12-30, bursts of ice chips from the same shots: entered on High 11, then on Low 0; entered
 on Low 0, then on High 15, with the level's cloth loaded in play.
 
-Not looked at: the video page itself after a change, for the dialog's absence.
+On the desktop PC, 2026-12-30, the page was left after a change from Low to Medium in a level: no dialog, and the level's cloth was there.

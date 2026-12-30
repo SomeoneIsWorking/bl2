@@ -404,6 +404,13 @@ DisplayMenus display_menus(DisplayModes modes, FrameRates rates, config::PlayerS
           }};
 }
 
+std::vector<win32guest::process::CodePatch> resize_while_streaming_patches() {
+  constexpr std::uint32_t kWaitForSize = exe::Viewport_Update + 0x2A;
+  constexpr std::uint32_t kWaitForDrawing = exe::RenderingThread_Stop + 0x1C;
+  const std::vector<std::uint8_t> nothing(6, 0x90); // over `call [g_WaitForStreaming]`
+  return {{.address = kWaitForSize, .bytes = nothing}, {.address = kWaitForDrawing, .bytes = nothing}};
+}
+
 std::string display_arguments(const DisplayModes &modes, const config::PlayerChoices &choices) {
   const PictureSize size = modes.modes()[modes.index_of(choices.picture_height)].size;
   return std::format("ResX={} ResY={} {}", size.width, size.height, choices.full_screen ? "-fullscreen" : "-windowed");

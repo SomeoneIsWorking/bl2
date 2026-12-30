@@ -24,6 +24,10 @@ struct DisplayMenus {
 // `on_display`: the guest's screen is the display the window is on, not one a tool gave it.
 DisplayMenus display_menus(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display);
 
+// A new size does not wait for the textures on order, which can be a gigabyte after a level load. They come to memory a
+// device reset leaves alone (bl2-decomp docs/notes/options-menu.md).
+std::vector<win32guest::process::CodePatch> resize_while_streaming_patches();
+
 // The game's command line for the saved choice.
 std::string display_arguments(const DisplayModes &modes, const config::PlayerChoices &choices);
 

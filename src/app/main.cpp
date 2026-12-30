@@ -390,6 +390,7 @@ int run(std::span<char *const> arguments) {
       options.native_code = {.module = "Borderlands2.exe", .functions = {}, .patches = {}};
     }
     std::ranges::move(bl2::title::fluids_in_every_scene_patches(), std::back_inserter(options.native_code->patches));
+    std::ranges::move(bl2::title::resize_while_streaming_patches(), std::back_inserter(options.native_code->patches));
     win32guest::process::Process process(executable, catalog, std::move(options));
     bl2::title::bind_native_code(process);
     bl2::title::allow_split_screen(process);
