@@ -1,7 +1,7 @@
 ---
 id: 0053
 title: Co-op players in different regions, at one machine or over a network
-status: planned
+status: in-progress
 created: 2026-12-29
 ---
 
@@ -10,14 +10,28 @@ created: 2026-12-29
 Asked for 2026-12-29 with split screen ([0029](0029-split-screen.md)): each player goes where they like, also to another region, and a
 scene one of them starts need not stop the other. Scenes matter less, since they are skipped.
 
-## To find out first
+## Design
 
-- Whether two copies of the game, each with half of the screen and its own player, can be one shared game while both are in the same
-  region and two games while they are not: who hosts, how one leaves and joins without a loading screen for the other, and whose
-  story, enemies and loot count.
-- What two copies cost in time per frame on the PC and the Ally.
-- Whose music plays while the players are in different regions, and how the same line in both copies is recognised.
-- Either player can end a scene for both.
+One machine:
+
+- Together, the two play in one copy of the game with its own split screen ([0029](0029-split-screen.md)), as now: one world, one
+  sound, one copy's cost.
+- When one of them goes elsewhere, the port asks whether both go or one alone. Alone, the second player leaves the split screen
+  and a second copy of the game, without a window, loads that region with their character. The first copy shows its picture in their half
+  and hands it their input. The picture goes through memory both processes share, one half of the screen a frame.
+- Is it the first player who goes, they take their own copy along, and the second copy opens the region both were in for the one
+  who stays. Its enemies and loot start afresh.
+- Back in the same region, the second copy saves and ends, and its player joins the split screen again.
+- The second copy plays no music. Its dialogue and sounds are heard: apart, the two never have the same line at the same time.
+
+A network:
+
+- Every copy keeps its region open to the others and tells them which region it is in. Whoever travels joins the player who has that region
+  open, or opens it themselves when nobody has.
+- When the one who has a region open leaves it, one of those who stay opens it again, afresh, and the others join them.
+
+Together or alone is asked there too. A scene one player starts runs in their own region; in a shared region either player ends it for
+both.
 
 ## Found so far (read in the game's scripts, 2026-12-29)
 
@@ -32,15 +46,31 @@ scene one of them starts need not stop the other. Scenes matter less, since they
   again as its new host, and its enemies and loot start afresh. The way around it is a copy without a player for each region, both
   players being guests in it; that is a third copy's memory and time while they are together, and up to four while apart.
 
-First step: two copies at one machine, joined over the local network, and a guest who leaves for another region and comes back.
+## Shown
+
+2026-12-30, two hidden copies on one PC, over its own network address, each with its own profile and characters:
+
+- The first opens its game to the network (`AttemptSystemLinkTransition`, `EnableListenServer`: UDP port 7777), the second connects
+  (`open <address>`), stops in the game's lobby, picks its character and plays. Each sees the other in the level, with name,
+  level and health.
+- The main menu listens on the same port, and the port lets two copies share it. A copy has to stop listening before it joins another at
+  the same machine.
+- The guest goes elsewhere (`openl <map>`): the host stays where it is and plays on. The guest's own region was not seen to finish
+  loading: the PC had run out of memory for two copies next to other work, and a second command had come in between.
+
+## Next
+
+1. The guest arrives in its region and comes back to the host's.
+2. The second copy's picture in half of the first one's screen, and its input.
+3. Leaving the split screen into the second copy and coming back.
+4. The question, the music, the car of the other region, then the network's rule for who opens a region.
 
 ## Rules
 
 - A Catch-A-Ride takes a player only to a car in the region they are in. While the other player drives in another region, their car
   cannot be teleported to, and the station does not offer it (2026-12-29).
 - Two copies of the game may take the memory they need (2026-12-29).
-- Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue both copies speak plays once. The port mixes the
-  sound of both copies, or keeps one of them silent for what the other plays already.
+- Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue both copies speak plays once. The design above has
+  no two copies in one region at one machine.
 - All of this holds for co-op over a local network too (2026-12-29): players go to different regions, a scene one starts does not hold
-  up the others, a car is reached only from its own region, and no machine plays a line or the music twice. The two copies at one
-  machine are then the same case as two machines, with one screen and one sound between them.
+  up the others, a car is reached only from its own region, and no machine plays a line or the music twice. 
