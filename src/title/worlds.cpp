@@ -50,6 +50,7 @@ std::vector<GuestOverride> Worlds::overrides() {
   };
   std::vector<GuestOverride> all = sound_.overrides();
   std::ranges::move(missions_.overrides(), std::back_inserter(all));
+  std::ranges::move(talk_.overrides(), std::back_inserter(all));
   all.push_back(numbers_.override([this] {
     return nested_ && worlds_.size() > 1;
   }));
@@ -644,6 +645,7 @@ bool Worlds::arrives(const Frame &frame, std::uint32_t world) const {
 void Worlds::before_frame(const Frame &frame) {
   const AddressSpace &memory = frame.process.memory();
   rules_.set(frame, apart_());
+  playing_alone_.set(frame, !worlds_.empty() || talk_.active());
   std::erase_if(travelling_, [&](const Traveller &traveller) {
     const std::uint32_t controller = load32(memory, traveller.player + exe::LocalPlayer_actor);
     return std::ranges::count(read_players(memory), traveller.player) == 0 ||
@@ -665,6 +667,7 @@ void Worlds::before_frame(const Frame &frame) {
   if (journey_) {
     return;
   }
+  share_regions(frame);
   for (std::size_t i = 0; i < worlds_.size(); ++i) {
     if (goes_elsewhere(frame, worlds_[i].world)) {
       keep_only(frame, i);

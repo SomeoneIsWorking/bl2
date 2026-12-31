@@ -3,7 +3,9 @@
 #include "title/behavior_numbers.hpp"
 #include "title/every_frame.hpp"
 #include "title/loading_half.hpp"
+#include "title/playing_alone.hpp"
 #include "title/region_sound.hpp"
+#include "title/session_talk.hpp"
 #include "title/shared_missions.hpp"
 #include "title/travel_rules.hpp"
 #include "title/world_objects.hpp"
@@ -96,6 +98,26 @@ private:
   void tell_sound(const Frame &frame);
   void finish_arrivals(const Frame &frame);
 
+  // The copies of one session, each with regions of its own; what follows is about those of other machines.
+  void share_regions(const Frame &frame);
+  // The regions this copy holds, each open to the network from now on.
+  std::vector<session::Region> own_regions(const Frame &frame);
+  void open_to_network(const Frame &frame, std::uint32_t world);
+  // Has the engine send the guests of a world what is in it, whatever its map is called here.
+  void keep_guests_in(const Frame &frame, std::uint32_t world);
+  // A player of another machine asks for a station; false when the original's own way is right.
+  bool guest_asks(const Frame &frame, std::uint32_t controller, std::uint32_t station);
+  // This copy's player goes where the first copy says.
+  void go_to(const Frame &frame, const session::Go &go);
+  // Somebody who comes from another copy's region, or their own, to a station here.
+  struct Expected {
+    std::uint32_t member = 0;
+    std::string station;
+    bool left = false; // the region they were in
+  };
+  // True once they are there, or will not come.
+  bool place(const Frame &frame, Expected &expected);
+
   // Runs a member function that works on the current world once for every world, each with its own players.
   void run_in_each(GuestCall &call, Process &process, std::uint32_t function, std::vector<std::uint32_t> arguments);
   // The picture: every region with its players' parts of it.
@@ -126,10 +148,15 @@ private:
 
   std::function<bool()> apart_;
   TravelRules rules_;
+  PlayingAlone playing_alone_;
   RegionSound sound_;
   SharedMissions missions_;
   BehaviorNumbers numbers_;
-  std::vector<Held> worlds_; // empty while all are in one region
+  SessionTalk talk_;
+  std::vector<Expected> expected_;
+  std::uint32_t closed_ = 0;  // a world that could not be opened to the network
+  std::uint32_t leaving_ = 0; // the world this copy lets go of, to join another copy's
+  std::vector<Held> worlds_;  // empty while all are in one region
   std::size_t current_ = 0;
   std::vector<std::uint32_t> players_;                        // all of them, while the engine's list is shortened
   std::unordered_map<std::uint32_t, std::uint32_t> world_of_; // by LocalPlayer

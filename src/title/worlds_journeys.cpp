@@ -49,7 +49,8 @@ void Worlds::send(const Frame &frame, std::uint32_t player, std::string_view sta
   const std::vector<std::uint32_t> players = read_players(memory);
   const std::uint32_t controller =
       player < players.size() ? load32(memory, players[player] + exe::LocalPlayer_actor) : 0;
-  if (controller == 0 || (worlds_.empty() && !has_anyone(memory, load32(memory, exe::g_World), players[player]))) {
+  if (controller == 0 ||
+      (worlds_.empty() && !talk_.is_guest() && !has_anyone(memory, load32(memory, exe::g_World), players[player]))) {
     throw std::runtime_error("there is no such player, or nobody to part from");
   }
   const std::uint32_t found = find_station(frame, controller, station);
@@ -69,8 +70,9 @@ bool Worlds::journey_asked(GuestCall &call, Process &process) {
   const std::uint32_t station = call.arg(0);
   const AddressSpace &memory = frame.process.memory();
   const std::vector<std::uint32_t> players = everyone(memory);
-  if (station == 0 || (!apart_() && worlds_.empty()) ||
-      (players.size() < 2 && worlds_.empty() && guests_of(memory, load32(memory, exe::g_World)) == 0)) {
+  const bool alone = players.size() < 2 && worlds_.empty() && guests_of(memory, load32(memory, exe::g_World)) == 0;
+  const bool alone_in_session = alone && talk_.is_guest(); // in a region of their own, others being elsewhere
+  if (station == 0 || (!alone_in_session && (alone || (!apart_() && worlds_.empty())))) {
     return false;
   }
   const std::uint32_t controller = value_of(memory, game, "TravelInstigator");
@@ -78,10 +80,18 @@ bool Worlds::journey_asked(GuestCall &call, Process &process) {
     return controller != 0 && load32(memory, player + exe::LocalPlayer_actor) == controller;
   });
   if (traveller == players.end()) {
-    // A guest's wish would end the regions that others are in.
-    return !worlds_.empty();
+    // Otherwise the wish of a guest whose copy takes no part would end the regions that others are in.
+    return guest_asks(frame, controller, station) || !worlds_.empty();
   }
   const std::string region = region_of(frame, station);
+  if (alone_in_session) {
+    if (region == region_in(frame, load32(memory, exe::g_World))) {
+      return false;
+    }
+    talk_.ask(
+        {.station = engine_name(memory, load32(memory, station + exe::UObject_name)).value_or(""), .region = region});
+    return true;
+  }
   asked_.push_back({.player = *traveller, .station = station, .region = region});
   if (!apart_()) { // the setting was changed while they were apart: this journey brings them together
     for (const std::uint32_t player : players) {

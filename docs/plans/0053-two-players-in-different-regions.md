@@ -64,7 +64,10 @@ on, and nothing more:
 Not to be agreed on: lines and music, since each machine plays only the regions its own players are in, each once; a pause, since a region with
 players of two machines goes on during a menu, as in the original; cars and enemies, which are the region's.
 
-The copies talk beside the game's own connection, over TCP on the local network, to the addresses the game itself is connected to and to no other.
+The copies talk beside the game's own connection, over UDP, to the addresses the game itself is connected to and to no other. Lucent's sealed and
+ordered link carries it (`lucent::p2p::ReliableLink`), so nothing new is written for TCP. A guest makes the key for its link and puts it, with its
+own port, into the address it joins the host at (`?bl2port=1.<port>.<key>`), where the engine passes it on to the host. The key crosses the local
+network in the open, as everything the original sends there does: it keeps strays out, and does not hide the talk from somebody who listens in.
 Messages are short, bounded and name things that have to exist in the receiver's game.
 
 Each region listens on a port of its own (the engine's 7777 and up), since a copy may hold two that others are in.
@@ -130,11 +133,21 @@ In pieces that each work:
   Twice in a row. A guest who leaves the session while the host is away has their region freed, and the host plays on.
 - Found on the way, and true in split screen too: a second region loaded cut the first one's chests, machines and mission objects off their
   missions, and freeing it could stop the game. Each region's now have numbers of their own.
+- The guest travels alone: their copy asks the host's, opens the region on its own machine and lets others in at a port of its own (UDP 7778).
+  The host plays on. The guest comes back beside the host at the station picked. Eleven round trips in a row, with no error in either log.
+- Found on the way: a guest's return could end at a loading screen that stayed, once in three, while their copy opened the region it was
+  leaving to the network again. It no longer does, and the screen has not stayed since.
+
+2026-12-31, split screen on the Ally:
+
+- Whoever is alone in a region was taken for somebody who plays alone: help came as a box over both halves that stopped both. The journey that
+  showed it now ends with both halves lit and each with its own health, ammo and map. The original's other stop for one player, the inventory's,
+  is left out the same way and not yet looked at in play.
 
 ## Next
 
-1. The network, from piece 2 on.
-   A region opened beside another does not listen yet, so nobody can join a host who is in one until the host travels again.
+1. The network, from piece 3 on. A host who goes where a guest already is opens that region a second time instead of joining them.
+   Not yet tried: other regions of a host being joined, and the option in the address against an unmodified copy.
 2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),

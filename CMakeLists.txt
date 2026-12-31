@@ -25,6 +25,8 @@ endforeach()
 set(WIN32GUEST_D3D9 ON CACHE BOOL "Direct3D 9 over DXVK native" FORCE)
 set(X86PORT_JITCOMMON_DIR "${BL2_JITCOMMON_DIR}" CACHE PATH "jit-common checkout consumed by x86port" FORCE)
 add_subdirectory("${BL2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM_ALL)
+# The talk between copies in one session is lucent::online's, on OpenSSL.
+set(LUCENT_BUILD_ONLINE ON CACHE BOOL "lucent option" FORCE)
 add_subdirectory("${BL2_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
 add_subdirectory("${BL2_WIN32GUEST_DIR}" "${CMAKE_BINARY_DIR}/win32guest" EXCLUDE_FROM_ALL)
 
@@ -228,7 +230,9 @@ set(bl2native_sources
   src/title/question.cpp
   src/title/behavior_numbers.cpp
   src/title/engine_stops.cpp
+  src/title/session_talk.cpp
   src/title/travel_rules.cpp
+  src/title/playing_alone.cpp
   src/title/screen_shape.cpp
   src/title/split_screen.cpp
   src/title/startup_overrides.cpp
@@ -243,6 +247,9 @@ set(bl2native_sources
   src/title/world_objects.cpp
   src/title/worlds.cpp
   src/title/worlds_journeys.cpp
+  src/title/worlds_network.cpp
+  src/session/links.cpp
+  src/session/messages.cpp
   src/title/retail_build.cpp
   src/app/start_picture.cpp
   src/touch/frame_painter.cpp
@@ -260,7 +267,7 @@ else()
 endif()
 target_include_directories(bl2native PRIVATE src)
 find_package(ZLIB REQUIRED)
-target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver lucent::lucent Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver lucent::lucent lucent::online Jolt SDL3::SDL3-shared)
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()
