@@ -234,6 +234,7 @@ set(bl2native_sources
   src/title/loading_half.cpp
   src/title/region_sound.cpp
   src/title/shared_halves.cpp
+  src/title/shared_missions.cpp
   src/title/stations.cpp
   src/title/worlds.cpp
   src/title/retail_build.cpp

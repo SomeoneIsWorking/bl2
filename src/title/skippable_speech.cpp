@@ -79,7 +79,7 @@ const Speaker *speaker_of(const win32guest::memory::AddressSpace &memory, std::u
 
 class Speech {
 public:
-  Speech(const config::PlayerSettings &settings, const Worlds &worlds) : settings_(settings), worlds_(worlds) {}
+  Speech(const config::PlayerSettings &settings, Worlds &worlds) : settings_(settings), worlds_(worlds) {}
 
   // GearboxDialogComponent's Tick(seconds), __thiscall, once a frame for every character that can speak.
   void tick(GuestCall &call, Process &process) {
@@ -92,6 +92,7 @@ public:
     const auto cuts = [&](const HeldKeys &keys) {
       return keys.cut() && worlds_.has_turn(memory, static_cast<std::uint32_t>(&keys - held.data()));
     };
+    worlds_.speaks({.process = process, .thread_id = call.thread_id()}, component);
     if (claptrap || std::ranges::any_of(held, cuts)) {
       cut_line(call, process, component);
     }
@@ -153,7 +154,7 @@ private:
   }
 
   const config::PlayerSettings &settings_;
-  const Worlds &worlds_;
+  Worlds &worlds_;
   bool hurried_ = false;
   // Looked up once each, by the g_Names index of the speaker's class and of the name tag: those last the whole run.
   std::unordered_map<std::uint32_t, const Speaker *> speakers_;
@@ -204,7 +205,7 @@ private:
 } // namespace
 
 SkippableSpeech
-skippable_speech(const config::PlayerSettings &settings, const Worlds &worlds, PlayerSeats::PlayerOf player_of) {
+skippable_speech(const config::PlayerSettings &settings, Worlds &worlds, PlayerSeats::PlayerOf player_of) {
   auto speech = std::make_shared<Speech>(settings, worlds);
   return {.tick = {.module = "Borderlands2.exe",
                    .address = exe::GearboxDialogComponent_Tick,

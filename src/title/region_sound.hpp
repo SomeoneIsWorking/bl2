@@ -5,8 +5,10 @@
 #include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/process.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace bl2::title {
@@ -33,6 +35,10 @@ public:
     world_ = world;
   }
 
+  [[nodiscard]] std::uint32_t now_in() const {
+    return world_;
+  }
+
   // What sounded in `from` belongs to `to`.
   struct Renamed {
     std::uint32_t from;
@@ -40,6 +46,9 @@ public:
   };
   void rename(const Renamed &region);
   void silence(const Frame &frame, std::uint32_t world);
+  // A GearboxDialogComponent's turn, in the region it is in. A line that another region has just begun is spoken there
+  // for everyone, and here without a sound.
+  void speaks(const Frame &frame, std::uint32_t component);
 
 private:
   using GuestCall = win32guest::abi::GuestCall;
@@ -47,6 +56,17 @@ private:
 
   // What has been set in the whole sound engine, such as calm or fight for the music: by group, by Wwise's numbers.
   using States = std::unordered_map<std::uint32_t, std::uint32_t>;
+
+  // What a speaker's voice is at.
+  struct Voice {
+    std::uint32_t sounds = 0;
+    std::uint32_t playing = 0; // Wwise's number for this once
+    bool hushed = false;
+  };
+  struct Line {
+    std::uint32_t world = 0; // where it is heard
+    std::chrono::steady_clock::time_point began;
+  };
 
   [[nodiscard]] std::uint32_t ears_of(std::uint32_t sounds, std::uint32_t world) const;
   [[nodiscard]] std::uint32_t all_ears() const;
@@ -61,7 +81,10 @@ private:
   // By region, with 0 for the one there is while all are together.
   std::unordered_map<std::uint32_t, std::uint32_t> music_; // what sounds
   std::unordered_map<std::uint32_t, States> states_;
-  bool passes_ = false; // the function overridden is about to be run
+  std::unordered_map<std::uint32_t, Voice> voices_; // by GearboxDialogComponent, while it has one
+  std::unordered_map<std::uint32_t, Line> lines_;   // by GearboxDialogAct_Talk
+  std::unordered_set<std::uint32_t> hushed_;        // what sounds, unheard
+  bool passes_ = false;                             // the function overridden is about to be run
 };
 
 } // namespace bl2::title

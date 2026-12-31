@@ -245,11 +245,12 @@ lucent::http::Response ControlServer::game(const lucent::http::Request &request)
   } else if (request.path() == "/game/travel" && player && player->size() == 1 && fields.contains("station")) {
     answer = game_.travel(player->front(), fields["station"]);
   } else {
-    return Response::text(400,
-                          "Bad Request",
-                          "usage: /game, /game/call?on=<menu class|player1|player2>&function=<name>[&numbers=1,0], "
-                          "/game/console?line=<command>[&player=2], /game/device?device=<n>&player=<0|1|2>, "
-                          "/game/travel?player=<1|2>&station=<name>\n");
+    return Response::text(
+        400,
+        "Bad Request",
+        "usage: /game, /game/call?on=<menu class|player1|player2>[.<field>...]&function=<name>[&numbers=1,0], "
+        "/game/console?line=<command>[&player=2], /game/device?device=<n>&player=<0|1|2>, "
+        "/game/travel?player=<1|2>&station=<name>\n");
   }
   return answer.done ? Response::json(200, "OK", answer.text + "\n")
                      : Response::text(409, "Conflict", answer.text + "\n");

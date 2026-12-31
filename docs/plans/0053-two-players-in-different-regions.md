@@ -27,7 +27,8 @@ does it, or each player goes where they like. Nothing is asked when somebody set
 On a network each copy holds the regions of its own players, and whoever travels joins the player who has that region open, or opens it when
 nobody has. When they leave and others stay, their copy keeps that world running.
 
-How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`, `loading_half.*`):
+How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`, `loading_half.*`,
+`shared_missions.*`):
 
 - Every journey goes through one function of the game, `TravelToStation`, which knows who asked. That player's character is saved and set to
   start at the station; then their region is loaded beside the others, or they join whoever is there already.
@@ -37,7 +38,8 @@ How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `
 - What the engine keeps in lists for one world is entered and left in the right one: the pieces of a level's paths, a pickup's name with the
   HUDs that show it, sounds. Going away, a region has every reference to it cleared, as for a level streamed out.
 - Whoever is alone in a region plays with their own character's story, as in a game of their own; back with the other player, the
-  region's story counts again.
+  region's story counts again. An objective done, or a mission completed, in one region is told to the other's tracker, which takes it when
+  its own mission is at that step. A mission taken on is only for those who are there.
 - Each region has the ears of its own players, so nothing in one is heard in the other.
 - Both players keep their half of the picture while one of them loads or watches a scene.
 - The setting is TRAVEL IN CO-OP on the gameplay page: Together, or Each their own way (the default). It counts from the next journey on.
@@ -86,12 +88,13 @@ How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `
 - A region's Catch-A-Ride has cars of that region only. A driver travels alone and the car stays, three times there and back.
 - What a leaving player carries is not dropped where they stood, and the one who stays is not told that they gave up.
 - The half of a player on the way says where they go and that it loads, in the game's own words and font.
+- An objective done in one region counts in the other where the mission is at the same step, and is left alone where the player there does
+  not have it. A line of dialogue that both regions begin is heard once.
 
 ## Next
 
-1. What one does for a mission while apart, for the other player who has the same one.
-2. The network.
-3. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
+1. The network.
+2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
 at 2.3 GB for each copy. It is set aside.

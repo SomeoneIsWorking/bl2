@@ -10,6 +10,8 @@
 
 #include "cpu.h"
 
+#include <lucent/log.h>
+
 #include <algorithm>
 #include <array>
 #include <numeric>
@@ -24,6 +26,8 @@ using win32guest::process::GuestOverride;
 using win32guest::services::load32;
 using win32guest::services::store32;
 
+// Two regions that begin a line within this time begin it for the same reason.
+constexpr std::chrono::seconds kSameLine{10};
 constexpr std::uint32_t kEverything = 0xffffffff;
 // 0 stands for the region there is while all are together, 1 for one that is loading.
 constexpr std::uint32_t kNoRegionYet = 1;
@@ -163,6 +167,9 @@ std::uint32_t RegionSound::music_from() const {
 }
 
 std::uint32_t RegionSound::ears_of(std::uint32_t sounds, std::uint32_t world) const {
+  if (hushed_.contains(sounds)) {
+    return 0;
+  }
   const auto music = music_.find(world);
   if (music != music_.end() && music->second == sounds && world != music_from()) {
     return 0;
@@ -198,6 +205,42 @@ void RegionSound::silence(const Frame &frame, std::uint32_t world) {
       sound_call(frame.process, frame.thread_id, exe::Wwise_StopAll, std::array{sounds});
     }
   }
+}
+
+void RegionSound::speaks(const Frame &frame, std::uint32_t component) {
+  if (regions_.empty() && voices_.empty()) {
+    return;
+  }
+  const AddressSpace &memory = frame.process.memory();
+  const std::uint32_t speech = load32(memory, component + exe::GearboxDialogComponent_eventData);
+  const std::uint32_t line = speech == 0 ? 0 : load32(memory, speech + exe::GearboxDialogEventData_talk);
+  const std::uint32_t sounds = line == 0 ? 0 : load32(memory, speech + exe::GearboxDialogEventData_voice);
+  const std::uint32_t playing = line == 0 ? 0 : load32(memory, speech + exe::GearboxDialogEventData_voice + 4);
+  const auto before = voices_.find(component);
+  if (before != voices_.end()) {
+    if (before->second.playing == playing) {
+      return;
+    }
+    if (before->second.hushed) {
+      hushed_.erase(before->second.sounds);
+    }
+    voices_.erase(before);
+  }
+  const std::uint32_t world = load32(memory, exe::g_World);
+  if (playing == 0 || sounds == 0 || regions_.empty()) {
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  const auto spoken = lines_.find(line);
+  const bool twice = spoken != lines_.end() && spoken->second.world != world && now - spoken->second.began < kSameLine;
+  if (twice) {
+    hushed_.insert(sounds);
+    lucent::info("worlds", "a line is heard once, from the region where it began");
+  } else {
+    lines_[line] = {.world = world, .began = now};
+  }
+  voices_[component] = {.sounds = sounds, .playing = playing, .hushed = twice};
+  sound_call(frame.process, frame.thread_id, exe::Wwise_SetActiveListeners, std::array{sounds, ears_of(sounds, world)});
 }
 
 void RegionSound::set(Process &process, std::uint32_t thread_id, std::vector<Region> regions) {

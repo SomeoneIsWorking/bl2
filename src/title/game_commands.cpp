@@ -1,6 +1,7 @@
 #include "title/game_commands.hpp"
 
 #include "title/engine_objects.hpp"
+#include "title/object_flags.hpp"
 #include "title/play_state.hpp"
 #include "title/script_call.hpp"
 #include "title/split_screen.hpp"
@@ -14,6 +15,7 @@
 #include <chrono>
 #include <exception>
 #include <format>
+#include <ranges>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -110,11 +112,20 @@ GameCommands::Answer GameCommands::state() {
 GameCommands::Answer GameCommands::call(ScriptCall asked) {
   return ask([this, asked = std::move(asked)](const Frame &frame) {
     lucent::info("control", "{}.{} with {} numbers", asked.on, asked.function, asked.numbers.size());
-    const std::uint32_t object = object_called(frame.process.memory(), asked.on);
+    // "player1.WorldInfo.GRI" is what the player's fields lead to.
+    const std::string_view on = asked.on;
+    const std::uint32_t owner = object_called(frame.process.memory(), on.substr(0, on.find('.')));
+    std::uint32_t object = owner;
+    for (const auto field : std::views::split(on, '.') | std::views::drop(1)) {
+      object = value_of(frame.process.memory(), object, std::string_view(field.begin(), field.end()));
+      if (object == 0) {
+        throw std::runtime_error(std::format("{} leads nowhere", on));
+      }
+    }
     std::vector<std::uint32_t> words = asked.numbers;
     words.resize(kParameterWords);
     ParameterBlock block(frame.process);
-    worlds_->as_owner(frame.process.memory(), object, [&] {
+    worlds_->as_owner(frame.process.memory(), owner, [&] {
       run_script(frame.process, frame.thread_id, object, asked.function, block.put(words));
     });
     return describe(frame);

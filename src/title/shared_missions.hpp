@@ -1,0 +1,37 @@
+#pragma once
+
+#include "title/every_frame.hpp"
+
+#include "win32guest/process/guest_overrides.hpp"
+
+#include <cstdint>
+#include <vector>
+
+namespace bl2::title {
+
+// Missions of players in different regions (plan 0053). Each region has a MissionTracker of its own; what one counts
+// for a mission counts in the others too, where that mission is at the same step.
+class SharedMissions {
+public:
+  // Something a tracker was told.
+  struct Step {
+    std::uint32_t tracker = 0;
+    std::uint32_t function = 0; // the tracker's, by its address
+    std::uint32_t about = 0;    // a mission or an objective of one
+    std::uint32_t parts = 0;    // of an objective made of several, a bit for each
+  };
+
+  // Must outlive the process.
+  std::vector<win32guest::process::GuestOverride> overrides();
+
+  // What was counted since this was asked last.
+  std::vector<Step> take();
+  // Counts it in the region whose turn it is, too.
+  void count(const Frame &frame, const Step &step);
+
+private:
+  std::vector<Step> steps_;
+  bool counts_ = false; // what is told now has been told elsewhere
+};
+
+} // namespace bl2::title

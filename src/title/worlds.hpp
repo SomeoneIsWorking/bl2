@@ -3,6 +3,7 @@
 #include "title/every_frame.hpp"
 #include "title/loading_half.hpp"
 #include "title/region_sound.hpp"
+#include "title/shared_missions.hpp"
 
 #include "win32guest/process/guest_overrides.hpp"
 #include "win32guest/process/process.hpp"
@@ -37,6 +38,10 @@ public:
 
   // Does `work` in the region of whoever `object` belongs to: a LocalPlayer, its controller, or a HUD or menu.
   void as_owner(win32guest::memory::AddressSpace &memory, std::uint32_t object, const std::function<void()> &work);
+  // A GearboxDialogComponent's turn.
+  void speaks(const Frame &frame, std::uint32_t component) {
+    sound_.speaks(frame, component);
+  }
   // The controllers of everyone in the region of a player, counted from 0, theirs first.
   [[nodiscard]] std::vector<std::uint32_t> beside(const win32guest::memory::AddressSpace &memory,
                                                   std::uint32_t player) const;
@@ -90,6 +95,8 @@ private:
   // The world `index` is asked for another map altogether, the main menu's: it is the only one from here on.
   void keep_only(const Frame &frame, std::size_t index);
   void end_when_together(const Frame &frame);
+  // What one player does for a mission counts for whoever is at the same step of it elsewhere.
+  void share_missions(const Frame &frame);
   // A pause is everybody's: its menu lies over the whole screen.
   void share_pause(const Frame &frame);
   void tell_sound(const Frame &frame);
@@ -124,6 +131,7 @@ private:
   std::function<bool()> apart_;
   Countdown countdown_;
   RegionSound sound_;
+  SharedMissions missions_;
   std::vector<Held> worlds_; // empty while all are in one region
   std::size_t current_ = 0;
   std::vector<std::uint32_t> players_;                        // all of them, while the engine's list is shortened

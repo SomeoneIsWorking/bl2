@@ -23,6 +23,6 @@ struct SkippableSpeech {
 };
 // Requires the retail build (require_retail_build).
 SkippableSpeech
-skippable_speech(const config::PlayerSettings &settings, const Worlds &worlds, PlayerSeats::PlayerOf player_of);
+skippable_speech(const config::PlayerSettings &settings, Worlds &worlds, PlayerSeats::PlayerOf player_of);
 
 } // namespace bl2::title

@@ -151,6 +151,7 @@ std::vector<GuestOverride> Worlds::overrides() {
                          .stdcall_arguments = arguments};
   };
   std::vector<GuestOverride> all = sound_.overrides();
+  std::ranges::move(missions_.overrides(), std::back_inserter(all));
   all.push_back(entry(
       exe::GameEngine_LoadMap,
       "GameEngine_LoadMap",
@@ -570,10 +571,11 @@ template <typename Work> void Worlds::in_world(AddressSpace &memory, std::size_t
     return;
   }
   const std::size_t before = current_;
+  const std::uint32_t sounds = sound_.now_in();
   make_current(memory, index);
   sound_.in(worlds_[index].world);
   with_only(memory, players_of(everyone(memory), worlds_[index].world), work);
-  sound_.in(0);
+  sound_.in(sounds);
   make_current(memory, before);
 }
 
@@ -587,6 +589,7 @@ void Worlds::as_owner(AddressSpace &memory, std::uint32_t object, const std::fun
     return player == object || load32(memory, player + exe::LocalPlayer_actor) == object;
   });
   const std::size_t before = current_;
+  const std::uint32_t sounds = sound_.now_in();
   if (owner == players.end()) {
     enter_movies_world(memory, object);
   } else {
@@ -595,7 +598,7 @@ void Worlds::as_owner(AddressSpace &memory, std::uint32_t object, const std::fun
   }
   work();
   make_current(memory, before);
-  sound_.in(0);
+  sound_.in(sounds);
 }
 
 std::vector<std::uint32_t> Worlds::beside(const AddressSpace &memory, std::uint32_t player) const {
@@ -757,6 +760,9 @@ void Worlds::before_frame(const Frame &frame) {
            (controller != 0 && value_of(memory, controller, "Pawn") != 0 &&
             (arriving_ == 0 || arriving_ != world_of(memory, traveller.player)));
   });
+  if (worlds_.empty()) {
+    static_cast<void>(missions_.take()); // they count for everyone as it is
+  }
   if (arriving_ != 0) {
     if (arrives(frame, arriving_)) {
       make_current(frame.process.memory(), index_of(arriving_)); // the engine puts the map into this one
@@ -782,6 +788,7 @@ void Worlds::before_frame(const Frame &frame) {
   }
   end_when_together(frame);
   share_pause(frame);
+  share_missions(frame);
   tell_sound(frame);
   finish_arrivals(frame);
   if (!asked_.empty()) {
@@ -1126,6 +1133,16 @@ void Worlds::keep_only(const Frame &frame, std::size_t index) {
   arrivals_.clear();
   end_when_together(frame);
   tell_sound(frame);
+}
+
+void Worlds::share_missions(const Frame &frame) {
+  for (const SharedMissions::Step &step : missions_.take()) {
+    for (std::size_t i = 0; i < worlds_.size(); ++i) {
+      in_world(frame.process.memory(), i, [&] {
+        missions_.count(frame, step);
+      });
+    }
+  }
 }
 
 void Worlds::share_pause(const Frame &frame) {
