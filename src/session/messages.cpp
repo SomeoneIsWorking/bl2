@@ -54,11 +54,17 @@ std::optional<Region> read_region(const Value &from) {
 }
 
 std::string write(const Ask &ask) {
-  return std::format(R"({{"kind":"ask","station":{},"region":{}}})", json_quote(ask.station), json_quote(ask.region));
+  return std::format(R"({{"kind":"ask","station":{},"region":{}{}}})",
+                     json_quote(ask.station),
+                     json_quote(ask.region),
+                     ask.traveller ? std::format(R"(,"traveller":{})", *ask.traveller) : "");
 }
 
 std::string write(const Go &go) {
-  return std::format(R"({{"kind":"go","station":{},"region":{}}})", json_quote(go.station), write_region(go.region));
+  return std::format(R"({{"kind":"go","station":{},"region":{},"copy":{}}})",
+                     json_quote(go.station),
+                     write_region(go.region),
+                     go.copy);
 }
 
 std::string write(const Holds &holds) {
@@ -87,14 +93,17 @@ std::optional<Message> read_message(std::string_view text) {
     auto station = name_in(*parsed, "station");
     auto region = name_in(*parsed, "region");
     if (station && region) {
-      return Ask{.station = std::move(*station), .region = std::move(*region)};
+      return Ask{.station = std::move(*station),
+                 .region = std::move(*region),
+                 .traveller = number_in<std::uint32_t>(*parsed, "traveller")};
     }
   } else if (kind == "go") {
     auto station = name_in(*parsed, "station");
     const Value *where = parsed->find("region");
     auto region = where == nullptr ? std::nullopt : read_region(*where);
-    if (station && region) {
-      return Go{.station = std::move(*station), .region = std::move(*region)};
+    const auto copy = number_in<std::uint32_t>(*parsed, "copy");
+    if (station && region && copy) {
+      return Go{.station = std::move(*station), .region = std::move(*region), .copy = *copy};
     }
   } else if (kind == "holds") {
     const Value *listed = parsed->find("regions");

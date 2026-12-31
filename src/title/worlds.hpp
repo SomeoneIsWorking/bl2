@@ -108,7 +108,7 @@ private:
   // A player of another machine asks for a station; false when the original's own way is right.
   bool guest_asks(const Frame &frame, std::uint32_t controller, std::uint32_t station);
   // This copy's player goes where the first copy says.
-  void go_to(const Frame &frame, const session::Go &go);
+  void go_to(const Frame &frame, const SessionTalk::Directions &where);
   // Somebody who comes from another copy's region, or their own, to a station here.
   struct Expected {
     std::uint32_t member = 0;
@@ -171,6 +171,7 @@ private:
   bool more_to_draw_ = false;         // and one is still to come
   bool movies_ = false;               // the HUDs and menus are kept up to date
   bool passes_ = false;               // the function overridden is about to be run for its movie
+  bool welcomes_ = false;             // the same for the engine's welcome to a guest
   bool goes_ = false;                 // a region is being freed
 };
 

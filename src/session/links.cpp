@@ -26,6 +26,7 @@ using lucent::net::UdpSocket;
 // Beside the game's own 7777 and those after it, one for each region a copy holds.
 constexpr std::uint16_t kFirstCopysPort = 7790;
 constexpr std::string_view kOption = "?bl2port=1.";
+constexpr std::string_view kArrivalOption = "?bl2copy=1.";
 constexpr std::size_t kKeyDigits = p2p::crypto::kKeyBytes * 2;
 constexpr std::uint8_t kMessage = 1;
 constexpr std::size_t kLongestMessage = 4096;
@@ -137,6 +138,27 @@ std::optional<Invitation> Invitation::in(std::string_view address) {
     return (letter >= '0' && letter <= '9') || (letter >= 'a' && letter <= 'f');
   };
   return std::ranges::all_of(invitation.key, is_digit) ? std::optional{invitation} : std::nullopt;
+}
+
+std::string Arrival::option() const {
+  return std::format("{}{}.{}", kArrivalOption, copy, station);
+}
+
+std::optional<Arrival> Arrival::in(std::string_view address) {
+  const std::size_t at = address.find(kArrivalOption);
+  if (at == std::string_view::npos) {
+    return std::nullopt;
+  }
+  const std::string_view text = address.substr(at + kArrivalOption.size());
+  Arrival arrival;
+  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), arrival.copy);
+  const auto digits = static_cast<std::size_t>(end - text.data());
+  if (error != std::errc{} || digits == text.size() || text[digits] != '.') {
+    return std::nullopt;
+  }
+  const std::string_view rest = text.substr(digits + 1);
+  arrival.station = rest.substr(0, rest.find('?'));
+  return arrival.station.empty() ? std::nullopt : std::optional{arrival};
 }
 
 struct Links::State {

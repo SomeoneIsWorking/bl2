@@ -138,16 +138,24 @@ In pieces that each work:
 - Found on the way: a guest's return could end at a loading screen that stayed, once in three, while their copy opened the region it was
   leaving to the network again. It no longer does, and the screen has not stayed since.
 
+- The players meet wherever one of them is, eight journeys in a row: the host joins the region a guest holds, goes home, is followed there, opens
+  a region beside the one the guest stays in, and is followed into that one too. Whoever holds the region takes the other to their station.
+- Found on the way: whoever joined a region opened beside another was told to load a map by the name it has only on that machine, which
+  ended their game, and then was refused over files of regions they do not go to.
+- With the inventory open while apart, time goes on in every region.
+
 2026-12-31, split screen on the Ally:
 
 - Whoever is alone in a region was taken for somebody who plays alone: help came as a box over both halves that stopped both. The journey that
   showed it now ends with both halves lit and each with its own health, ammo and map. The original's other stop for one player, the inventory's,
-  is left out the same way and not yet looked at in play.
+  is left out the same way.
 
 ## Next
 
-1. The network, from piece 3 on. A host who goes where a guest already is opens that region a second time instead of joining them.
-   Not yet tried: other regions of a host being joined, and the option in the address against an unmodified copy.
+1. The network, what is left of piece 3: joining a region of another copy beside one of one's own that somebody is still in. Until then
+   that region is opened a second time, which takes three copies, or two players at one of them. Then pieces 4 and 5.
+   Not yet tried: the option in the address against an unmodified copy. While the first copy's player is in another's region, nobody new
+   can join the session.
 2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),

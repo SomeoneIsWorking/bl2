@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <stdexcept>
 
 namespace bl2::title {
 namespace {
@@ -28,13 +29,14 @@ using win32guest::memory::AddressSpace;
 using win32guest::services::load32;
 using win32guest::services::store32;
 
-constexpr std::string_view kLoaderMap = "Loader";
 constexpr std::string_view kMenuMap = "menumap";
 // The engine's own port and those after it, one for each region of this machine.
 constexpr std::uint16_t kFirstPort = 7777;
 constexpr std::uint16_t kLastPort = 7789;
 constexpr std::uint32_t kPackageEntrySize = 0x48;
 constexpr std::uint32_t kPackageOfEntry = 0x8;
+// The engine otherwise keeps the entry, without its package, for guests who count by its place; nobody is there yet.
+constexpr std::uint32_t kAltogether = 1;
 
 // The engine shares a port with whoever has it, and then either of them gets what comes.
 std::uint16_t free_port() {
@@ -50,6 +52,16 @@ std::uint16_t free_port() {
 bool is_elsewhere(const AddressSpace &memory, std::uint32_t world) {
   const std::uint32_t network = load32(memory, world + exe::World_netDriver);
   return network != 0 && load32(memory, network + exe::NetDriver_host) != 0;
+}
+
+// What another copy calls a station; 0 when the game has none of that name.
+std::uint32_t station_named(const Frame &frame, std::uint32_t controller, std::string_view name) {
+  try {
+    return find_station(frame, controller, name);
+  } catch (const std::runtime_error &error) {
+    lucent::warn("session", "{}", error.what());
+    return 0;
+  }
 }
 
 } // namespace
@@ -91,8 +103,8 @@ void Worlds::open_to_network(const Frame &frame, std::uint32_t world) {
     }
   }
   for (const std::uint32_t package : others) {
-    static_cast<void>(
-        thread.call_member(exe::PackageMap_RemovePackage, packages, std::array<std::uint32_t, 2>{package, 0}));
+    static_cast<void>(thread.call_member(
+        exe::PackageMap_RemovePackage, packages, std::array<std::uint32_t, 2>{package, kAltogether}));
   }
   static_cast<void>(thread.call_member(load32(memory, load32(memory, packages) + exe::PackageMapMethods_compute),
                                        packages,
@@ -163,14 +175,16 @@ void Worlds::share_regions(const Frame &frame) {
   }
   for (const std::uint32_t world : worlds) {
     if (!is_elsewhere(memory, world)) {
-      talk_.look_at(frame, world);
+      for (SessionTalk::Arrived &arrived : talk_.look_at(frame, world)) {
+        expected_.push_back({.member = arrived.member, .station = std::move(arrived.station), .left = true});
+      }
       keep_guests_in(frame, world);
     }
   }
   if (!talk_.active()) {
     return;
   }
-  const std::vector<session::Go> goes = talk_.hear();
+  const std::vector<SessionTalk::Directions> goes = talk_.hear();
   const std::vector<session::Region> own = own_regions(frame);
   talk_.tell(own);
   for (const SessionTalk::Answered &answered : talk_.answer(own)) {
@@ -188,8 +202,8 @@ void Worlds::share_regions(const Frame &frame) {
   std::erase_if(expected_, [&](Expected &expected) {
     return place(frame, expected);
   });
-  for (const session::Go &go : goes) {
-    go_to(frame, go);
+  for (const SessionTalk::Directions &where : goes) {
+    go_to(frame, where);
   }
 }
 
@@ -204,10 +218,11 @@ bool Worlds::place(const Frame &frame, Expected &expected) {
     return false;
   }
   in_world(frame.process.memory(), index_of(guest->world), [&] {
-    teleport_to(frame,
-                {.controller = guest->controller, .station = find_station(frame, guest->controller, expected.station)});
+    if (const std::uint32_t station = station_named(frame, guest->controller, expected.station); station != 0) {
+      teleport_to(frame, {.controller = guest->controller, .station = station});
+      lucent::info("session", "copy {} is taken to the station", expected.member);
+    }
   });
-  lucent::info("session", "copy {} is taken to the station", expected.member);
   return true;
 }
 
@@ -225,13 +240,14 @@ bool Worlds::guest_asks(const Frame &frame, std::uint32_t controller, std::uint3
     });
     return true;
   }
-  talk_.asked(
-      guest->member,
-      {.station = engine_name(memory, load32(memory, station + exe::UObject_name)).value_or(""), .region = region});
+  talk_.ask({.station = engine_name(memory, load32(memory, station + exe::UObject_name)).value_or(""),
+             .region = region,
+             .traveller = guest->member});
   return true;
 }
 
-void Worlds::go_to(const Frame &frame, const session::Go &go) {
+void Worlds::go_to(const Frame &frame, const SessionTalk::Directions &where) {
+  const session::Go &go = where.go;
   AddressSpace &memory = frame.process.memory();
   const std::uint32_t controller = player_controller(memory, 0);
   const std::uint32_t region = find_name(memory, go.region.name);
@@ -248,17 +264,19 @@ void Worlds::go_to(const Frame &frame, const session::Go &go) {
   // Straight into play over there, not to the choice of a character.
   run("ClientSetRestartPlayerAfterLogin", std::array<std::uint32_t, 1>{1});
   if (go.region.port != 0) {
-    const std::string where = std::format("{}:{}", lucent::net::format_ipv4(go.region.address), go.region.port);
-    lucent::info("session", "to {} at {}", go.region.name, where);
-    talk_.goes_on();
+    const std::string address = std::format("{}:{}", lucent::net::format_ipv4(go.region.address), go.region.port);
+    lucent::info("session", "to {} at {}", go.region.name, address);
+    talk_.goes_on(where);
     leaving_ = load32(memory, exe::g_World);
-    run_console(frame.process, frame.thread_id, controller, "open " + where);
+    run_console(frame.process, frame.thread_id, controller, "open " + address);
     return;
   }
   lucent::info("session", "to {}, in this copy", go.region.name);
   closed_ = 0;
   leaving_ = 0;
-  start_at(frame, {.controller = controller, .station = find_station(frame, controller, go.station)});
+  if (const std::uint32_t station = station_named(frame, controller, go.station); station != 0) {
+    start_at(frame, {.controller = controller, .station = station});
+  }
   store32(memory, exe::g_FirstMap, region);
   store32(memory, exe::g_FirstMap + 4, 0);
   // ClientTravel(where to, as an address of its own, ...)

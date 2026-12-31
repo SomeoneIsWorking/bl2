@@ -82,13 +82,16 @@ void SessionTalk::sets_out(GuestCall &call, Process &process) {
     continue_past_frame_setup(call, process, exe::NetPendingLevel_Construct);
     return;
   }
-  if (!std::exchange(goes_on_, false) || !is_guest()) { // another session
+  std::string option = std::exchange(joins_with_, {});
+  if (option.empty() || links_ == nullptr) { // another session
     std::string error;
     links_ = session::Links::guest(error);
     host_ = {};
     guests_.clear();
+    at_.clear();
     held_.clear();
     asks_.clear();
+    own_goes_.clear();
     told_.reset();
     if (links_ == nullptr) {
       lucent::error("session", "no talk with the host: {}", error);
@@ -97,6 +100,7 @@ void SessionTalk::sets_out(GuestCall &call, Process &process) {
     }
     auto [member, invitation] = links_->join(*address);
     host_ = {.member = member, .address = *address, .invitation = std::move(invitation)};
+    option = host_.invitation.option();
   }
   // The options, with one more, for as long as the engine makes its copy of them.
   const std::uint32_t options = url + exe::Url_options;
@@ -107,7 +111,7 @@ void SessionTalk::sets_out(GuestCall &call, Process &process) {
     words[i] = load32(memory, before[0] + static_cast<std::uint32_t>(i * 4));
   }
   ParameterBlock block(process);
-  block.add(words, host_.invitation.option().substr(1)); // the engine puts the mark before each
+  block.add(words, option.substr(1)); // the engine puts the mark before each
   const std::uint32_t count = before[1] + 1;
   store32(memory, options, block.put(words));
   store32(memory, options + 4, count);
@@ -123,11 +127,47 @@ void SessionTalk::sets_out(GuestCall &call, Process &process) {
   call.ret(made);
 }
 
-void SessionTalk::look_at(const Frame &frame, std::uint32_t world) {
+void SessionTalk::goes_on(const Directions &where) {
+  joins_with_ = where.to_first ? host_.invitation.option()
+                               : session::Arrival{.copy = number_, .station = where.go.station}.option();
+}
+
+SessionTalk::Guest SessionTalk::know(const Frame &frame, std::uint32_t connection, std::vector<Arrived> &arrived) {
+  const std::string address = text_at(frame.process.memory(), connection + exe::NetConnection_requestedUrl);
+  if (is_guest()) {
+    const std::optional<session::Arrival> arrival = session::Arrival::in(address);
+    if (!arrival) {
+      return {};
+    }
+    lucent::info("session", "copy {} is here", arrival->copy);
+    arrived.push_back({.member = arrival->copy, .station = arrival->station});
+    return {.member = arrival->copy};
+  }
+  const auto invitation = session::Invitation::in(address);
+  const auto from = invitation ? address_of(frame, connection) : std::nullopt;
+  if (!from) {
+    return {}; // the original, or another version
+  }
+  if (links_ == nullptr) {
+    std::string error;
+    links_ = session::Links::first(error);
+    if (links_ == nullptr) {
+      lucent::error("session", "no talk with who joins: {}", error);
+      return {};
+    }
+  }
+  const std::uint32_t member = links_->admit(*from, *invitation);
+  lucent::info("session", "copy {} is here", member);
+  at_[member] = *from;
+  return {.member = member};
+}
+
+std::vector<SessionTalk::Arrived> SessionTalk::look_at(const Frame &frame, std::uint32_t world) {
   const AddressSpace &memory = frame.process.memory();
+  std::vector<Arrived> arrived;
   const std::uint32_t network = load32(memory, world + exe::World_netDriver);
-  if (network == 0 || is_guest()) {
-    return;
+  if (network == 0) {
+    return arrived;
   }
   const std::vector<std::uint32_t> connections = read_array(memory, network + exe::NetDriver_guests);
   std::erase_if(guests_, [&](const auto &guest) {
@@ -142,33 +182,20 @@ void SessionTalk::look_at(const Frame &frame, std::uint32_t world) {
       continue;
     }
     guests_.erase(connection);
-    const auto invitation = session::Invitation::in(text_at(memory, connection + exe::NetConnection_requestedUrl));
-    const auto address = invitation ? address_of(frame, connection) : std::nullopt;
-    if (!address) {
-      guests_[connection] = {.member = 0, .controller = controller, .world = world}; // the original, or another version
-      continue;
-    }
-    if (links_ == nullptr) {
-      std::string error;
-      links_ = session::Links::first(error);
-      if (links_ == nullptr) {
-        lucent::error("session", "no talk with who joins: {}", error);
-        return;
-      }
-    }
-    const std::uint32_t member = links_->admit(*address, *invitation);
-    lucent::info("session", "copy {} is here", member);
-    std::erase_if(guests_, [&](const auto &guest) {
-      return guest.second.member == member;
+    Guest guest = know(frame, connection, arrived);
+    guest.controller = controller;
+    guest.world = world;
+    std::erase_if(guests_, [&](const auto &other) {
+      return guest.member && other.second.member == guest.member;
     });
-    guests_[connection] = {.member = member, .controller = controller, .world = world};
-    at_[member] = *address;
+    guests_[connection] = guest;
   }
+  return arrived;
 }
 
 std::optional<SessionTalk::Guest> SessionTalk::guest(std::uint32_t controller) const {
   const auto found = std::ranges::find_if(guests_, [&](const auto &guest) {
-    return guest.second.controller == controller && guest.second.member != 0;
+    return guest.second.controller == controller && guest.second.member;
   });
   return found == guests_.end() ? std::nullopt : std::optional{found->second};
 }
@@ -190,8 +217,22 @@ void SessionTalk::tell(const std::vector<session::Region> &holds) {
   }
 }
 
-void SessionTalk::ask(const session::Ask &ask) {
-  links_->send(host_.member, ask);
+void SessionTalk::ask(session::Ask ask) {
+  if (is_guest()) {
+    links_->send(host_.member, ask);
+  } else {
+    const std::uint32_t traveller = ask.traveller.value_or(session::kFirstCopy);
+    asked(traveller, std::move(ask));
+  }
+}
+
+void SessionTalk::asked(std::uint32_t member, session::Ask ask) {
+  if (member == session::kFirstCopy) { // what it set out for last is of no use any more
+    std::erase_if(held_, [](const Holder &holder) {
+      return holder.member == session::kFirstCopy;
+    });
+  }
+  asks_.push_back({.member = member, .ask = std::move(ask)});
 }
 
 void SessionTalk::forget(std::uint32_t member) {
@@ -207,8 +248,13 @@ void SessionTalk::forget(std::uint32_t member) {
   at_.erase(member);
 }
 
-std::vector<session::Go> SessionTalk::hear() {
-  std::vector<session::Go> goes;
+std::vector<SessionTalk::Directions> SessionTalk::hear() {
+  std::vector<Directions> goes;
+  goes.reserve(own_goes_.size());
+  for (session::Go &go : own_goes_) {
+    goes.push_back({.go = std::move(go)});
+  }
+  own_goes_.clear();
   for (session::Heard &heard : links_ == nullptr ? std::vector<session::Heard>{} : links_->take()) {
     if (std::holds_alternative<session::Gone>(heard.what)) {
       lucent::info("session", "copy {} is gone", heard.member);
@@ -221,14 +267,19 @@ std::vector<session::Go> SessionTalk::hear() {
     }
     session::Message message = std::move(std::get<session::Message>(heard.what));
     if (auto *go = std::get_if<session::Go>(&message); go != nullptr && heard.member == host_.member) {
-      if (go->region.port != 0 && go->region.address == 0) {
+      number_ = go->copy;
+      const bool to_first = go->region.port != 0 && go->region.address == 0;
+      if (to_first) {
         go->region.address = host_.address;
       }
-      goes.push_back(std::move(*go));
+      goes.push_back({.go = std::move(*go), .to_first = to_first});
     } else if (is_guest()) {
       lucent::warn("session", "the host said something only a guest says");
     } else if (auto *ask = std::get_if<session::Ask>(&message)) {
-      asked(heard.member, std::move(*ask));
+      const std::uint32_t traveller = ask->traveller.value_or(heard.member);
+      if (traveller == session::kFirstCopy || at_.contains(traveller)) {
+        asked(traveller, std::move(*ask));
+      }
     } else if (auto *holds = std::get_if<session::Holds>(&message)) {
       std::erase_if(held_, [&](const Holder &holder) {
         return holder.member == heard.member;
@@ -244,9 +295,13 @@ std::vector<session::Go> SessionTalk::hear() {
 
 std::vector<SessionTalk::Answered> SessionTalk::answer(const std::vector<session::Region> &own) {
   std::vector<Answered> answers;
+  std::erase_if(held_, [&](const Holder &holder) { // it is there
+    return holder.member == session::kFirstCopy &&
+           std::ranges::find(own, holder.region.name, &session::Region::name) != own.end();
+  });
   std::erase_if(asks_, [&](const Asked &asked) {
     Answered answered{.member = asked.member,
-                      .go = {.station = asked.ask.station, .region = {.name = asked.ask.region}}};
+                      .go = {.station = asked.ask.station, .region = {.name = asked.ask.region}, .copy = asked.member}};
     const auto mine = std::ranges::find(own, asked.ask.region, &session::Region::name);
     const auto theirs = std::ranges::find_if(held_, [&](const Holder &holder) {
       return holder.region.name == asked.ask.region && holder.member != asked.member;
@@ -263,7 +318,12 @@ std::vector<SessionTalk::Answered> SessionTalk::answer(const std::vector<session
     if (answered.go.region.port == 0) { // theirs to open
       held_.push_back({.member = asked.member, .region = {.name = asked.ask.region}});
     }
-    links_->send(asked.member, answered.go);
+    if (asked.member == session::kFirstCopy) {
+      answered.here = false; // whoever is here already does not ask
+      own_goes_.push_back(answered.go);
+    } else {
+      links_->send(asked.member, answered.go);
+    }
     answers.push_back(std::move(answered));
     return true;
   });

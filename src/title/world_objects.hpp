@@ -8,10 +8,16 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // What the engine's worlds hold, for title::Worlds.
 namespace bl2::title {
+
+// The map every journey starts from, which the region is streamed into, and what the copies of it are called here that
+// lie beside the one of that name: this and a number.
+inline constexpr std::string_view kLoaderMap = "Loader";
+inline constexpr std::string_view kLoaderBeside = "LoaderBeside";
 
 // The players at this machine that the engine's list holds, as LocalPlayers.
 std::vector<std::uint32_t> read_players(const win32guest::memory::AddressSpace &memory);

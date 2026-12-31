@@ -26,6 +26,16 @@ struct Invitation {
   static std::optional<Invitation> in(std::string_view address);
 };
 
+// What a copy of the session puts there when it joins another than the first: its number, and the station its player
+// goes to.
+struct Arrival {
+  std::uint32_t copy = 0;
+  std::string station;
+
+  [[nodiscard]] std::string option() const;
+  static std::optional<Arrival> in(std::string_view address);
+};
+
 struct Gone {};
 struct Heard {
   std::uint32_t member = 0;

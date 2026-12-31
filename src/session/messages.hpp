@@ -10,6 +10,9 @@
 // What copies of the game in one session over a network tell each other (plan 0053).
 namespace bl2::session {
 
+// The copy the session began with; the others are numbered from 1.
+inline constexpr std::uint32_t kFirstCopy = 0;
+
 // A region somebody holds, by its map's name in small letters, and where to join it.
 struct Region {
   std::string name;
@@ -21,12 +24,14 @@ struct Region {
 struct Ask {
   std::string station;
   std::string region;
+  std::optional<std::uint32_t> traveller; // the copy whose player it is, when that is not the one who says so
 };
 
 // The answer, or what a station asked for in the first copy's own region leads to: `region.port` 0 is theirs to open.
 struct Go {
   std::string station;
   Region region;
+  std::uint32_t copy = kFirstCopy; // the number of the copy this is said to
 };
 
 // From a guest: the regions this copy holds now.

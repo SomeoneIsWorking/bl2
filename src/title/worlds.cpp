@@ -378,6 +378,32 @@ std::vector<GuestOverride> Worlds::overrides() {
         continue_past_frame_setup(call, process, exe::NavMesh_BeginDestroy);
       },
       0));
+  // Whoever joins is told to load the map by the name it has in the game's files, not by the one it has here beside
+  // others.
+  all.push_back(entry(
+      exe::World_WelcomePlayer,
+      "World_WelcomePlayer",
+      [this](GuestCall &call, Process &process) {
+        AddressSpace &memory = process.memory();
+        const std::uint32_t world = call.cpu().reg[kX86pEcx];
+        const std::uint32_t name = load32(memory, world + exe::UObject_outer) + exe::UObject_name;
+        if (std::exchange(welcomes_, false) ||
+            !engine_name(memory, load32(memory, name)).value_or("").starts_with(kLoaderBeside)) {
+          continue_past_frame_setup(call, process, exe::World_WelcomePlayer);
+          return;
+        }
+        const std::array<std::uint32_t, 2> here{load32(memory, name), load32(memory, name + 4)};
+        store32(memory, name, find_name(memory, kLoaderMap));
+        store32(memory, name + 4, 0);
+        welcomes_ = true;
+        static_cast<void>(process.threads()
+                              .running(call.thread_id())
+                              .call_member(exe::World_WelcomePlayer, world, std::array<std::uint32_t, 1>{call.arg(0)}));
+        store32(memory, name, here[0]);
+        store32(memory, name + 4, here[1]);
+        call.ret(0);
+      },
+      1));
   // A guest loads whatever package their host does, the whole levels of a region they are not in too.
   all.push_back(entry(
       exe::NetDriver_PackageLoaded,
@@ -645,7 +671,7 @@ bool Worlds::arrives(const Frame &frame, std::uint32_t world) const {
 void Worlds::before_frame(const Frame &frame) {
   const AddressSpace &memory = frame.process.memory();
   rules_.set(frame, apart_());
-  playing_alone_.set(frame, !worlds_.empty() || talk_.active());
+  playing_alone_.set(frame, !worlds_.empty() || talk_.has_others());
   std::erase_if(travelling_, [&](const Traveller &traveller) {
     const std::uint32_t controller = load32(memory, traveller.player + exe::LocalPlayer_actor);
     return std::ranges::count(read_players(memory), traveller.player) == 0 ||

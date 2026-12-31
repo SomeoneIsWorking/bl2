@@ -23,20 +23,24 @@ public:
   // Must outlive the process.
   std::vector<win32guest::process::GuestOverride> overrides();
 
-  // A copy that joined a world of this one with the key, and its player there.
+  // A copy that joined a world of this one, and its player there.
   struct Guest {
-    std::uint32_t member = 0;
+    std::optional<std::uint32_t> member; // its number in the session; nothing when it takes no part
     std::uint32_t controller = 0;
     std::uint32_t world = 0;
   };
-  // Looks who has joined `world`; the first copy's.
-  void look_at(const Frame &frame, std::uint32_t world);
+  // Looks who has joined `world`: whoever is new there and has yet to be taken to the station they came for.
+  struct Arrived {
+    std::uint32_t member = 0;
+    std::string station;
+  };
+  std::vector<Arrived> look_at(const Frame &frame, std::uint32_t world);
   [[nodiscard]] std::optional<Guest> guest(std::uint32_t controller) const;
   [[nodiscard]] std::optional<Guest> guest_numbered(std::uint32_t member) const;
 
   // Whether that copy is still in the session.
   [[nodiscard]] bool knows(std::uint32_t member) const {
-    return at_.contains(member);
+    return at_.contains(member) || guest_numbered(member).has_value();
   }
   // Whether there is anybody to talk to.
   [[nodiscard]] bool active() const {
@@ -46,16 +50,24 @@ public:
   [[nodiscard]] bool is_guest() const {
     return host_.member != 0;
   }
-  // The next address this copy joins is one of the same session.
-  void goes_on() {
-    goes_on_ = true;
+  // Whether another copy takes part, wherever its player is.
+  [[nodiscard]] bool has_others() const {
+    return is_guest() || !at_.empty();
   }
+  // Where this copy's player was told to go.
+  struct Directions {
+    session::Go go;
+    bool to_first = false; // to a region of the first copy
+  };
+  // The next address this copy joins is that one.
+  void goes_on(const Directions &where);
   // Tells the first copy which regions this one holds, when that has changed.
   void tell(const std::vector<session::Region> &holds);
   void tell_again() {
     told_.reset();
   }
-  void ask(const session::Ask &ask);
+  // Asks for a region for this copy's player, or for the one of another copy who is in a region here.
+  void ask(session::Ask ask);
 
   // Guests' questions that can be answered, given the regions this copy holds itself, and the answer that was given to
   // each; a question about a region that is loading waits.
@@ -65,12 +77,8 @@ public:
     bool here = false; // to a region of this copy
   };
   std::vector<Answered> answer(const std::vector<session::Region> &own);
-  // As if they had asked.
-  void asked(std::uint32_t member, session::Ask ask) {
-    asks_.push_back({.member = member, .ask = std::move(ask)});
-  }
-  // To a guest: where they were told to go, with the address of whoever holds it filled in.
-  std::vector<session::Go> hear();
+  // Where this copy's player was told to go, with the address of whoever holds it filled in.
+  std::vector<Directions> hear();
 
 private:
   struct Asked {
@@ -89,6 +97,9 @@ private:
 
   void sets_out(win32guest::abi::GuestCall &call, win32guest::process::Process &process);
   void forget(std::uint32_t member);
+  void asked(std::uint32_t member, session::Ask ask);
+  // Whoever has joined with this address, asked for by its copy; what to do about them goes to `arrived`.
+  Guest know(const Frame &frame, std::uint32_t connection, std::vector<Arrived> &arrived);
 
   std::unique_ptr<session::Links> links_;
   Host host_;                                           // of a guest
@@ -97,8 +108,10 @@ private:
   std::vector<Holder> held_;                            // by the others
   std::vector<Asked> asks_;
   std::optional<std::vector<session::Region>> told_;
-  bool goes_on_ = false;
-  bool passes_ = false; // the function overridden is about to be run
+  std::vector<session::Go> own_goes_;          // the first copy's answers to itself
+  std::uint32_t number_ = session::kFirstCopy; // of this copy
+  std::string joins_with_;                     // what it puts into the next address, one of the same session
+  bool passes_ = false;                        // the function overridden is about to be run
 };
 
 } // namespace bl2::title

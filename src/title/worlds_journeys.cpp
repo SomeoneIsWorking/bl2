@@ -32,8 +32,6 @@ using win32guest::memory::AddressSpace;
 using win32guest::services::load32;
 using win32guest::services::store32;
 
-// The map every journey starts from; the region is streamed into it.
-constexpr std::string_view kLoaderMap = "Loader";
 constexpr std::uint32_t kNoWorldYet = 1;
 constexpr std::uint32_t kLeaveLoadersAlone = 1;
 constexpr std::uint32_t kMarkNothingChanged = 4;
@@ -50,7 +48,7 @@ void Worlds::send(const Frame &frame, std::uint32_t player, std::string_view sta
   const std::uint32_t controller =
       player < players.size() ? load32(memory, players[player] + exe::LocalPlayer_actor) : 0;
   if (controller == 0 ||
-      (worlds_.empty() && !talk_.is_guest() && !has_anyone(memory, load32(memory, exe::g_World), players[player]))) {
+      (worlds_.empty() && !talk_.has_others() && !has_anyone(memory, load32(memory, exe::g_World), players[player]))) {
     throw std::runtime_error("there is no such player, or nobody to part from");
   }
   const std::uint32_t found = find_station(frame, controller, station);
@@ -71,7 +69,7 @@ bool Worlds::journey_asked(GuestCall &call, Process &process) {
   const AddressSpace &memory = frame.process.memory();
   const std::vector<std::uint32_t> players = everyone(memory);
   const bool alone = players.size() < 2 && worlds_.empty() && guests_of(memory, load32(memory, exe::g_World)) == 0;
-  const bool alone_in_session = alone && talk_.is_guest(); // in a region of their own, others being elsewhere
+  const bool alone_in_session = alone && talk_.has_others(); // in a region of their own, others being elsewhere
   if (station == 0 || (!alone_in_session && (alone || (!apart_() && worlds_.empty())))) {
     return false;
   }
@@ -88,8 +86,9 @@ bool Worlds::journey_asked(GuestCall &call, Process &process) {
     if (region == region_in(frame, load32(memory, exe::g_World))) {
       return false;
     }
-    talk_.ask(
-        {.station = engine_name(memory, load32(memory, station + exe::UObject_name)).value_or(""), .region = region});
+    talk_.ask({.station = engine_name(memory, load32(memory, station + exe::UObject_name)).value_or(""),
+               .region = region,
+               .traveller = std::nullopt});
     return true;
   }
   asked_.push_back({.player = *traveller, .station = station, .region = region});
@@ -202,7 +201,7 @@ void Worlds::load_map(GuestCall &call, Process &process) {
   });
   const std::uint32_t keeps_name = named == worlds_.end() ? 0 : named->world;
   if (keeps_name != 0) {
-    rename(keeps_name, std::format("{}Beside{}", kLoaderMap, ++renamed_));
+    rename(keeps_name, std::format("{}{}", kLoaderBeside, ++renamed_));
   }
   make_current(memory, index);
   store32(memory, exe::g_FirstMap, find_name(memory, journey.region));
@@ -223,7 +222,7 @@ void Worlds::load_map(GuestCall &call, Process &process) {
   Held &held = worlds_[index];
   held.world = load32(memory, exe::g_World);
   if (keeps_name != 0) {
-    rename(held.world, std::format("{}Beside{}", kLoaderMap, ++renamed_));
+    rename(held.world, std::format("{}{}", kLoaderBeside, ++renamed_));
     rename(keeps_name, kLoaderMap);
   }
   sound_.rename({.from = kNoWorldYet, .to = held.world});
