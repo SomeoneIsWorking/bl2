@@ -20,6 +20,17 @@ Suspending a game in openSU is the same feature (2026-12-31). One owner in the p
 
 On the PC there is no hurry in the write, so the full state is shown to work there first, and made small and fast for the tablet afterwards.
 
+## Who owns what
+
+What other ports need too is made once (2026-12-31):
+
+- `shared/x86port`: guest memory and the processor's contexts, written and read, with the pages that changed since a mark. Written here, unless
+  xmen2 gets to it first; its interface is agreed with xmen2 before.
+- `shared/win32-guest`: guest threads, handles, files and the other kernel objects, and the table of its address space. xmen2 has a Windows layer
+  of its own; whether the description of such objects can be shared is asked there.
+- `shared/game-suspend`, new, made by opensu's session: the file, compression, versions, Android's leave and the link to openSU.
+- This port: its pictures, sounds, physics and overrides. Direct3D objects are shared with xmen2 if they take the same shape.
+
 ## Why it can be tried
 
 The port runs the original program: its memory, the registers of its threads and every system call pass through win32-guest. So the state can be kept
