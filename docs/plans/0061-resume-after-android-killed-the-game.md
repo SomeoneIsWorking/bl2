@@ -1,7 +1,7 @@
 ---
 id: 0061
 title: The game suspends and resumes where it was
-status: planned
+status: in-progress
 created: 2026-12-31
 ---
 
@@ -38,12 +38,43 @@ the way an emulator keeps one, stopped at a point where no thread is in the midd
 as what is needed to make it again.
 
 The guest has up to 4 GB of addresses, and one region takes about 2 GB of them. That is not what has to be written, and how much it is has
-not been measured. Left out are pages never touched, those that are the same as in the program's or the game's own files, and perhaps those unchanged
+measured below. Left out are pages never touched, those that are the same as in the program's or the game's own files, and perhaps those unchanged
 since the region was loaded, if they can be made again; the rest is compressed.
 
 On a tablet, Android gives no notice of the kill, so what is small is on disk before the call that reports the leave returns, and the rest is finished right
 after, under a short foreground service. A new file, renamed over the old one, never among the player's saves; it names the build that wrote it,
 and quitting from the game's menu removes it. It is of no use after it was resumed from, and goes then.
+
+## Measured
+
+2026-12-31, on the PC, in one region:
+
+| what | size |
+|---|---|
+| Mapped by the guest | 1415 MB |
+| Ever touched | 1361 to 1414 MB |
+| Of it all zero | 190 to 218 MB |
+| To keep | 1171 to 1196 MB |
+| Compressed with zstd at level 1 | 557 to 577 MB, 2.6 to 2.9 s on one thread |
+| Compressed with LZ4 | 684 to 706 MB, 1.5 to 1.6 s |
+| Changed after 20 s of play in the region | 40 MB, 18 MB compressed |
+| Changed after 100 s | 43 MB, 28 MB compressed |
+
+So for a tablet, a full image written once after a region has loaded and only what changed since at each leave is the way to try.
+
+The point to stop at: every guest thread rests where no host function is below it. Five stops in play took 0.02 to 4.4 ms, 45 stops during a
+region's load 25 microseconds to 110 ms, and none was refused.
+
+## Where it stands
+
+Paused 2026-12-31. The code is on the branch `suspend` here and in win32-guest, and its last changes are not built. Next: build it, then save in
+a region, end the game and start it with `BL2_RESUME=1`; after that openSU's `tools.port_check --suspend`.
+
+- Saving works in play: 1591 MB written as a file of 713 MB in 11.3 s, and the game plays on afterwards.
+- Going on from it has not worked yet. The first try was refused, since a library the game loads late was put at another address than before; the
+  change for that is written and not tried.
+- openSU's `suspend` and `resume` are written (`src/suspend/opensu_link.*`) and neither built nor tried. A state is only taken by the very build that
+  wrote it, since the game's memory holds addresses which that build gave out.
 
 ## What lies outside the guest's memory
 
