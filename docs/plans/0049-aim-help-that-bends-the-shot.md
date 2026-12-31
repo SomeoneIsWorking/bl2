@@ -29,3 +29,6 @@ since it fires as soon as the crosshair touches an enemy, before the enemy is in
   already on the enemy is left as it is, so a head shot stays the player's own.
 - First counts, 2026-12-26 on a PC, shots fired as the crosshair turned red: 7 of 17 hit without it, 11 of 17 with it. Too few to settle
   the reach.
+- Until 2026-12-31 the check for cover always answered that something was in the way, so no shot was bent, and the counts above say nothing:
+  the engine leaves out a function that script code calls by a number, and `run_script` now sees to that. Since then a shot beside an
+  enemy goes to its body, and one with a wall between stays. The reach is still to be settled by counting.

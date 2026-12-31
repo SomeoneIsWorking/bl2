@@ -38,7 +38,12 @@ void run_script(win32guest::process::Process &process,
     static_cast<void>(memory.read(parameters, bytes) && memory.write(used, bytes));
   }
   const std::array<std::uint32_t, 3> arguments = {function, used, 0};
+  // The engine runs nothing that script code calls by a number.
+  const std::uint32_t numbered = function + exe::UFunction_nativeIndex; // and another field's half
+  const std::uint32_t number = win32guest::services::load32(memory, numbered);
+  win32guest::services::store32(memory, numbered, number & ~0xFFFFU);
   static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_RunFunction, object, arguments));
+  win32guest::services::store32(memory, numbered, number);
   if (used != parameters) {
     static_cast<void>(memory.read(used, bytes) && memory.write(parameters, bytes));
   }
