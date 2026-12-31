@@ -1,6 +1,7 @@
 #pragma once
 
 #include "title/every_frame.hpp"
+#include "title/loading_half.hpp"
 #include "title/region_sound.hpp"
 
 #include "win32guest/process/guest_overrides.hpp"
@@ -98,6 +99,8 @@ private:
   void run_in_each(GuestCall &call, Process &process, std::uint32_t function, std::vector<std::uint32_t> arguments);
   // The picture: every region with its players' parts of it.
   void draw_each(GuestCall &call, Process &process);
+  // The parts of it whose players are on their way.
+  void draw_loading(const Frame &frame, std::uint32_t canvas);
   // Everyone who plays at this machine, whomever the engine's list holds at the moment.
   [[nodiscard]] std::vector<std::uint32_t> everyone(const AddressSpace &memory) const;
   // Does `work` while the engine's list of players holds only these.
@@ -126,16 +129,17 @@ private:
   std::vector<std::uint32_t> players_;                        // all of them, while the engine's list is shortened
   std::unordered_map<std::uint32_t, std::uint32_t> world_of_; // by LocalPlayer
   std::vector<Journey> asked_;
-  std::optional<Journey> journey_; // the engine is asked to load its map
-  std::vector<Journey> arrivals_;  // the player waits for a body, to be taken to the station
-  std::uint32_t arriving_ = 0;     // a world
-  std::uint32_t renamed_ = 0;      // how many loader maps were given another name
-  bool nested_ = false;            // the engine's own function is running for one world
-  bool keeps_picture_ = false;     // another region's part of the picture is there already
-  bool more_to_draw_ = false;      // and one is still to come
-  bool movies_ = false;            // the HUDs and menus are kept up to date
-  bool passes_ = false;            // the function overridden is about to be run for its movie
-  bool goes_ = false;              // a region is being freed
+  std::optional<Journey> journey_;    // the engine is asked to load its map
+  std::vector<Journey> arrivals_;     // the player waits for a body, to be taken to the station
+  std::vector<Traveller> travelling_; // until they have a body in the other region
+  std::uint32_t arriving_ = 0;        // a world
+  std::uint32_t renamed_ = 0;         // how many loader maps were given another name
+  bool nested_ = false;               // the engine's own function is running for one world
+  bool keeps_picture_ = false;        // another region's part of the picture is there already
+  bool more_to_draw_ = false;         // and one is still to come
+  bool movies_ = false;               // the HUDs and menus are kept up to date
+  bool passes_ = false;               // the function overridden is about to be run for its movie
+  bool goes_ = false;                 // a region is being freed
 };
 
 } // namespace bl2::title

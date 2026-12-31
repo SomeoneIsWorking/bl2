@@ -27,7 +27,7 @@ does it, or each player goes where they like. Nothing is asked when somebody set
 On a network each copy holds the regions of its own players, and whoever travels joins the player who has that region open, or opens it when
 nobody has. When they leave and others stay, their copy keeps that world running.
 
-How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`):
+How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`, `loading_half.*`):
 
 - Every journey goes through one function of the game, `TravelToStation`, which knows who asked. That player's character is saved and set to
   start at the station; then their region is loaded beside the others, or they join whoever is there already.
@@ -84,14 +84,14 @@ How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `
 - Roland's introduction plays for the player who meets him, a key of theirs skips it, and the other walks on throughout.
 - One music plays, that of the first player's region, across the seven journeys.
 - A region's Catch-A-Ride has cars of that region only. A driver travels alone and the car stays, three times there and back.
-- What a leaving player carries is not dropped where they stood.
+- What a leaving player carries is not dropped where they stood, and the one who stays is not told that they gave up.
+- The half of a player on the way says where they go and that it loads, in the game's own words and font.
 
 ## Next
 
-1. A half of the screen has a picture of its own while its region loads, not black.
-2. What one does for a mission while apart, for the other player who has the same one.
-3. The network.
-4. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
+1. What one does for a mission while apart, for the other player who has the same one.
+2. The network.
+3. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
 at 2.3 GB for each copy. It is set aside.

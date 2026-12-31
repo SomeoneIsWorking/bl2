@@ -370,6 +370,21 @@ std::vector<GuestOverride> Worlds::overrides() {
         call.transfer();
       },
       0));
+  all.push_back(entry(
+      exe::GameViewportClient_Draw_afterBars,
+      "GameViewportClient_Draw_afterBars",
+      [this](GuestCall &call, Process &process) {
+        X86pCpu &cpu = call.cpu();
+        if (!more_to_draw_) {
+          draw_loading({.process = process, .thread_id = call.thread_id()},
+                       load32(process.memory(), cpu.reg[kX86pEbp] - 0x148));
+        }
+        cpu.reg[kX86pEsp] -= 4; // the instruction this stands in for, which hands over a zero
+        store32(process.memory(), cpu.reg[kX86pEsp], 0);
+        cpu.eip = exe::GameViewportClient_Draw_afterBars + 2;
+        call.transfer();
+      },
+      0));
   // The engine has just looked up the script that lays out the players' parts of the picture.
   all.push_back(entry(
       exe::GameEngine_Tick_layoutFound,
@@ -695,6 +710,12 @@ void Worlds::draw_each(GuestCall &call, Process &process) {
   call.ret(0);
 }
 
+void Worlds::draw_loading(const Frame &frame, std::uint32_t canvas) {
+  for (const Traveller &traveller : travelling_) {
+    draw_loading_half(frame, traveller, canvas);
+  }
+}
+
 bool Worlds::arrives(const Frame &frame, std::uint32_t world) const {
   // The level of the map the world was given last, none until then.
   return value_of(frame.process.memory(),
@@ -730,6 +751,12 @@ void Worlds::set_countdown(const Frame &frame) {
 void Worlds::before_frame(const Frame &frame) {
   const AddressSpace &memory = frame.process.memory();
   set_countdown(frame);
+  std::erase_if(travelling_, [&](const Traveller &traveller) {
+    const std::uint32_t controller = load32(memory, traveller.player + exe::LocalPlayer_actor);
+    return std::ranges::count(read_players(memory), traveller.player) == 0 ||
+           (controller != 0 && value_of(memory, controller, "Pawn") != 0 &&
+            (arriving_ == 0 || arriving_ != world_of(memory, traveller.player)));
+  });
   if (arriving_ != 0) {
     if (arrives(frame, arriving_)) {
       make_current(frame.process.memory(), index_of(arriving_)); // the engine puts the map into this one
@@ -892,6 +919,7 @@ void Worlds::load_map(GuestCall &call, Process &process) {
   in_world(memory, index_of(world_of(memory, journey.player)), [&] {
     take_out(frame, journey.player);
   });
+  travelling_.push_back({.player = journey.player, .station = journey.station});
   tell_sound(frame); // the engine silences what it takes for the only world as it loads the next
   const std::size_t index = worlds_.size();
   worlds_.push_back({});
@@ -962,6 +990,10 @@ void Worlds::take_out(const Frame &frame, std::uint32_t player) {
           frame.process, frame.thread_id, carried, "DiscardInventory", block.put(std::array<std::uint32_t, 1>{1}));
     }
     destroy(pawn);
+  }
+  // Nobody is told that they gave up: they are still in the game.
+  if (const std::uint32_t entry = value_of(memory, controller, "PlayerReplicationInfo"); entry != 0) {
+    set_flag(memory, entry, flag_of(memory, entry, "bIsInactive"), true);
   }
   destroy(controller);
   store32(memory, player + exe::LocalPlayer_actor, 0);
@@ -1041,6 +1073,7 @@ void Worlds::join(const Frame &frame, const Journey &journey, std::size_t target
   in_world(memory, left, [&] {
     take_out(frame, journey.player);
   });
+  travelling_.push_back({.player = journey.player, .station = journey.station});
   world_of_[journey.player] = there;
   if (players_of(read_players(memory), worlds_[left].world).empty()) {
     take_down(frame, left);

@@ -39,7 +39,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `src/title/player_tick.*` | what the port does before each tick of the first player, on the game's thread | `title::before_player_tick` |
 | `src/title/split_screen.*` | the console versions' mode for two players, switched on, and the Steam service's answers for the second, and their menus' prompts (plan 0029); its layout option is in `option_rows` | `title::allow_split_screen`, `split_screen_overrides` |
 | `src/title/player_seats.*`, `device_rows.hpp` | which device plays for whom, over Lucent's `player_devices`: the question on Start, the controller page's rows, gamepads put in win32-guest's slots, keyboard and mouse handed to the second player (plan 0051) | `title::player_seats`, `title::DeviceRows` |
-| `src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*` | co-op players in different regions: a world for each, run and drawn in turn, who hears which, both halves kept, and the travel stations (plan 0053) | `title::Worlds` |
+| `src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`, `loading_half.*` | co-op players in different regions: a world for each, run and drawn in turn, who hears which, both halves kept, what a loading half says, and the travel stations (plan 0053) | `title::Worlds` |
 | `src/title/game_commands.*` | what a tool has the game do on its own thread, a script function of a menu or a player, a console line, a device given to a player, and the state it reports | `title::GameCommands` |
 | `src/title/every_frame.*` | what the port does before each frame, in menus and while paused too | `title::before_every_frame` |
 | `src/title/question.*` | a question to the players in the game's own dialog box | `title::Question` |
