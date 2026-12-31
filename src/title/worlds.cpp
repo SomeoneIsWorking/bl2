@@ -142,6 +142,33 @@ std::vector<GuestOverride> Worlds::overrides() {
         continue_past_frame_setup(call, process, exe::WillowGameEngine_eventPauseForLevelLoad);
       },
       2));
+  // The pictures of the items in a menu are asked of the region its player is in.
+  all.push_back(entry(
+      exe::Viewport_Draw_itemPictures,
+      "Viewport_Draw_itemPictures",
+      [this](GuestCall &call, Process &process) {
+        const auto draw = [&] { // the call this stands in place of
+          static_cast<void>(process.threads()
+                                .running(call.thread_id())
+                                .call_member(exe::Globals_DrawItemPictures, 0, std::array<std::uint32_t, 0>{}));
+        };
+        if (nested_ || worlds_.empty()) { // a region that is being loaded has the loading screen drawn
+          draw();
+        } else {
+          const std::size_t before = current_;
+          const std::vector<std::uint32_t> players = read_players(process.memory());
+          for (std::size_t i = 0; i < worlds_.size(); ++i) {
+            if (!players_of(players, worlds_[i].world).empty()) {
+              make_current(process.memory(), i);
+              draw();
+            }
+          }
+          make_current(process.memory(), before);
+        }
+        call.cpu().eip = exe::Viewport_Draw_itemPictures + 5;
+        call.transfer();
+      },
+      0));
   // The HUDs and menus of both players are drawn in one go, over the last region's part.
   all.push_back(entry(
       exe::GFxEngine_DrawMovies,

@@ -143,6 +143,9 @@ In pieces that each work:
 - Found on the way: whoever joined a region opened beside another was told to load a map by the name it has only on that machine, which
   ended their game, and then was refused over files of regions they do not go to.
 - With the inventory open while apart, time goes on in every region.
+- Found on the way: the inventory of a player whose copy holds two regions had empty squares in place of the items. Every region
+  has a list of item pictures of its own, and only the first region's was drawn. All are now, checked with the inventory open.
+  In split screen it is not yet looked at.
 
 2026-12-31, split screen on the Ally:
 
