@@ -35,6 +35,7 @@ hashing) may be used by any layer; nothing below `app` reads the environment.
 | `src/title/physics_row.*` | the video page's PhysX row, usable wherever the port's physics runs (issue 0052) | `title::physics_row_override` |
 | `src/title/screen_shape.*` | the menus' and panels' narrow layout on screens the wide one does not fit | `title::narrow_layout_override` |
 | `src/title/aim_help.*` | aim help: a shot at the enemy by the crosshair leaves towards its body, the view stays (plan 0049) | `title::AimHelp` |
+| `src/title/pickups_by_themselves.*` | ammo, health and money in opened boxes come to a player near them (plan 0059) | `title::pickups_by_themselves` |
 | `src/title/fire_key.*` | the key that fires while a keyboard is used with a touch screen (plan 0050) | `title::fire_key` |
 | `src/title/player_tick.*` | what the port does before each tick of the first player, on the game's thread | `title::before_player_tick` |
 | `src/title/split_screen.*` | the console versions' mode for two players, switched on, and the Steam service's answers for the second, and their menus' prompts (plan 0029); its layout option is in `option_rows` | `title::allow_split_screen`, `split_screen_overrides` |

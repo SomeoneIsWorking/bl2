@@ -34,6 +34,7 @@
 #include "title/option_rows.hpp"
 #include "title/outline_strength.hpp"
 #include "title/physics_row.hpp"
+#include "title/pickups_by_themselves.hpp"
 #include "title/play_state.hpp"
 #include "title/player_seats.hpp"
 #include "title/player_tick.hpp"
@@ -298,6 +299,9 @@ int run(std::span<char *const> arguments) {
     frame_actions.push_back([&worlds](const bl2::title::Frame &frame) {
       worlds.before_frame(frame);
     });
+    frame_actions.push_back(bl2::title::pickups_by_themselves(worlds, [&settings, by_touch = config.touch_controls] {
+      return bl2::config::pickups_by_themselves_on(settings.choices(), by_touch);
+    }));
     bl2::title::GameCommands commands(devices, worlds);
     if (config.control_port) {
       frame_actions.push_back([&commands](const bl2::title::Frame &frame) {

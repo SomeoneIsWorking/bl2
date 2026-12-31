@@ -232,6 +232,7 @@ set(bl2native_sources
   src/title/object_mark.cpp
   src/title/torn_cloth.cpp
   src/title/loading_half.cpp
+  src/title/pickups_by_themselves.cpp
   src/title/region_sound.cpp
   src/title/shared_halves.cpp
   src/title/shared_missions.cpp

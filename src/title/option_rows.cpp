@@ -40,6 +40,7 @@ constexpr std::uint32_t kOutlines = 902;
 constexpr std::uint32_t kTouchButtons = 903;
 constexpr std::uint32_t kAimHelp = 904;
 constexpr std::uint32_t kCoopTravel = 905;
+constexpr std::uint32_t kPickups = 906;
 constexpr std::uint32_t kDevices = 910; // and one for each more device
 // The game's rows that ours go above: WPS_AutoAim, after SENSITIVITY Y, the one after the content filter, and the field
 // of view.
@@ -148,6 +149,20 @@ constexpr Spinner kAimHelpSpinner{
         [](config::PlayerChoices &choices, int value) {
           choices.aim_help = value != 0 ? config::kAimHelpOn : config::kAimHelpOff;
         }};
+constexpr Spinner kPickupsSpinner{
+    .row = kPickups,
+    .caption = "AUTOMATIC PICKUP",
+    .description = "Ammo, health and money in an opened box are picked up on walking by, as they are off the ground. "
+                   "What there is no room for stays, and so does everything else.",
+    .values = kOffOn,
+    .value =
+        [](const config::PlayerChoices &choices, bool touch) {
+          return config::pickups_by_themselves_on(choices, touch) ? 1 : 0;
+        },
+    .choose =
+        [](config::PlayerChoices &choices, int value) {
+          choices.pickups_by_themselves = value != 0 ? config::kPickupsOn : config::kPickupsOff;
+        }};
 constexpr std::array<std::string_view, 2> kTravelValues{"Together", "Each their own way"};
 constexpr Spinner kCoopTravelSpinner{
     .row = kCoopTravel,
@@ -163,7 +178,7 @@ constexpr Spinner kCoopTravelSpinner{
         [](config::PlayerChoices &choices, int value) {
           choices.travel_apart = value != 0;
         }};
-constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner, kAimHelpSpinner, kCoopTravelSpinner};
+constexpr std::array kSpinners{kClaptrapSpinner, kTouchSpinner, kAimHelpSpinner, kPickupsSpinner, kCoopTravelSpinner};
 
 // The devices' rows and what each is set to, in DeviceRows::User's order.
 constexpr std::uint32_t kMostDevices = 5; // the keyboard and four gamepads
@@ -223,6 +238,7 @@ public:
           add_spinner(process, call.thread_id(), {.page = page, .list = list}, kTouchSpinner);
         }
         add_spinner(process, call.thread_id(), {.page = page, .list = list}, kAimHelpSpinner);
+        add_spinner(process, call.thread_id(), {.page = page, .list = list}, kPickupsSpinner);
         add_spinner(process, call.thread_id(), {.page = page, .list = list}, kCoopTravelSpinner);
         if (shown_.claptrap) {
           add_spinner(process, call.thread_id(), {.page = page, .list = list}, kClaptrapSpinner);

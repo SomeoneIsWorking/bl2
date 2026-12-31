@@ -16,6 +16,12 @@ inline constexpr int kAimHelpWithAutoFire = -1;
 inline constexpr int kAimHelpOff = 0;
 inline constexpr int kAimHelpOn = 1;
 
+// Whether ammo, health and money come out of opened boxes by themselves. Until the player chooses, by touch, where
+// aiming at each box for the button is the slow part of it.
+inline constexpr int kPickupsByTouch = -1;
+inline constexpr int kPickupsOff = 0;
+inline constexpr int kPickupsOn = 1;
+
 // The settings the port adds to the game's own menus.
 struct PlayerChoices {
   int picture_height = 0; // 720 for 720p and so on; 0 follows the display
@@ -25,6 +31,7 @@ struct PlayerChoices {
   int outlines = kOutlinesAsInTheGame; // the ink outlines' strength, 0 for none
   int touch_buttons = kSimpleTouch;
   int aim_help = kAimHelpWithAutoFire;
+  int pickups_by_themselves = kPickupsByTouch;
   bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
   bool split_side_by_side = true;     // two players' views; a screen that is not wide has them one above the other
   bool travel_apart = true;           // two players may be in different regions
@@ -36,6 +43,10 @@ struct PlayerChoices {
 constexpr bool aim_help_on(const PlayerChoices &choices, bool touch) {
   return choices.aim_help == kAimHelpWithAutoFire ? touch && choices.touch_buttons != kAllButtons
                                                   : choices.aim_help == kAimHelpOn;
+}
+
+constexpr bool pickups_by_themselves_on(const PlayerChoices &choices, bool touch) {
+  return choices.pickups_by_themselves == kPickupsByTouch ? touch : choices.pickups_by_themselves == kPickupsOn;
 }
 
 // The player's choices and the JSON file that keeps them.
