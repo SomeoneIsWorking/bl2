@@ -1,15 +1,24 @@
 ---
 id: 0061
-title: A game Android killed resumes where it was
+title: The game suspends and resumes where it was
 status: planned
 created: 2026-12-31
 ---
 
-# 0061 — A game Android killed resumes where it was
+# 0061 — The game suspends and resumes where it was
 
 Asked for 2026-12-31, for every port on phones and tablets: when Android has ended the game in the background, opening it again goes on where the
 player left it, as if it had only been away. The aim is the exact moment: the same enemies, shots, loot and scene. The rule is in the re-harness
 `android` skill.
+
+Suspending a game in openSU is the same feature (2026-12-31). One owner in the port writes the state and reads it, and two things use it:
+
+- Android's leave, which writes it each time, in case the game is ended.
+- openSU's `suspend` and `resume` (opensu `sdk/port/README.md`, item 8): `suspend` writes it into the port's own folder and the game is closed
+  afterwards; `resume` comes in the first `poll()` of the next start. A suspended game then takes no memory and outlives a restart of the machine.
+  The port has no link to openSU yet, so that comes with it.
+
+On the PC there is no hurry in the write, so the full state is shown to work there first, and made small and fast for the tablet afterwards.
 
 ## Why it can be tried
 
@@ -21,9 +30,9 @@ The guest has up to 4 GB of addresses, and one region takes about 2 GB of them. 
 not been measured. Left out are pages never touched, those that are the same as in the program's or the game's own files, and perhaps those unchanged
 since the region was loaded, if they can be made again; the rest is compressed.
 
-Android gives no notice of the kill, so what is small is on disk before the call that reports the leave returns, and the rest is finished right
+On a tablet, Android gives no notice of the kill, so what is small is on disk before the call that reports the leave returns, and the rest is finished right
 after, under a short foreground service. A new file, renamed over the old one, never among the player's saves; it names the build that wrote it,
-and quitting from the game's menu removes it.
+and quitting from the game's menu removes it. It is of no use after it was resumed from, and goes then.
 
 ## What lies outside the guest's memory
 
@@ -50,8 +59,11 @@ The network part of [0053](0053-two-players-in-different-regions.md) comes first
 1. Measure on the PC, in a level: memory really in use, how much of it changed since the region loaded, how much is content of the game's
    files, and what is left after fast compression, with the time it takes.
 2. Go through the table: which objects are alive in a level, and what each needs.
-3. Try it on the PC: save, end, start, load. First without a picture and sound that are right, then with them.
-4. On a device: leave with Home, `adb shell am kill` the app, open it from the launcher. Several times, with a picture after each. In the same
+3. Try it on the PC: save, end, start, load, with everything written as it is, however large. First without a picture and sound that are right,
+   then with them.
+4. openSU's `suspend` and `resume` on it, checked with its `tools.port_check --suspend` and from openSU itself.
+5. Make it small and fast enough for a tablet's leave.
+6. On a device: leave with Home, `adb shell am kill` the app, open it from the launcher. Several times, with a picture after each. In the same
    check, sound stops at once on leaving, with what is already in the device's buffer, and comes back on return.
 
 ## Only if the try fails
