@@ -29,6 +29,8 @@ std::uint32_t world_info(win32guest::process::Process &process, std::uint32_t th
 std::string region_in(const Frame &frame, std::uint32_t world);
 // How many machines have joined a world of this copy.
 std::uint32_t guests_of(const win32guest::memory::AddressSpace &memory, std::uint32_t world);
+// Whether another copy of the game holds the world, and this one has a likeness of it.
+bool is_elsewhere(const win32guest::memory::AddressSpace &memory, std::uint32_t world);
 // Whether a package is a level that is not one of this world's, or is stored in one.
 bool level_of_another(win32guest::process::Process &process,
                       std::uint32_t thread_id,

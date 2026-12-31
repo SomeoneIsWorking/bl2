@@ -233,6 +233,20 @@ void SessionTalk::tell(const std::vector<session::Region> &holds) {
   }
 }
 
+void SessionTalk::tell(const session::Step &step) {
+  if (is_guest()) {
+    links_->send(host_.member, step);
+    return;
+  }
+  for (const auto &[member, address] : at_) {
+    links_->send(member, step);
+  }
+}
+
+std::vector<session::Step> SessionTalk::steps() {
+  return std::exchange(steps_, {});
+}
+
 void SessionTalk::ask(session::Ask ask) {
   if (is_guest()) {
     links_->send(host_.member, ask);
@@ -291,6 +305,15 @@ std::vector<SessionTalk::Directions> SessionTalk::hear() {
         go->region.address = host_.address;
       }
       goes.push_back({.go = std::move(*go), .to_first = to_first});
+    } else if (auto *step = std::get_if<session::Step>(&message)) {
+      if (!is_guest()) { // guests talk to the first copy only
+        for (const auto &[member, address] : at_) {
+          if (member != heard.member) {
+            links_->send(member, message);
+          }
+        }
+      }
+      steps_.push_back(std::move(*step));
     } else if (is_guest()) {
       lucent::warn("session", "the host said something only a guest says");
     } else if (auto *ask = std::get_if<session::Ask>(&message)) {

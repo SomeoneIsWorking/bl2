@@ -1,10 +1,12 @@
 #pragma once
 
+#include "session/messages.hpp"
 #include "title/every_frame.hpp"
 
 #include "win32guest/process/guest_overrides.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace bl2::title {
@@ -28,6 +30,11 @@ public:
   std::vector<Step> take();
   // Counts it in the region whose turn it is, too.
   void count(const Frame &frame, const Step &step);
+
+  // The same between copies of the game, whose objects lie elsewhere in memory.
+  static std::optional<session::Step> for_others(const Frame &frame, const Step &step);
+  // Nothing when it is about a mission this copy has not loaded.
+  static std::optional<Step> from_another(const Frame &frame, const session::Step &step);
 
 private:
   std::vector<Step> steps_;

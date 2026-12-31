@@ -85,6 +85,11 @@ std::uint32_t guests_of(const AddressSpace &memory, std::uint32_t world) {
   return network == 0 ? 0 : static_cast<std::uint32_t>(read_array(memory, network + exe::NetDriver_guests).size());
 }
 
+bool is_elsewhere(const AddressSpace &memory, std::uint32_t world) {
+  const std::uint32_t network = load32(memory, world + exe::World_netDriver);
+  return network != 0 && load32(memory, network + exe::NetDriver_host) != 0;
+}
+
 bool level_of_another(win32guest::process::Process &process,
                       std::uint32_t thread_id,
                       std::uint32_t package,

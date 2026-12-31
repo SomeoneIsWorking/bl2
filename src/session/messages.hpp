@@ -39,7 +39,15 @@ struct Holds {
   std::vector<Region> regions;
 };
 
-using Message = std::variant<Ask, Go, Holds>;
+// Something counted for a mission in a region the copy that says so holds.
+struct Step {
+  enum class What : std::uint8_t { Updated, Decremented, Completed };
+  What what = What::Updated;
+  std::string about;       // a mission, or an objective of one, by its whole path in the game's packages
+  std::uint32_t parts = 0; // of an objective made of several, a bit for each
+};
+
+using Message = std::variant<Ask, Go, Holds, Step>;
 
 std::string write_message(const Message &message);
 // Nothing when it is not one of these, or a name in it could not be one of the game's.

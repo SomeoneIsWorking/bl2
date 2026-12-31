@@ -49,11 +49,6 @@ std::uint16_t free_port() {
   return 0;
 }
 
-bool is_elsewhere(const AddressSpace &memory, std::uint32_t world) {
-  const std::uint32_t network = load32(memory, world + exe::World_netDriver);
-  return network != 0 && load32(memory, network + exe::NetDriver_host) != 0;
-}
-
 // What another copy calls a station; 0 when the game has none of that name.
 std::uint32_t station_named(const Frame &frame, std::uint32_t controller, std::string_view name) {
   try {

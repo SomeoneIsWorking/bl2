@@ -77,6 +77,11 @@ public:
     bool here = false; // to a region of this copy
   };
   std::vector<Answered> answer(const std::vector<session::Region> &own);
+  // Tells every other copy what was counted for a mission here, and what was counted elsewhere since this was asked
+  // last.
+  void tell(const session::Step &step);
+  std::vector<session::Step> steps();
+
   // Where this copy's player was told to go, with the address of whoever holds it filled in.
   std::vector<Directions> hear();
 
@@ -111,7 +116,8 @@ private:
   std::vector<Holder> held_;                                 // by the others
   std::vector<Asked> asks_;
   std::optional<std::vector<session::Region>> told_;
-  std::vector<session::Go> own_goes_;          // the first copy's answers to itself
+  std::vector<session::Go> own_goes_; // the first copy's answers to itself
+  std::vector<session::Step> steps_;
   std::uint32_t number_ = session::kFirstCopy; // of this copy
   std::string joins_with_;                     // what it puts into the next address, one of the same session
   bool passes_ = false;                        // the function overridden is about to be run

@@ -147,6 +147,9 @@ In pieces that each work:
   has a list of item pictures of its own, and only the first region's was drawn. All are now, checked with the inventory open.
   In split screen it is not yet looked at.
 
+- An objective done in the host's region counted in the guest's, on the other copy, and one from the guest's copy reached the host's. The copies name
+  it by its path in the game's packages; whoever holds a region counts for it, so with both players in one region it counts once.
+
 2026-12-31, one copy on the PC and one on the Ally, over the home network:
 
 - The same eight journeys, a guest's return in about 20 seconds with its loading.
@@ -166,7 +169,8 @@ In pieces that each work:
 ## Next
 
 1. The network, what is left of piece 3: joining a region of another copy beside one of one's own that somebody is still in. Until then
-   that region is opened a second time, which takes three copies, or two players at one of them. Then pieces 4 and 5.
+   that region is opened a second time, which takes three copies, or two players at one of them. Then what is left of piece 4: when the
+   first copy leaves, the next one going on with the list, which also takes three.
    Not yet tried: the option in the address against an unmodified copy. While the first copy's player is in another's region, nobody new
    can join the session.
 2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).

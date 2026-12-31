@@ -705,9 +705,6 @@ void Worlds::before_frame(const Frame &frame) {
            (controller != 0 && value_of(memory, controller, "Pawn") != 0 &&
             (arriving_ == 0 || arriving_ != world_of(memory, traveller.player)));
   });
-  if (worlds_.empty()) {
-    static_cast<void>(missions_.take()); // they count for everyone as it is
-  }
   if (arriving_ != 0) {
     if (arrives(frame, arriving_)) {
       make_current(frame.process.memory(), index_of(arriving_)); // the engine puts the map into this one
@@ -745,11 +742,29 @@ void Worlds::before_frame(const Frame &frame) {
 }
 
 void Worlds::share_missions(const Frame &frame) {
-  for (const SharedMissions::Step &step : missions_.take()) {
+  AddressSpace &memory = frame.process.memory();
+  const std::uint32_t only = worlds_.empty() ? load32(memory, exe::g_World) : 0;
+  // A guest's trackers are a likeness of those of whoever holds the region, who counts.
+  const bool counts = only == 0 || !is_elsewhere(memory, only);
+  const auto count = [&](const SharedMissions::Step &step) {
+    if (only != 0 && counts) {
+      missions_.count(frame, step);
+    }
     for (std::size_t i = 0; i < worlds_.size(); ++i) {
-      in_world(frame.process.memory(), i, [&] {
+      in_world(memory, i, [&] {
         missions_.count(frame, step);
       });
+    }
+  };
+  for (const SharedMissions::Step &step : missions_.take()) {
+    count(step);
+    if (const auto told = counts && talk_.has_others() ? SharedMissions::for_others(frame, step) : std::nullopt) {
+      talk_.tell(*told);
+    }
+  }
+  for (const session::Step &told : talk_.steps()) {
+    if (const auto step = SharedMissions::from_another(frame, told)) {
+      count(*step);
     }
   }
 }

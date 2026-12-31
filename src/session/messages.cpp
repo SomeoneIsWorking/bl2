@@ -4,6 +4,7 @@
 #include <lucent/text.h>
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <limits>
 
@@ -13,18 +14,25 @@ namespace {
 using lucent::json::Value;
 using lucent::text::json_quote;
 
-constexpr std::size_t kLongestName = 64;
 constexpr std::size_t kMostRegions = 8;
+constexpr std::array<std::string_view, 3> kSteps{"updated", "decremented", "completed"};
 
-// Names of stations and maps are looked up among the game's own; nothing else is let in.
-std::optional<std::string> name_in(const Value &from, std::string_view key) {
+// Names are looked up among the game's own; nothing else is let in.
+struct Letters {
+  std::string_view others; // than those of the alphabet and digits
+  std::size_t most = 0;
+};
+constexpr Letters kName{.others = "_", .most = 64}; // of a station or a map
+constexpr Letters kPath{.others = "_-.:", .most = 256};
+
+std::optional<std::string> name_in(const Value &from, std::string_view key, const Letters &letters = kName) {
   const Value *value = from.find(key);
   const std::string *text = value == nullptr ? nullptr : value->string();
-  const auto fits = [](char letter) {
+  const auto fits = [&](char letter) {
     return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9') ||
-           letter == '_';
+           letters.others.find(letter) != std::string_view::npos;
   };
-  if (text == nullptr || text->empty() || text->size() > kLongestName || !std::ranges::all_of(*text, fits)) {
+  if (text == nullptr || text->empty() || text->size() > letters.most || !std::ranges::all_of(*text, fits)) {
     return std::nullopt;
   }
   return *text;
@@ -75,6 +83,13 @@ std::string write(const Holds &holds) {
   return std::format(R"({{"kind":"holds","regions":[{}]}})", regions);
 }
 
+std::string write(const Step &step) {
+  return std::format(R"({{"kind":"step","what":"{}","about":{},"parts":{}}})",
+                     kSteps.at(static_cast<std::size_t>(step.what)),
+                     json_quote(step.about),
+                     step.parts);
+}
+
 } // namespace
 
 std::string write_message(const Message &message) {
@@ -117,6 +132,13 @@ std::optional<Message> read_message(std::string_view text) {
         holds.regions.push_back(std::move(*region));
       }
       return holds;
+    }
+  } else if (kind == "step") {
+    const auto what = std::ranges::find(kSteps, name_in(*parsed, "what").value_or(""));
+    auto about = name_in(*parsed, "about", kPath);
+    const auto parts = number_in<std::uint32_t>(*parsed, "parts");
+    if (what != kSteps.end() && about && parts) {
+      return Step{.what = static_cast<Step::What>(what - kSteps.begin()), .about = std::move(*about), .parts = *parts};
     }
   }
   return std::nullopt;
