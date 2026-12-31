@@ -24,9 +24,6 @@ One copy of the game holds every region somebody is in (decided 2026-12-30, in p
 Whether players may part is a setting of the session, chosen as it starts (decided 2026-12-30): travel together, as the original game
 does it, or each player goes where they like. Nothing is asked when somebody sets off.
 
-On a network each copy holds the regions of its own players, and whoever travels joins the player who has that region open, or opens it when
-nobody has. When they leave and others stay, their copy keeps that world running.
-
 How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`, `loading_half.*`,
 `shared_missions.*`):
 
@@ -44,6 +41,41 @@ How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `
 - Both players keep their half of the picture while one of them loads or watches a scene.
 - The setting is TRAVEL IN CO-OP on the gameplay page: Together, or Each their own way (the default). It counts from the next journey on.
 - The way back to the main menu ends every other region first, with its players' characters saved.
+
+## Over a network
+
+A copy of the game holds the regions its own players opened, for as long as anybody is in them, whoever that is. What the copies have to agree
+on, and nothing more:
+
+1. **Who belongs to the session.** Every copy knows the others by a number of its own and an address, and which players each has. A copy without
+   this part, or with another version of it, is met as the original is: everybody travels together.
+2. **The setting.** TRAVEL IN CO-OP is the first copy's, as it was when the session began, and holds for all.
+3. **Who holds which region.** One entry a region: the copy, the port it listens on, and whether it is still loading. A region is never held
+   twice. The first copy keeps the list, so two players who set out for the same new region at once get one answer: one opens it, the
+   other waits and joins. Every copy has the list, and the next one in number goes on with it when the first leaves the session.
+4. **A journey.** The traveller's copy asks for the region. The answer is where to join it, or that it is theirs to open. They let go of the old
+   region only then, and say when they have arrived or could not.
+5. **Mission steps.** An objective, by its mission's and its own name and not by an address in memory, and what it counts to. As within one copy,
+   it is told to regions elsewhere and counts where the mission is at that step. Two copies in one region tell each other nothing: the
+   game does that itself.
+6. **Leaving.** A copy that leaves the session, or is not heard from for some seconds, is taken off the list with its regions. Whoever was in one of
+   them loses it, as when a host leaves the original: the state is gone with the machine. Travelling never has that effect.
+
+Not to be agreed on: lines and music, since each machine plays only the regions its own players are in, each once; a pause, since a region with
+players of two machines goes on during a menu, as in the original; cars and enemies, which are the region's.
+
+The copies talk beside the game's own connection, over TCP on the local network, to the addresses the game itself is connected to and to no other.
+Messages are short, bounded and name things that have to exist in the receiver's game.
+
+Each region listens on a port of its own (the engine's 7777 and up), since a copy may hold two that others are in.
+
+In pieces that each work:
+
+1. The host goes elsewhere, and the region runs on in their copy for the guest who stays, with nobody of that machine in it.
+2. A guest goes elsewhere: the copies' talk (1 to 4), and a region opened on their own machine.
+3. Joining a region another copy holds, as a guest beside the regions one holds oneself.
+4. Mission steps (5), and leaving (6).
+5. The PC and the Ally over the real network.
 
 ## Found so far (read in the game's scripts, 2026-12-29)
 
@@ -93,7 +125,7 @@ How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `
 
 ## Next
 
-1. The network.
+1. The network, in the pieces above.
 2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
