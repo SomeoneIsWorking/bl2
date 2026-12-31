@@ -100,12 +100,15 @@ private:
   void asked(std::uint32_t member, session::Ask ask);
   // Whoever has joined with this address, asked for by its copy; what to do about them goes to `arrived`.
   Guest know(const Frame &frame, std::uint32_t connection, std::vector<Arrived> &arrived);
+  // The first copy's: takes up the talk with whoever joins with this address, or nothing.
+  std::optional<std::uint32_t> admit(const Frame &frame, std::uint32_t connection, const std::string &address);
 
   std::unique_ptr<session::Links> links_;
-  Host host_;                                           // of a guest
-  std::unordered_map<std::uint32_t, Guest> guests_;     // by their connection
-  std::unordered_map<std::uint32_t, std::uint32_t> at_; // the address of each member
-  std::vector<Holder> held_;                            // by the others
+  Host host_;                                                // of a guest
+  std::unordered_map<std::uint32_t, Guest> guests_;          // by their connection
+  std::unordered_map<std::uint32_t, std::uint32_t> joining_; // guests who still load: the world, by their connection
+  std::unordered_map<std::uint32_t, std::uint32_t> at_;      // the address of each member
+  std::vector<Holder> held_;                                 // by the others
   std::vector<Asked> asks_;
   std::optional<std::vector<session::Region>> told_;
   std::vector<session::Go> own_goes_;          // the first copy's answers to itself

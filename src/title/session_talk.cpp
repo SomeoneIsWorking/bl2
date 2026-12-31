@@ -143,23 +143,31 @@ SessionTalk::Guest SessionTalk::know(const Frame &frame, std::uint32_t connectio
     arrived.push_back({.member = arrival->copy, .station = arrival->station});
     return {.member = arrival->copy};
   }
+  const std::optional<std::uint32_t> member = admit(frame, connection, address);
+  if (member) {
+    lucent::info("session", "copy {} is here", *member);
+  }
+  return {.member = member};
+}
+
+std::optional<std::uint32_t>
+SessionTalk::admit(const Frame &frame, std::uint32_t connection, const std::string &address) {
   const auto invitation = session::Invitation::in(address);
   const auto from = invitation ? address_of(frame, connection) : std::nullopt;
   if (!from) {
-    return {}; // the original, or another version
+    return std::nullopt; // the original, or another version
   }
   if (links_ == nullptr) {
     std::string error;
     links_ = session::Links::first(error);
     if (links_ == nullptr) {
       lucent::error("session", "no talk with who joins: {}", error);
-      return {};
+      return std::nullopt;
     }
   }
   const std::uint32_t member = links_->admit(*from, *invitation);
-  lucent::info("session", "copy {} is here", member);
   at_[member] = *from;
-  return {.member = member};
+  return member;
 }
 
 std::vector<SessionTalk::Arrived> SessionTalk::look_at(const Frame &frame, std::uint32_t world) {
@@ -173,9 +181,17 @@ std::vector<SessionTalk::Arrived> SessionTalk::look_at(const Frame &frame, std::
   std::erase_if(guests_, [&](const auto &guest) {
     return guest.second.world == world && std::ranges::find(connections, guest.first) == connections.end();
   });
+  std::erase_if(joining_, [&](const auto &guest) {
+    return guest.second == world && std::ranges::find(connections, guest.first) == connections.end();
+  });
   for (const std::uint32_t connection : connections) {
     const std::uint32_t controller = load32(memory, connection + exe::NetConnection_actor);
     if (controller == 0) {
+      // The guest waits for an answer from the moment it sets out, and loading may take long.
+      if (!is_guest() && !joining_.contains(connection) &&
+          admit(frame, connection, text_at(memory, connection + exe::NetConnection_requestedUrl))) {
+        joining_[connection] = world;
+      }
       continue;
     }
     if (const auto known = guests_.find(connection); known != guests_.end() && known->second.controller == controller) {
@@ -242,9 +258,11 @@ void SessionTalk::forget(std::uint32_t member) {
   std::erase_if(asks_, [&](const Asked &asked) {
     return asked.member == member;
   });
-  std::erase_if(guests_, [&](const auto &guest) {
-    return guest.second.member == member;
-  });
+  for (auto &[connection, guest] : guests_) {
+    if (guest.member == member) { // their player may still be here, now as one of the original's
+      guest.member.reset();
+    }
+  }
   at_.erase(member);
 }
 

@@ -147,6 +147,16 @@ In pieces that each work:
   has a list of item pictures of its own, and only the first region's was drawn. All are now, checked with the inventory open.
   In split screen it is not yet looked at.
 
+2026-12-31, one copy on the PC and one on the Ally, over the home network:
+
+- The same eight journeys, a guest's return in about 20 seconds with its loading.
+- One copy ended outright while apart, and in another run the line cut: the other player plays on in their own region. After 15 seconds
+  the copies count each other as gone.
+- With 100 ms of delay and 3 % of what the PC sends lost, the journeys take as long as without. Where packets overtake each other
+  (a delay that varies by 20 ms) a guest's loading screen stays for two minutes: the engine throws late packets away.
+- Found on the way: a guest whose joining took longer than 15 seconds gave up its talk with the host for good, and could no longer
+  travel alone. The host answers before the guest loads now, and until its first word the guest waits a minute.
+
 2026-12-31, split screen on the Ally:
 
 - Whoever is alone in a region was taken for somebody who plays alone: help came as a box over both halves that stopped both. The journey that

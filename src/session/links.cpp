@@ -32,6 +32,8 @@ constexpr std::uint8_t kMessage = 1;
 constexpr std::size_t kLongestMessage = 4096;
 constexpr std::size_t kMostWaiting = 256;
 constexpr auto kTurn = 10ms;
+// The first copy answers once the game has the guest's address, which its own loading may hold up.
+constexpr auto kFirstWord = 60s;
 
 p2p::LinkCaps caps() {
   p2p::LinkCaps caps{};
@@ -104,6 +106,7 @@ struct Member {
   p2p::crypto::Bytes receives;
   Lane lane;
   p2p::ReliableLink link;
+  std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
 
   Member(std::uint32_t number, const UdpSocket &socket, Endpoint other, const std::string &key, bool first)
       : number(number), key(key), sends(side(key, first ? "first" : "guest")),
@@ -195,7 +198,9 @@ struct Links::State {
         heard.push_back({.member = member.number, .what = std::move(*read)});
       }
     }
-    if (!member.link.silent() && !member.link.broken()) {
+    const bool starts =
+        !first && !member.link.round_trip() && std::chrono::steady_clock::now() - member.since < kFirstWord;
+    if ((starts || !member.link.silent()) && !member.link.broken()) {
       return true;
     }
     heard.push_back({.member = member.number, .what = Gone{}});
