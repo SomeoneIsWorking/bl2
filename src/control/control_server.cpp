@@ -162,10 +162,10 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
   if (request.path() == "/bug-report") {
     return bug_report(request);
   }
-  return Response::text(
-      404,
-      "Not Found",
-      "routes: /game /game/call /game/console /game/device /status /screenshot /key /mouse /pad /bug-report\n");
+  return Response::text(404,
+                        "Not Found",
+                        "routes: /game /game/call /game/console /game/device /game/travel /status /screenshot /key "
+                        "/mouse /pad /bug-report\n");
 }
 
 lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
@@ -238,15 +238,18 @@ lucent::http::Response ControlServer::game(const lucent::http::Request &request)
     }
     answer = game_.call({.on = fields["on"], .function = fields["function"], .numbers = *numbers});
   } else if (request.path() == "/game/console" && fields.contains("line")) {
-    answer = game_.console(fields["line"]);
+    answer = game_.console(fields["player"] == "2" ? 2 : 1, fields["line"]);
   } else if (const auto device = number_list(fields["device"]), player = number_list(fields["player"]);
              request.path() == "/game/device" && device && player && device->size() == 1 && player->size() == 1) {
     answer = game_.give_device(device->front(), player->front());
+  } else if (request.path() == "/game/travel" && player && player->size() == 1 && fields.contains("station")) {
+    answer = game_.travel(player->front(), fields["station"]);
   } else {
     return Response::text(400,
                           "Bad Request",
                           "usage: /game, /game/call?on=<menu class|player1|player2>&function=<name>[&numbers=1,0], "
-                          "/game/console?line=<command>, /game/device?device=<n>&player=<0|1|2>\n");
+                          "/game/console?line=<command>[&player=2], /game/device?device=<n>&player=<0|1|2>, "
+                          "/game/travel?player=<1|2>&station=<name>\n");
   }
   return answer.done ? Response::json(200, "OK", answer.text + "\n")
                      : Response::text(409, "Conflict", answer.text + "\n");

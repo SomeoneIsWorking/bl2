@@ -7,6 +7,7 @@
 #include "win32guest/process/threads.hpp"
 #include "win32guest/services/guest_buffers.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <stdexcept>
@@ -23,8 +24,24 @@ void run_script(win32guest::process::Process &process,
   if (function == 0) {
     throw std::runtime_error("an object of the game has no " + std::string(name));
   }
-  const std::array<std::uint32_t, 3> arguments = {function, parameters, 0};
+  // The engine reads the function's whole parameter size and writes the results back over it, so a caller's shorter
+  // block, or none, is stood in for by one that has the room.
+  win32guest::memory::AddressSpace &memory = process.memory();
+  const std::uint32_t needed = win32guest::services::load32(memory, function + exe::UFunction_parametersSize) & 0xFFFFU;
+  const std::uint32_t given =
+      parameters == 0 ? 0 : process.heaps().size(process.heaps().process_heap(), parameters).value_or(0);
+  ParameterBlock roomy(process);
+  std::vector<std::uint8_t> bytes(std::min(given, needed));
+  std::uint32_t used = parameters;
+  if (given < needed) {
+    used = roomy.put(std::vector<std::uint32_t>((needed + 3) / 4));
+    static_cast<void>(memory.read(parameters, bytes) && memory.write(used, bytes));
+  }
+  const std::array<std::uint32_t, 3> arguments = {function, used, 0};
   static_cast<void>(process.threads().running(thread_id).call_member(exe::UObject_RunFunction, object, arguments));
+  if (used != parameters) {
+    static_cast<void>(memory.read(used, bytes) && memory.write(parameters, bytes));
+  }
 }
 
 void run_console(win32guest::process::Process &process,

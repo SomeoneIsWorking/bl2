@@ -2,6 +2,7 @@
 
 #include "title/device_rows.hpp"
 #include "title/every_frame.hpp"
+#include "title/worlds.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -31,7 +32,7 @@ public:
   };
 
   // `devices`, if any, are those of the controller page.
-  explicit GameCommands(std::shared_ptr<DeviceRows> devices) : devices_(std::move(devices)) {}
+  GameCommands(std::shared_ptr<DeviceRows> devices, Worlds &worlds) : devices_(std::move(devices)), worlds_(&worlds) {}
 
   // Any thread may ask for these; they wait for the game.
   // {"loading" (its screen is up), "longest_frame_ms" (between two frames of the game's thread, since last asked),
@@ -39,9 +40,11 @@ public:
   Answer state();
   Answer call(ScriptCall asked);
   // A line of the game's console, "open Ice_P".
-  Answer console(std::string line);
+  Answer console(std::uint32_t player, std::string line);
   // Gives the `device`th of the state's devices to player 1 or 2, or to nobody, 0.
   Answer give_device(std::size_t device, std::uint32_t player);
+  // Player 1 or 2 goes to a travel station alone; from then on players may be in different regions.
+  Answer travel(std::uint32_t player, std::string station);
 
   void before_frame(const Frame &frame);
 
@@ -51,6 +54,7 @@ private:
   [[nodiscard]] std::string describe(const Frame &frame);
 
   std::shared_ptr<DeviceRows> devices_;
+  Worlds *worlds_;
   std::optional<std::chrono::steady_clock::time_point> last_frame_; // the game's thread alone
   std::chrono::duration<double, std::milli> longest_frame_{};
   std::mutex mutex_;

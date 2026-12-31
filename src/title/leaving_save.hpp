@@ -3,7 +3,9 @@
 #include "title/player_tick.hpp"
 
 #include "win32guest/process/host_event_filter.hpp"
+#include "win32guest/process/process.hpp"
 
+#include <cstdint>
 #include <memory>
 
 namespace bl2::title {
@@ -15,5 +17,9 @@ struct LeavingSave {
   PlayerTickAction tick; // tells it which thread the game runs on
 };
 LeavingSave leaving_save();
+
+// Saves the character of `player`, a PlayerController; false when they have none in play. `thread_id` is a guest thread
+// in a call of ours.
+bool save_character(win32guest::process::Process &process, std::uint32_t thread_id, std::uint32_t player);
 
 } // namespace bl2::title

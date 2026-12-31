@@ -1,9 +1,12 @@
 #include "title/engine_objects.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <unordered_map>
 #include <utility>
 
 namespace bl2::title {
+
 std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &memory, std::uint32_t index) {
   const std::optional<std::uint32_t> names = memory.read32(exe::g_Names);
   if (!names || *names == 0) {
@@ -16,10 +19,15 @@ std::optional<std::string> engine_name(const win32guest::memory::AddressSpace &m
   return memory.read_string(*entry + exe::NameEntry_text);
 }
 
+// The table takes a name in capitals and in small letters for the same one.
 std::uint32_t find_name(const win32guest::memory::AddressSpace &memory, std::string_view name) {
   const std::uint32_t count = memory.read32(exe::g_Names + 4).value_or(0);
+  const auto same = [](unsigned char a, unsigned char b) {
+    return std::tolower(a) == std::tolower(b);
+  };
   for (std::uint32_t i = 0; i < count; ++i) {
-    if (engine_name(memory, i) == name) {
+    const std::optional<std::string> entry = engine_name(memory, i);
+    if (entry && std::ranges::equal(*entry, name, same)) {
       return i;
     }
   }

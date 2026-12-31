@@ -4,7 +4,7 @@
     python3 tools/place_player.py PID                  where the player and the loaded cloths and vehicles are
     python3 tools/place_player.py PID --show Den       where the player and the enemy dens are
     python3 tools/place_player.py PID --commands       let the game's console run commands, "open Ice_P" to go to a level
-    python3 tools/place_player.py PID X Y Z [YAW]      put them there, in Unreal units (50 to a metre), yaw in degrees
+    python3 tools/place_player.py PID X Y Z [YAW]      put player 1 there, in Unreal units (50 to a metre), yaw in degrees
 
 The console opens with the key that `ConsoleKey` names in the profile's WillowInput.ini (`Tilde`); as shipped it says
 every line in the chat instead. It writes the pawn's Location straight into the guest's memory (mapped at its own addresses on the host CPU), so
@@ -84,6 +84,30 @@ class Guest:
             if not name.startswith("Default__"):
                 yield address, classes[kind], name
 
+    def player(self, number: int) -> tuple[int, int]:
+        """The controller and the pawn of a player at this machine, counted from 1."""
+        players, count = self.words(self.words(MAP["g_Engine"], 1)[0] + MAP["Engine.gamePlayers"], 2)
+        if number > count:
+            raise SystemExit(f"there is no player {number}")
+        local = self.words(players + (number - 1) * 4, 1)[0]
+        controller = self.words(local + MAP["LocalPlayer.actor"], 1)[0]
+        pawn = self.field(controller, "Pawn") if controller else 0
+        if not pawn:
+            raise SystemExit(f"player {number} has no body")
+        return controller, pawn
+
+    def field(self, item: int, name: str) -> int:
+        """The word a property of an object holds."""
+        kind = self.words(item + CLASS, 1)[0]
+        while kind:
+            field = self.words(kind + MAP["UStruct.children"], 1)[0]
+            while field:
+                if self.name(self.words(field + NAME, 1)[0]) == name:
+                    return self.words(item + self.words(field + MAP["UProperty.offset"], 1)[0], 1)[0]
+                field = self.words(field + MAP["UField.next"], 1)[0]
+            kind = self.words(kind + MAP["UStruct.super"], 1)[0]
+        raise SystemExit(f"there is no property {name}")
+
     def place(self, actor: int) -> tuple[float, ...]:
         return struct.unpack("<3f", self.read(actor + LOCATION, 12))
 
@@ -93,6 +117,7 @@ def main() -> None:
     parser.add_argument("pid", type=int)
     parser.add_argument("place", nargs="*", type=float, metavar="X Y Z [YAW]")
     parser.add_argument("--show", action="append", metavar="WORD", help="list classes with WORD in their name instead")
+    parser.add_argument("--player", type=int, default=1, help="which player to put there, 1 or 2")
     parser.add_argument("--commands", action="store_true", help="let the console run commands")
     options = parser.parse_args()
     shown = options.show or SHOWN
@@ -102,13 +127,14 @@ def main() -> None:
         return
     if options.place and len(options.place) not in (3, 4):
         parser.error("a place is X Y Z, with an optional yaw")
+    if options.place:
+        controller, pawn = guest.player(options.player)
+        guest.write(pawn + LOCATION, struct.pack("<3f", *options.place[:3]))
+        if len(options.place) == 4:
+            guest.write(controller + ROTATION, struct.pack("<3i", 0, int(options.place[3] / 360 * 65536), 0))
+        return
     for address, kind, name in guest.objects():
-        if options.place:
-            if kind == "WillowPlayerPawn":
-                guest.write(address + LOCATION, struct.pack("<3f", *options.place[:3]))
-            elif kind == "WillowPlayerController" and len(options.place) == 4:
-                guest.write(address + ROTATION, struct.pack("<3i", 0, int(options.place[3] / 360 * 65536), 0))
-        elif kind == "WillowPlayerPawn" or (any(word in kind for word in shown) and "Component" not in kind):
+        if kind == "WillowPlayerPawn" or (any(word in kind for word in shown) and "Component" not in kind):
             x, y, z = guest.place(address)
             if (x, y, z) != (0, 0, 0):
                 print(f"{address:#010x} {kind} {name}: {x:.0f} {y:.0f} {z:.0f}")

@@ -1,0 +1,237 @@
+#include "title/region_sound.hpp"
+
+#include "title/engine_objects.hpp"
+#include "title/guest_frame.hpp"
+
+#include "win32guest/abi/guest_call.hpp"
+#include "win32guest/process/guest_thread.hpp"
+#include "win32guest/process/threads.hpp"
+#include "win32guest/services/guest_buffers.hpp"
+
+#include "cpu.h"
+
+#include <algorithm>
+#include <array>
+#include <numeric>
+#include <span>
+#include <utility>
+
+namespace bl2::title {
+namespace {
+
+using win32guest::memory::AddressSpace;
+using win32guest::process::GuestOverride;
+using win32guest::services::load32;
+using win32guest::services::store32;
+
+constexpr std::uint32_t kEverything = 0xffffffff;
+// 0 stands for the region there is while all are together, 1 for one that is loading.
+constexpr std::uint32_t kNoRegionYet = 1;
+// Ears from here on are the gamepads' rumble.
+constexpr std::uint32_t kFirstRumble = 0x10;
+
+void sound_call(win32guest::process::Process &process,
+                std::uint32_t thread_id,
+                std::uint32_t function,
+                std::span<const std::uint32_t> arguments) {
+  // The low byte: whether Wwise runs.
+  if ((load32(process.memory(), exe::g_WwiseRuns) & 0xffU) != 0) {
+    static_cast<void>(process.threads().running(thread_id).call_member(function, 0, arguments));
+  }
+}
+
+} // namespace
+
+std::vector<GuestOverride> RegionSound::overrides() {
+  std::vector<GuestOverride> all;
+  // (what sounds): it is new
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::AkAudioDevice_Register,
+                 .name = "AkAudioDevice_Register",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       world_of_[call.arg(0)] = world_;
+                       continue_past_frame_setup(call, process, exe::AkAudioDevice_Register);
+                     },
+                 .stdcall_arguments = 1});
+  // (what sounds, a bit for each ear that hears it), __cdecl
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::Wwise_SetActiveListeners,
+                 .name = "Wwise_SetActiveListeners",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       const std::uint32_t mask = call.arg(1);
+                       const auto sounds = world_of_.find(call.arg(0));
+                       if (!regions_.empty() && mask != 0 && mask < kFirstRumble && sounds != world_of_.end()) {
+                         store32(
+                             process.memory(), call.cpu().reg[kX86pEsp] + 8, ears_of(sounds->first, sounds->second));
+                       }
+                       continue_past_frame_setup(call, process, exe::Wwise_SetActiveListeners);
+                     },
+                 .stdcall_arguments = 0});
+  // (unused): the engine loads a map, and everything goes silent. Those who stay go on hearing their region.
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::AkAudioDevice_StopAll,
+                 .name = "AkAudioDevice_StopAll",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       if (regions_.empty()) {
+                         sound_call(process, call.thread_id(), exe::Wwise_StopAll, std::array{kEverything});
+                       } else {
+                         silence({.process = process, .thread_id = call.thread_id()}, world_);
+                       }
+                       call.ret(0);
+                     },
+                 .stdcall_arguments = 1});
+  // (a scene, or none for everything): every sound's component goes back to where new sounds take theirs from. The
+  // engine does it as it loads a map; those who stay go on using theirs.
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::AkAudioDevice_Flush,
+                 .name = "AkAudioDevice_Flush",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       if (regions_.empty() || call.arg(0) != 0) {
+                         continue_past_frame_setup(call, process, exe::AkAudioDevice_Flush);
+                         return;
+                       }
+                       silence({.process = process, .thread_id = call.thread_id()}, world_);
+                       call.ret(0);
+                     },
+                 .stdcall_arguments = 1});
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::WillowWorldSoundManager_ConfigureLevelMusic,
+                 .name = "WillowWorldSoundManager_ConfigureLevelMusic",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       configure_music(call, process);
+                     },
+                 .stdcall_arguments = 0});
+  all.push_back({.module = "Borderlands2.exe",
+                 .address = exe::AkAudioDevice_SetState,
+                 .name = "AkAudioDevice_SetState",
+                 .handler =
+                     [this](GuestCall &call, Process &process) {
+                       set_state(call, process);
+                     },
+                 .stdcall_arguments = 0});
+  return all;
+}
+
+// (event to start, to stop, state when calm, in a fight), __cdecl
+void RegionSound::configure_music(GuestCall &call, Process &process) {
+  if (std::exchange(passes_, false)) {
+    continue_past_frame_setup(call, process, exe::WillowWorldSoundManager_ConfigureLevelMusic);
+    return;
+  }
+  win32guest::process::GuestThread &thread = process.threads().running(call.thread_id());
+  passes_ = true;
+  static_cast<void>(thread.call(exe::WillowWorldSoundManager_ConfigureLevelMusic,
+                                std::array{call.arg(0), call.arg(1), call.arg(2), call.arg(3)}));
+  const std::uint32_t manager =
+      thread.call(exe::WillowWorldSoundManager_Cast,
+                  std::array{thread.call(exe::WorldSoundManager_Get, std::array<std::uint32_t, 1>{1})});
+  const std::uint32_t music = manager == 0 ? 0 : load32(process.memory(), manager + exe::WillowWorldSoundManager_music);
+  if (music != 0) {
+    music_[world_] = music;
+    if (!regions_.empty()) {
+      sound_call(process, call.thread_id(), exe::Wwise_SetActiveListeners, std::array{music, ears_of(music, world_)});
+    }
+  }
+  call.ret(0);
+}
+
+// (an AkState), __cdecl
+void RegionSound::set_state(GuestCall &call, Process &process) {
+  const AddressSpace &memory = process.memory();
+  const std::uint32_t state = call.arg(0);
+  const std::uint32_t group = state == 0 ? 0 : load32(memory, state + exe::AkState_group);
+  if (group != 0) {
+    states_[world_][load32(memory, group + exe::AkState_id)] = load32(memory, state + exe::AkState_id);
+    if (world_ != 0 && !regions_.empty() && world_ != music_from()) {
+      call.ret(0);
+      return;
+    }
+  }
+  continue_past_frame_setup(call, process, exe::AkAudioDevice_SetState);
+}
+
+std::uint32_t RegionSound::music_from() const {
+  const auto first = std::ranges::find_if(regions_, [](const Region &region) {
+    return (region.players & 1U) != 0;
+  });
+  return first == regions_.end() ? 0 : first->world;
+}
+
+std::uint32_t RegionSound::ears_of(std::uint32_t sounds, std::uint32_t world) const {
+  const auto music = music_.find(world);
+  if (music != music_.end() && music->second == sounds && world != music_from()) {
+    return 0;
+  }
+  const auto region = std::ranges::find(regions_, world, &Region::world);
+  return region == regions_.end() ? all_ears() : region->players; // menus and the like belong to nobody's region
+}
+
+std::uint32_t RegionSound::all_ears() const {
+  return std::accumulate(regions_.begin(), regions_.end(), 0U, [](std::uint32_t ears, const Region &region) {
+    return ears | region.players;
+  });
+}
+
+void RegionSound::rename(const Renamed &region) {
+  const auto [from, to] = region;
+  for (auto &[sounds, world] : world_of_) {
+    if (world == from) {
+      world = to;
+    }
+  }
+  if (auto music = music_.extract(from); !music.empty()) {
+    music_[to] = music.mapped();
+  }
+  if (auto states = states_.extract(from); !states.empty()) {
+    states_[to] = std::move(states.mapped());
+  }
+}
+
+void RegionSound::silence(const Frame &frame, std::uint32_t world) {
+  for (const auto &[sounds, its_world] : world_of_) {
+    if (its_world == world) {
+      sound_call(frame.process, frame.thread_id, exe::Wwise_StopAll, std::array{sounds});
+    }
+  }
+}
+
+void RegionSound::set(Process &process, std::uint32_t thread_id, std::vector<Region> regions) {
+  if (regions == regions_) {
+    return;
+  }
+  const std::uint32_t together = all_ears();
+  const std::uint32_t last = regions_.empty() ? 0 : regions_.front().world;
+  const std::uint32_t music_before = music_from();
+  if (regions_.empty()) { // so far everything was in the one region there was
+    for (auto &[sounds, world] : world_of_) {
+      world = regions.front().world;
+    }
+    rename({.from = 0, .to = regions.front().world});
+  }
+  regions_ = std::move(regions);
+  for (const auto &[sounds, world] : world_of_) {
+    const std::uint32_t mask = regions_.empty() ? together : ears_of(sounds, world);
+    sound_call(process, thread_id, exe::Wwise_SetActiveListeners, std::array{sounds, mask});
+  }
+  const std::uint32_t music = regions_.empty() ? last : music_from();
+  if (music != music_before) {
+    for (const auto &[group, state] : states_[music]) {
+      sound_call(process, thread_id, exe::Wwise_SetState, std::array{group, state});
+    }
+  }
+  if (regions_.empty()) {
+    rename({.from = last, .to = 0});
+  }
+  const auto gone = [&](const auto &entry) {
+    return entry.first > kNoRegionYet && std::ranges::find(regions_, entry.first, &Region::world) == regions_.end();
+  };
+  std::erase_if(music_, gone);
+  std::erase_if(states_, gone);
+}
+
+} // namespace bl2::title

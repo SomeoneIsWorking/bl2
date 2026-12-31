@@ -27,8 +27,21 @@ does it, or each player goes where they like. Nothing is asked when somebody set
 On a network each copy holds the regions of its own players, and whoever travels joins the player who has that region open, or opens it when
 nobody has. When they leave and others stay, their copy keeps that world running.
 
-To find out first: whether two regions fit in the 4 GB a 32-bit game can address, and what of the engine outside the world is made
-for one region at a time (the loading map every region shares, streaming, missions, the mix of the sound).
+How the pieces fit (`src/title/worlds.*`, `region_sound.*`, `shared_halves.*`, `stations.*`):
+
+- Every journey goes through one function of the game, `TravelToStation`, which knows who asked. That player's character is saved and set to
+  start at the station; then their region is loaded beside the others, or they join whoever is there already.
+- A region with nobody left in it is taken down the way the engine does it before it loads the next map.
+- A HUD or menu asks the current world who and what is around, so it is kept up to date in its own player's.
+- A pause is everybody's: its menu covers the whole screen.
+- What the engine keeps in lists for one world is entered and left in the right one: the pieces of a level's paths, a pickup's name with the
+  HUDs that show it, sounds. Going away, a region has every reference to it cleared, as for a level streamed out.
+- Whoever is alone in a region plays with their own character's story, as in a game of their own; back with the other player, the
+  region's story counts again.
+- Each region has the ears of its own players, so nothing in one is heard in the other.
+- Both players keep their half of the picture while one of them loads or watches a scene.
+- The setting is TRAVEL IN CO-OP on the gameplay page: Together, or Each their own way (the default). It counts from the next journey on.
+- The way back to the main menu ends every other region first, with its players' characters saved.
 
 ## Found so far (read in the game's scripts, 2026-12-29)
 
@@ -55,13 +68,30 @@ for one region at a time (the loading map every region shares, streaming, missio
 - The guest goes elsewhere (`openl <map>`): the host stays where it is and plays on. The guest's own region was not seen to finish
   loading: the PC had run out of memory for two copies next to other work, and a second command had come in between.
 
+2026-12-30, one copy on one PC, split screen, hidden:
+
+- Player 2 opened the game's own Fast Travel at the dam, picked Frostburn Canyon and was there alone, with no countdown, while player 1 stood in
+  the dam and that region ran on. Each half shows its own region with the right HUD.
+- Seven journeys in a row by either player: apart, on to a third region while apart, and to where the other is. Each region left empty was freed.
+- The pause menu stops both regions and both go on after it.
+- One region takes 1.95 GB of the game's addresses, so the guest has all 4 GB of them (win32-guest), as Windows gives the original.
+
+2026-12-31, the same way:
+
+- A level door takes one player, as Fast Travel does. The setting on Together sends both. The way back to the main menu while apart ends
+  every region, and Continue goes on from there.
+- Player 2 walks, shoots and opens the pause menu in a region of their own, and can leave the game there: player 1 gets the whole screen and plays on.
+- Roland's introduction plays for the player who meets him, a key of theirs skips it, and the other walks on throughout.
+- One music plays, that of the first player's region, across the seven journeys.
+- A region's Catch-A-Ride has cars of that region only. A driver travels alone and the car stays, three times there and back.
+- What a leaving player carries is not dropped where they stood.
+
 ## Next
 
-1. The memory of one region, and of two.
-2. A second region loaded beside the first, in one copy.
-3. Both run in every frame, then both drawn.
-4. A player moves from one world to the other and back.
-5. The session's setting, the car of the other region, then the network.
+1. A half of the screen has a picture of its own while its region loads, not black.
+2. What one does for a mission while apart, for the other player who has the same one.
+3. The network.
+4. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
 at 2.3 GB for each copy. It is set aside.
@@ -73,4 +103,4 @@ at 2.3 GB for each copy. It is set aside.
 - More memory than one region takes is fine (2026-12-29).
 - Nothing is heard twice (2026-12-29): one music for both players, and a line of dialogue plays once.
 - All of this holds for co-op over a local network too (2026-12-29): players go to different regions, a scene one starts does not hold
-  up the others, a car is reached only from its own region, and no machine plays a line or the music twice. 
+  up the others, a car is reached only from its own region, and no machine plays a line or the music twice.

@@ -114,15 +114,20 @@ GameCommands::Answer GameCommands::call(ScriptCall asked) {
     std::vector<std::uint32_t> words = asked.numbers;
     words.resize(kParameterWords);
     ParameterBlock block(frame.process);
-    run_script(frame.process, frame.thread_id, object, asked.function, block.put(words));
+    worlds_->as_owner(frame.process.memory(), object, [&] {
+      run_script(frame.process, frame.thread_id, object, asked.function, block.put(words));
+    });
     return describe(frame);
   });
 }
 
-GameCommands::Answer GameCommands::console(std::string line) {
-  return ask([this, line = std::move(line)](const Frame &frame) {
+GameCommands::Answer GameCommands::console(std::uint32_t player, std::string line) {
+  return ask([this, player, line = std::move(line)](const Frame &frame) {
     lucent::info("control", "console: {}", line);
-    run_console(frame.process, frame.thread_id, object_called(frame.process.memory(), "player1"), line);
+    const std::uint32_t object = object_called(frame.process.memory(), player == 2 ? "player2" : "player1");
+    worlds_->as_owner(frame.process.memory(), object, [&] {
+      run_console(frame.process, frame.thread_id, object, line);
+    });
     return describe(frame);
   });
 }
@@ -135,6 +140,14 @@ GameCommands::Answer GameCommands::give_device(std::size_t device, std::uint32_t
     using User = DeviceRows::User;
     lucent::info("control", "device {} for player {}", device, player);
     devices_->choose(device, player == 0 ? User::Nobody : player == 1 ? User::First : User::Second, {});
+    return describe(frame);
+  });
+}
+
+GameCommands::Answer GameCommands::travel(std::uint32_t player, std::string station) {
+  return ask([this, player, station = std::move(station)](const Frame &frame) {
+    lucent::info("control", "player {} travels to {}", player, station);
+    worlds_->send(frame, player - 1, station);
     return describe(frame);
   });
 }

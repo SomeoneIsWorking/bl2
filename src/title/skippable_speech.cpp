@@ -79,7 +79,7 @@ const Speaker *speaker_of(const win32guest::memory::AddressSpace &memory, std::u
 
 class Speech {
 public:
-  explicit Speech(const config::PlayerSettings &settings) : settings_(settings) {}
+  Speech(const config::PlayerSettings &settings, const Worlds &worlds) : settings_(settings), worlds_(worlds) {}
 
   // GearboxDialogComponent's Tick(seconds), __thiscall, once a frame for every character that can speak.
   void tick(GuestCall &call, Process &process) {
@@ -89,13 +89,16 @@ public:
     // Once he has been hurried, a choice taken back must reach him too.
     hurried_ = hurried_ || not_funny;
     const bool claptrap = hurried_ && hurry_claptrap(memory, component, not_funny);
-    if (claptrap || held.cut()) {
+    const auto cuts = [&](const HeldKeys &keys) {
+      return keys.cut() && worlds_.has_turn(memory, static_cast<std::uint32_t>(&keys - held.data()));
+    };
+    if (claptrap || std::ranges::any_of(held, cuts)) {
       cut_line(call, process, component);
     }
     continue_past_frame_setup(call, process, exe::GearboxDialogComponent_Tick);
   }
 
-  HeldKeys held;
+  std::array<HeldKeys, 2> held; // by player
 
 private:
   // Claptrap's pace follows the choice; true when he is the one who speaks through `component` and is to be cut short.
@@ -150,6 +153,7 @@ private:
   }
 
   const config::PlayerSettings &settings_;
+  const Worlds &worlds_;
   bool hurried_ = false;
   // Looked up once each, by the g_Names index of the speaker's class and of the name tag: those last the whole run.
   std::unordered_map<std::uint32_t, const Speaker *> speakers_;
@@ -158,22 +162,27 @@ private:
 
 class SpeechKeys : public win32guest::process::HostEventFilter {
 public:
-  explicit SpeechKeys(std::shared_ptr<Speech> speech) : speech_(std::move(speech)) {}
+  SpeechKeys(std::shared_ptr<Speech> speech, PlayerSeats::PlayerOf player_of)
+      : speech_(std::move(speech)), player_of_(std::move(player_of)) {}
 
-  bool take(Process & /*process*/, const SDL_Event &event) override {
+  bool take(Process &process, const SDL_Event &event) override {
+    const auto keys = [&]() -> HeldKeys & {
+      const std::uint32_t player = player_of_ ? player_of_(process.memory(), event) : 0;
+      return speech_->held[player < speech_->held.size() ? player : 0];
+    };
     switch (event.type) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
       if (event.key.scancode == SDL_SCANCODE_BACKSPACE) {
-        speech_->held.backspace = event.key.down;
+        keys().backspace = event.key.down;
       }
       break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
       if (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
-        speech_->held.left_stick = event.gbutton.down;
+        keys().left_stick = event.gbutton.down;
       } else if (event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
-        speech_->held.right_stick = event.gbutton.down;
+        keys().right_stick = event.gbutton.down;
       }
       break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -189,12 +198,14 @@ public:
 
 private:
   std::shared_ptr<Speech> speech_;
+  PlayerSeats::PlayerOf player_of_;
 };
 
 } // namespace
 
-SkippableSpeech skippable_speech(const config::PlayerSettings &settings) {
-  auto speech = std::make_shared<Speech>(settings);
+SkippableSpeech
+skippable_speech(const config::PlayerSettings &settings, const Worlds &worlds, PlayerSeats::PlayerOf player_of) {
+  auto speech = std::make_shared<Speech>(settings, worlds);
   return {.tick = {.module = "Borderlands2.exe",
                    .address = exe::GearboxDialogComponent_Tick,
                    .name = "GearboxDialogComponent_Tick",
@@ -203,7 +214,7 @@ SkippableSpeech skippable_speech(const config::PlayerSettings &settings) {
                          speech->tick(call, process);
                        },
                    .stdcall_arguments = 1},
-          .keys = std::make_unique<SpeechKeys>(speech)};
+          .keys = std::make_unique<SpeechKeys>(speech, std::move(player_of))};
 }
 
 } // namespace bl2::title

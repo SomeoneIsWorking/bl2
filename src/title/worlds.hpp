@@ -1,0 +1,141 @@
+#pragma once
+
+#include "title/every_frame.hpp"
+#include "title/region_sound.hpp"
+
+#include "win32guest/process/guest_overrides.hpp"
+#include "win32guest/process/process.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace bl2::title {
+
+// The regions the players at this machine are in, in one game (plan 0053). The engine works on one world at a time;
+// this holds the others beside it and has each frame run and draw every one of them, with the players who are there.
+class Worlds {
+public:
+  // `apart` says whether whoever travels goes alone; otherwise a journey takes everyone along, as in the original.
+  explicit Worlds(std::function<bool()> apart) : apart_(std::move(apart)) {}
+
+  // Must outlive the process.
+  std::vector<win32guest::process::GuestOverride> overrides();
+  void before_frame(const Frame &frame);
+
+  // Sends a player of a shared screen, 0 or 1, to a travel station by its definition's name, as the game's own fast
+  // travel and level doors do. Throws std::runtime_error when there is no such player or station.
+  void send(const Frame &frame, std::uint32_t player, std::string_view station);
+
+  // Does `work` in the region of whoever `object` belongs to: a LocalPlayer, its controller, or a HUD or menu.
+  void as_owner(win32guest::memory::AddressSpace &memory, std::uint32_t object, const std::function<void()> &work);
+  // The controllers of everyone in the region of a player, counted from 0, theirs first.
+  [[nodiscard]] std::vector<std::uint32_t> beside(const win32guest::memory::AddressSpace &memory,
+                                                  std::uint32_t player) const;
+  // Whether that player is in the region whose turn it is.
+  [[nodiscard]] bool has_turn(const win32guest::memory::AddressSpace &memory, std::uint32_t player) const;
+  // For an override of a function of the game's window that takes input: what a key does at once, it does in the region
+  // of the player with this controller. True when the function has run there.
+  bool take_input(win32guest::abi::GuestCall &call, win32guest::process::Process &process, std::uint32_t function);
+
+private:
+  using GuestCall = win32guest::abi::GuestCall;
+  using Process = win32guest::process::Process;
+  using AddressSpace = win32guest::memory::AddressSpace;
+
+  // What of the engine belongs to a world while it is not the current one.
+  struct Held {
+    std::uint32_t world = 0;
+    std::string region;
+    std::array<std::uint32_t, 3> next_maps{};
+    std::array<std::uint32_t, 2> first_map{};
+    bool pause_lent = false; // it is paused because another one is
+    bool renamed = false;    // its package gave its name up for the next one
+  };
+  struct Journey {
+    std::uint32_t player = 0;  // a LocalPlayer
+    std::uint32_t station = 0; // a TravelStationDefinition
+    std::string region;
+  };
+
+  // The seconds the game counts down before it takes several players along.
+  struct Countdown {
+    std::uint32_t world = 0; // whose game was looked at
+    std::uint32_t place = 0;
+    std::uint32_t seconds = 0; // the game's own
+  };
+
+  // Nobody has to be warned of a journey one player goes on alone.
+  void set_countdown(const Frame &frame);
+  // A player asks for a station; false when the original's own way is right.
+  bool journey_asked(GuestCall &call, Process &process);
+  void set_out(const Frame &frame, const Journey &journey);
+  void load_map(GuestCall &call, Process &process);
+  void join(const Frame &frame, const Journey &journey, std::size_t target);
+  // The player's body and controller are gone from the region they leave.
+  void take_out(const Frame &frame, std::uint32_t player);
+  // A region nobody is in any more.
+  void take_down(const Frame &frame, std::size_t index);
+  // The current world's levels, and only those, go: the streaming of textures and the like forgets them, and the
+  // engine's clean-up clears every reference to what is in them.
+  void forget_levels(Process &process, std::uint32_t thread_id);
+  // The world `index` is asked for another map altogether, the main menu's: it is the only one from here on.
+  void keep_only(const Frame &frame, std::size_t index);
+  void end_when_together(const Frame &frame);
+  // A pause is everybody's: its menu lies over the whole screen.
+  void share_pause(const Frame &frame);
+  void tell_sound(const Frame &frame);
+  void finish_arrivals(const Frame &frame);
+
+  // Runs a member function that works on the current world once for every world, each with its own players.
+  void run_in_each(GuestCall &call, Process &process, std::uint32_t function, std::vector<std::uint32_t> arguments);
+  // The picture: every region with its players' parts of it.
+  void draw_each(GuestCall &call, Process &process);
+  // Everyone who plays at this machine, whomever the engine's list holds at the moment.
+  [[nodiscard]] std::vector<std::uint32_t> everyone(const AddressSpace &memory) const;
+  // Does `work` while the engine's list of players holds only these.
+  template <typename Work> void with_only(AddressSpace &memory, const std::vector<std::uint32_t> &players, Work work);
+  // And while it holds all of them, in a region's turn too.
+  template <typename Work> void with_everyone(AddressSpace &memory, Work work);
+  // The LocalPlayer a HUD or menu belongs to, or 0.
+  [[nodiscard]] std::uint32_t player_of_movie(const AddressSpace &memory, std::uint32_t movie) const;
+  template <typename Work> void in_world(AddressSpace &memory, std::size_t index, Work work);
+  void make_current(AddressSpace &memory, std::size_t index);
+  // The world of the player a HUD or menu belongs to becomes the current one.
+  void enter_movies_world(AddressSpace &memory, std::uint32_t movie);
+  // How many players of a world come before this one.
+  [[nodiscard]] std::uint32_t place_among(const AddressSpace &memory, std::uint32_t player, const Held &region) const;
+  [[nodiscard]] std::size_t index_of(std::uint32_t world) const;
+  [[nodiscard]] std::uint32_t world_of(const AddressSpace &memory, std::uint32_t player) const;
+  [[nodiscard]] std::vector<std::uint32_t> players_of(const std::vector<std::uint32_t> &all, std::uint32_t world) const;
+  // Whether a world's map is still on its way; the engine puts it into the current world.
+  [[nodiscard]] bool arrives(const Frame &frame, std::uint32_t world) const;
+
+  std::function<bool()> apart_;
+  Countdown countdown_;
+  RegionSound sound_;
+  std::vector<Held> worlds_; // empty while all are in one region
+  std::size_t current_ = 0;
+  std::vector<std::uint32_t> players_;                        // all of them, while the engine's list is shortened
+  std::unordered_map<std::uint32_t, std::uint32_t> world_of_; // by LocalPlayer
+  std::vector<Journey> asked_;
+  std::optional<Journey> journey_; // the engine is asked to load its map
+  std::vector<Journey> arrivals_;  // the player waits for a body, to be taken to the station
+  std::uint32_t arriving_ = 0;     // a world
+  std::uint32_t renamed_ = 0;      // how many loader maps were given another name
+  bool nested_ = false;            // the engine's own function is running for one world
+  bool keeps_picture_ = false;     // another region's part of the picture is there already
+  bool more_to_draw_ = false;      // and one is still to come
+  bool movies_ = false;            // the HUDs and menus are kept up to date
+  bool passes_ = false;            // the function overridden is about to be run for its movie
+  bool goes_ = false;              // a region is being freed
+};
+
+} // namespace bl2::title

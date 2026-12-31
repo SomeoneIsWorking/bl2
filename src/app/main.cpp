@@ -47,6 +47,7 @@
 #include "title/split_screen.hpp"
 #include "title/startup_overrides.hpp"
 #include "title/torn_cloth.hpp"
+#include "title/worlds.hpp"
 #include "touch/touch_controls.hpp"
 
 #include "win32guest/d3d9/bridge.hpp"
@@ -272,17 +273,20 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_movies) {
       options.overrides.push_back(bl2::title::skippable_movies_override());
     }
+    bl2::title::Worlds worlds([&settings] {
+      return settings.choices().travel_apart;
+    });
+    bl2::title::PlayerSeats seats = touch ? bl2::title::PlayerSeats{} : bl2::title::player_seats(worlds);
     if (!config.retail_scenes) {
-      bl2::title::SkippableScenes scenes = bl2::title::skippable_scenes();
+      bl2::title::SkippableScenes scenes = bl2::title::skippable_scenes(worlds, seats.player_of);
       options.overrides.push_back(std::move(scenes.step));
       options.host_event_filters.push_back(std::move(scenes.keys));
-      bl2::title::SkippableSpeech speech = bl2::title::skippable_speech(settings);
+      bl2::title::SkippableSpeech speech = bl2::title::skippable_speech(settings, worlds, seats.player_of);
       options.overrides.push_back(std::move(speech.tick));
       options.host_event_filters.push_back(std::move(speech.keys));
     }
     std::shared_ptr<bl2::title::DeviceRows> devices; // by touch there is one player
     if (!touch) {
-      bl2::title::PlayerSeats seats = bl2::title::player_seats();
       options.host_event_filters.push_back(std::move(seats.events));
       std::ranges::move(seats.overrides, std::back_inserter(options.overrides));
       frame_actions.push_back(std::move(seats.before_frame));
@@ -290,7 +294,11 @@ int run(std::span<char *const> arguments) {
     }
     frame_actions.push_back(bl2::title::physics_level_follows());
     options.overrides.push_back(bl2::title::fluids_drawn_at_any_level_override());
-    bl2::title::GameCommands commands(devices);
+    std::ranges::move(worlds.overrides(), std::back_inserter(options.overrides));
+    frame_actions.push_back([&worlds](const bl2::title::Frame &frame) {
+      worlds.before_frame(frame);
+    });
+    bl2::title::GameCommands commands(devices, worlds);
     if (config.control_port) {
       frame_actions.push_back([&commands](const bl2::title::Frame &frame) {
         commands.before_frame(frame);

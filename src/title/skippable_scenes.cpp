@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
+#include <utility>
 
 namespace bl2::title {
 namespace {
@@ -37,13 +39,12 @@ std::uint32_t word(const AddressSpace &memory, std::uint32_t address) {
   return memory.read32(address).value_or(0);
 }
 
-// The scene that holds the first player's camera with the controls taken away; 0 for none.
-std::uint32_t camera_scene(const AddressSpace &memory) {
+// The scene that holds a player's camera with the controls taken away; 0 for none.
+std::uint32_t camera_scene(const AddressSpace &memory, std::uint32_t player) {
   // Null reads as null.
   const auto follow = [&memory](std::uint32_t object, std::uint32_t field) {
     return object == 0 ? 0 : word(memory, object + field);
   };
-  const std::uint32_t player = first_player_controller(memory);
   if ((follow(player, exe::PlayerController_cinematicFlags) & kCinematicMode) == 0) {
     return 0;
   }
@@ -68,9 +69,12 @@ public:
     continue_past_frame_setup(call, process, exe::SeqAct_Interp_Step);
   }
 
-  // True when a scene is on for the key to end.
-  bool skip(const AddressSpace &memory) {
-    const std::uint32_t scene = camera_scene(memory);
+  // True when a scene is on for the key to end, for one of these controllers.
+  bool skip(const AddressSpace &memory, std::span<const std::uint32_t> players) {
+    std::uint32_t scene = 0;
+    for (const std::uint32_t player : players) {
+      scene = scene != 0 ? scene : camera_scene(memory, player);
+    }
     // A scene that does not end at the first press never takes a second: the pause menu must stay in reach.
     if (scene == 0 || scene == skip_) {
       return false;
@@ -92,7 +96,8 @@ private:
 
 class SkipKeys : public win32guest::process::HostEventFilter {
 public:
-  explicit SkipKeys(std::shared_ptr<Scenes> scenes) : scenes_(std::move(scenes)) {}
+  SkipKeys(std::shared_ptr<Scenes> scenes, const Worlds &worlds, PlayerSeats::PlayerOf player_of)
+      : scenes_(std::move(scenes)), worlds_(worlds), player_of_(std::move(player_of)) {}
 
   bool take(Process &process, const SDL_Event &event) override {
     constexpr std::array kKeys = {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_SPACE};
@@ -100,12 +105,12 @@ public:
     switch (event.type) {
     case SDL_EVENT_KEY_DOWN:
       return std::ranges::find(kKeys, event.key.scancode) != kKeys.end() &&
-             pressed(process, keys_, event.key.scancode, event.key.repeat);
+             pressed(process, event, keys_, event.key.scancode, event.key.repeat);
     case SDL_EVENT_KEY_UP:
       return keys_.erase(event.key.scancode) != 0;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
       return std::ranges::find(kButtons, static_cast<SDL_GamepadButton>(event.gbutton.button)) != kButtons.end() &&
-             pressed(process, buttons_, event.gbutton.button, false);
+             pressed(process, event, buttons_, event.gbutton.button, false);
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
       return buttons_.erase(event.gbutton.button) != 0;
     default:
@@ -115,11 +120,12 @@ public:
 
 private:
   // Whether the press, or its repeat, is the scene's; its release then is too.
-  bool pressed(Process &process, std::set<int> &taken, int key, bool repeat) {
+  bool pressed(Process &process, const SDL_Event &event, std::set<int> &taken, int key, bool repeat) {
     if (repeat || taken.contains(key)) {
       return taken.contains(key);
     }
-    if (!scenes_->skip(process.memory())) {
+    const AddressSpace &memory = process.memory();
+    if (!scenes_->skip(memory, worlds_.beside(memory, player_of_ ? player_of_(memory, event) : 0))) {
       return false;
     }
     taken.insert(key);
@@ -127,13 +133,15 @@ private:
   }
 
   std::shared_ptr<Scenes> scenes_;
+  const Worlds &worlds_;
+  PlayerSeats::PlayerOf player_of_;
   std::set<int> keys_;
   std::set<int> buttons_;
 };
 
 } // namespace
 
-SkippableScenes skippable_scenes() {
+SkippableScenes skippable_scenes(const Worlds &worlds, PlayerSeats::PlayerOf player_of) {
   auto scenes = std::make_shared<Scenes>();
   return {.step = {.module = "Borderlands2.exe",
                    .address = exe::SeqAct_Interp_Step,
@@ -143,7 +151,7 @@ SkippableScenes skippable_scenes() {
                          scenes->step(call, process);
                        },
                    .stdcall_arguments = 1},
-          .keys = std::make_unique<SkipKeys>(scenes)};
+          .keys = std::make_unique<SkipKeys>(scenes, worlds, std::move(player_of))};
 }
 
 } // namespace bl2::title

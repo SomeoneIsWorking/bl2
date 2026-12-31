@@ -10,7 +10,8 @@
 namespace bl2::title {
 
 // Runs the script function `name` of `object` on the guest thread `thread_id`, which is in a call of ours, with the
-// parameter block at `parameters` (0 for a function without any). Throws std::runtime_error when the object has none.
+// parameter block at `parameters` (0 for none), which may be shorter than the function's own: what it leaves out is
+// zero, and results past its end are lost. Throws std::runtime_error when the object has none.
 void run_script(win32guest::process::Process &process,
                 std::uint32_t thread_id,
                 std::uint32_t object,

@@ -11,11 +11,29 @@ namespace bl2::title {
 
 using win32guest::services::load32;
 
-Flag flag_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
+namespace {
+
+std::uint32_t
+existing_field(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
   const std::uint32_t field = find_field(memory, object, name);
   if (field == 0) {
     throw std::runtime_error("an object of the game has no " + std::string(name));
   }
+  return field;
+}
+
+} // namespace
+
+std::uint32_t place_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
+  return object + load32(memory, existing_field(memory, object, name) + exe::UProperty_offset);
+}
+
+std::uint32_t value_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
+  return load32(memory, place_of(memory, object, name));
+}
+
+Flag flag_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name) {
+  const std::uint32_t field = existing_field(memory, object, name);
   return {.offset = load32(memory, field + exe::UProperty_offset),
           .mask = load32(memory, field + exe::UBoolProperty_mask)};
 }

@@ -159,6 +159,13 @@ public:
     return menu_with_second_place(memory) != 0 && !has_menu(memory, kSecond) ? kFirst : kSecond;
   }
 
+  [[nodiscard]] std::uint32_t player_of(const AddressSpace &memory, const SDL_Event &event) const {
+    if (event.type != SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.type != SDL_EVENT_GAMEPAD_BUTTON_UP) {
+      return keyboard_user(memory);
+    }
+    return static_cast<std::uint32_t>(seats_.player_of(id_of(event.gbutton.which)).value_or(kFirst));
+  }
+
   // Whether a player's prompts name a gamepad's buttons; nullopt where the game's own rule does.
   [[nodiscard]] std::optional<bool> by_gamepad(const AddressSpace &memory, std::uint32_t player) const {
     if (players_here(memory) < 2) {
@@ -402,18 +409,20 @@ private:
 };
 
 // (viewport, controller, ...), __thiscall on the game's window: the keyboard and the mouse come as controller 0.
-void hand_over(const Places &places, GuestCall &call, Process &process, std::uint32_t function) {
+void hand_over(const Places &places, Worlds &worlds, GuestCall &call, Process &process, std::uint32_t function) {
   if (call.arg(kByGamepad) == 0 && call.arg(kController) == kFirst) {
     if (const std::uint32_t user = places.keyboard_user(process.memory()); user != kFirst) {
       store32(process.memory(), call.cpu().reg[kX86pEsp] + 4 + (kController * 4), user);
     }
   }
-  continue_past_frame_setup(call, process, function);
+  if (!worlds.take_input(call, process, function)) {
+    continue_past_frame_setup(call, process, function);
+  }
 }
 
 } // namespace
 
-PlayerSeats player_seats() {
+PlayerSeats player_seats(Worlds &worlds) {
   auto places = std::make_shared<Places>();
   const auto entry = [](std::uint32_t address, const char *name, std::uint8_t arguments, auto handler) {
     return win32guest::process::GuestOverride{.module = "Borderlands2.exe",
@@ -422,8 +431,14 @@ PlayerSeats player_seats() {
                                               .handler = std::move(handler),
                                               .stdcall_arguments = arguments};
   };
-  PlayerSeats seats{
-      .events = std::make_unique<PlaceEvents>(places), .overrides = {}, .before_frame = {}, .rows = places};
+  PlayerSeats seats{.events = std::make_unique<PlaceEvents>(places),
+                    .overrides = {},
+                    .before_frame = {},
+                    .rows = places,
+                    .player_of = {}};
+  seats.player_of = [places](const AddressSpace &memory, const SDL_Event &event) {
+    return places->player_of(memory, event);
+  };
   seats.overrides = second_player_menu_overrides([places](const AddressSpace &memory, std::uint32_t player) {
     return places->by_gamepad(memory, player);
   });
@@ -433,14 +448,14 @@ PlayerSeats player_seats() {
   seats.overrides.push_back(entry(exe::WillowGameViewportClient_InputKey,
                                   "WillowGameViewportClient_InputKey",
                                   7,
-                                  [places](GuestCall &call, Process &process) {
-                                    hand_over(*places, call, process, exe::WillowGameViewportClient_InputKey);
+                                  [places, &worlds](GuestCall &call, Process &process) {
+                                    hand_over(*places, worlds, call, process, exe::WillowGameViewportClient_InputKey);
                                   }));
   seats.overrides.push_back(entry(exe::WillowGameViewportClient_InputAxis,
                                   "WillowGameViewportClient_InputAxis",
                                   7,
-                                  [places](GuestCall &call, Process &process) {
-                                    hand_over(*places, call, process, exe::WillowGameViewportClient_InputAxis);
+                                  [places, &worlds](GuestCall &call, Process &process) {
+                                    hand_over(*places, worlds, call, process, exe::WillowGameViewportClient_InputAxis);
                                   }));
   return seats;
 }

@@ -231,6 +231,10 @@ set(bl2native_sources
   src/title/startup_overrides.cpp
   src/title/object_mark.cpp
   src/title/torn_cloth.cpp
+  src/title/region_sound.cpp
+  src/title/shared_halves.cpp
+  src/title/stations.cpp
+  src/title/worlds.cpp
   src/title/retail_build.cpp
   src/app/start_picture.cpp
   src/touch/frame_painter.cpp

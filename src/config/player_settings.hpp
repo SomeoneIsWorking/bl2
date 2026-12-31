@@ -27,6 +27,7 @@ struct PlayerChoices {
   int aim_help = kAimHelpWithAutoFire;
   bool claptrap_is_not_funny = false; // his lines end at once and he goes at twice his pace
   bool split_side_by_side = true;     // two players' views; a screen that is not wide has them one above the other
+  bool travel_apart = true;           // two players may be in different regions
 
   bool operator==(const PlayerChoices &) const = default;
 };

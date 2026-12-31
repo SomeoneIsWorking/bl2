@@ -1,13 +1,13 @@
 #include "title/question.hpp"
 
 #include "title/engine_objects.hpp"
+#include "title/object_flags.hpp"
 #include "title/play_state.hpp"
 #include "title/script_call.hpp"
 
 #include "win32guest/services/guest_buffers.hpp"
 
 #include <array>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,14 +24,6 @@ using win32guest::services::store32;
 constexpr std::array kButtons{std::pair{Answer::Yes, std::string_view("Yes")},
                               std::pair{Answer::No, std::string_view("No")},
                               std::pair{Answer::Cancel, std::string_view("Cancel")}};
-
-std::uint32_t place_of(const AddressSpace &memory, std::uint32_t object, std::string_view property) {
-  const std::uint32_t field = find_field(memory, object, property);
-  if (field == 0) {
-    throw std::runtime_error("an object of the game has no " + std::string(property));
-  }
-  return object + load32(memory, field + exe::UProperty_offset);
-}
 
 } // namespace
 

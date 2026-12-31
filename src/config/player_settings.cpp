@@ -39,6 +39,7 @@ constexpr std::array kSwitches{
     SwitchMember{"full_screen", &PlayerChoices::full_screen},
     SwitchMember{"claptrap_is_not_funny", &PlayerChoices::claptrap_is_not_funny},
     SwitchMember{"split_side_by_side", &PlayerChoices::split_side_by_side},
+    SwitchMember{"travel_apart", &PlayerChoices::travel_apart},
 };
 
 } // namespace

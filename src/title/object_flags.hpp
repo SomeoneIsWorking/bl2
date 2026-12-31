@@ -7,6 +7,10 @@
 
 namespace bl2::title {
 
+// Where the field `name` of `object` is, and what it holds. They throw std::runtime_error when its class has none.
+std::uint32_t place_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
+std::uint32_t value_of(const win32guest::memory::AddressSpace &memory, std::uint32_t object, std::string_view name);
+
 // A true-or-false field of the game's objects.
 struct Flag {
   std::uint32_t offset = 0;
