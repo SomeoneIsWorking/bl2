@@ -105,9 +105,9 @@ struct RunConfig {
 // `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_CHECK_MARK`; `BL2_RETAIL_PHYSICS`;
 // `BL2_RETAIL_MOVIES`; `BL2_RETAIL_SCENES`; `BL2_RETAIL_MENU_NOTICES`; `BL2_RETAIL_QUALITY`; `BL2_SILENT_MOVIES`;
 // `BL2_RETAIL_DLC_INSTALL`; `BL2_RETAIL_PRESS_START`; `BL2_RETAIL_SCOPED_STICK`; `BL2_RETAIL_RESOLUTIONS`; `BL2_TOUCH`;
-// `BL2_SCREEN`; `BL2_RESUME`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created
-// here. Throws std::invalid_argument with the usage on a bad command line or a missing variable, std::runtime_error
-// when the profile cannot be made.
+// `BL2_SCREEN`; `BL2_RESUME`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data
+// directory, created here. Throws std::invalid_argument with the usage on a bad command line or a missing variable,
+// std::runtime_error when the profile cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);
 
 } // namespace bl2::config

@@ -364,11 +364,8 @@ win32guest::process::GuestOverride mouse_override(std::uint32_t address,
 
 } // namespace
 
-DisplayMenus display_menus(DisplayModes modes,
-                           FrameRates rates,
-                           config::PlayerSettings &settings,
-                           bool on_display,
-                           suspend::KeptState &kept) {
+DisplayMenus display_menus(
+    DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display, suspend::KeptState &kept) {
   auto menu = std::make_shared<DisplayMenu>(std::move(modes), std::move(rates), settings, on_display);
   kept.add("display", menu);
   return {.overrides = {{.module = "Borderlands2.exe",

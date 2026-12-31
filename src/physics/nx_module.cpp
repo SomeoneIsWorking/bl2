@@ -47,8 +47,26 @@ NxInterface &NxModule::Interfaces::shape(nx::ShapeType type) {
 }
 
 std::array<NxInterface *, 20> NxModule::Interfaces::all() {
-  return {&sdk,   &scene,  &actor, &plane,        &sphere, &box,      &capsule,     &wheel, &convex, &mesh, &height_field,
-          &joint, &d6, &material, &compartment, &fluid, &cloth, &force_field, &force_field_shapes, &linear_kernel};
+  return {&sdk,
+          &scene,
+          &actor,
+          &plane,
+          &sphere,
+          &box,
+          &capsule,
+          &wheel,
+          &convex,
+          &mesh,
+          &height_field,
+          &joint,
+          &d6,
+          &material,
+          &compartment,
+          &fluid,
+          &cloth,
+          &force_field,
+          &force_field_shapes,
+          &linear_kernel};
 }
 
 NxModule::NxModule(win32guest::imports::Catalog &catalog)

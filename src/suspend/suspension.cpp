@@ -23,7 +23,8 @@ constexpr const char *kGame = "borderlands-2";
 constexpr const char *kPart = "process";
 constexpr std::uint32_t kPartVersion = 1;
 
-// The state holds the addresses the port gave the game for its own functions, which another build deals out another way.
+// The state holds the addresses the port gave the game for its own functions, which another build deals out another
+// way.
 std::string writer() {
   return "bl2 " + build_identity();
 }

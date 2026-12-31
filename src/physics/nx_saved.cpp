@@ -161,8 +161,8 @@ template <class Archive> void parts(Archive &archive, NxForceField &field, const
     if (shared && kernel == nullptr) {
       throw Refused("the state has a force field without its kernel");
     }
-    field.law = shared ? std::shared_ptr<const ForceLaw>(kernel->law)
-                       : (own ? std::make_shared<const ForceLaw>(law) : nullptr);
+    field.law =
+        shared ? std::shared_ptr<const ForceLaw>(kernel->law) : (own ? std::make_shared<const ForceLaw>(law) : nullptr);
   }
 }
 

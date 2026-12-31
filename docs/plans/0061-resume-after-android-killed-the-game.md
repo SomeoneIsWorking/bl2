@@ -67,14 +67,17 @@ region's load 25 microseconds to 110 ms, and none was refused.
 
 ## Where it stands
 
-Paused 2026-12-31. The code is on the branch `suspend` here and in win32-guest, and its last changes are not built, nor is the newer x86port it names. Next: build it, then save in
-a region, end the game and start it with `BL2_RESUME=1`; after that openSU's `tools.port_check --suspend`.
+2026-12-31, on the PC, on the branch `suspend` here and in win32-guest:
 
-- Saving works in play: 1591 MB written as a file of 713 MB in 11.3 s, and the game plays on afterwards.
-- Going on from it has not worked yet. The first try was refused, since a library the game loads late was put at another address than before; the
-  change for that is written and not tried.
-- openSU's `suspend` and `resume` are written (`src/suspend/opensu_link.*`) and neither built nor tried. A state is only taken by the very build that
-  wrote it, since the game's memory holds addresses which that build gave out.
+- A game saved in the middle of play goes on in a new process where it was: the same picture, at the usual pace, and the keyboard and mouse work.
+  Saving took 5 to 12 s for 1516 to 1903 MB (663 to 809 MB as a file), going on 7 to 9 s.
+- openSU's `tools.port_check --suspend` passes: the game suspends itself, closes and goes on at its next start. That was in the main menu; from
+  openSU itself it was not tried.
+- A state is only taken by the very build that wrote it, since the game's memory holds addresses which that build gave out.
+- Not checked: sound after going on, enemies and physics in motion, split screen, an open pause menu, a second save after going on.
+
+Before it goes to main: clang-tidy, a build with the pinned x86port (these runs used its working checkout), and an Android build, whose
+libraries may lack zstd.
 
 ## What lies outside the guest's memory
 

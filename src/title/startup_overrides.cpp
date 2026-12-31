@@ -103,8 +103,7 @@ private:
 ScriptEventListener startup_without_press_start(suspend::KeptState &kept) {
   auto skip = std::make_shared<PressStartSkip>();
   kept.add("title screen", skip);
-  return [skip = std::move(skip)](win32guest::abi::GuestCall &call,
-                                                     win32guest::process::Process &process) {
+  return [skip = std::move(skip)](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
     skip->process_event(call, process);
   };
 }

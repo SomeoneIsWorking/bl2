@@ -109,8 +109,7 @@ win32guest::process::GuestOverride opened_movies_override(std::vector<MovieEdit>
           .address = exe::MovieFile_Construct,
           .name = "MovieFile_Construct",
           .handler =
-              [movies](win32guest::abi::GuestCall &call,
-                                                                    win32guest::process::Process &process) {
+              [movies](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
                 movies->opened(call, process);
               },
           .stdcall_arguments = 3};

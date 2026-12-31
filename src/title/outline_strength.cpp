@@ -76,15 +76,14 @@ private:
 } // namespace
 
 win32guest::process::GuestOverride outline_strength_override(const config::PlayerSettings &settings,
-                                                            suspend::KeptState &kept) {
+                                                             suspend::KeptState &kept) {
   auto outlines = std::make_shared<Outlines>(settings);
   kept.add("outlines", outlines);
   return {.module = "Borderlands2.exe",
           .address = exe::EdgeDetectionPostProcessEffect_CreateSceneProxy,
           .name = "EdgeDetectionPostProcessEffect_CreateSceneProxy",
           .handler =
-              [outlines](win32guest::abi::GuestCall &call,
-                                                                win32guest::process::Process &process) {
+              [outlines](win32guest::abi::GuestCall &call, win32guest::process::Process &process) {
                 outlines->drawn(call, process);
               },
           .stdcall_arguments = 1};
