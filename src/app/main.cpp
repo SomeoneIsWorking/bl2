@@ -19,6 +19,7 @@
 #include "title/display_modes.hpp"
 #include "title/display_overrides.hpp"
 #include "title/dlc_installation.hpp"
+#include "title/engine_stops.hpp"
 #include "title/every_frame.hpp"
 #include "title/fire_key.hpp"
 #include "title/game_commands.hpp"
@@ -357,6 +358,7 @@ int run(std::span<char *const> arguments) {
     }
     options.overrides.push_back(bl2::title::outline_strength_override(settings));
     options.overrides.push_back(bl2::title::narrow_layout_override());
+    options.overrides.push_back(bl2::title::engine_stops_override());
     std::ranges::move(bl2::title::torn_cloth_overrides(), std::back_inserter(options.overrides));
     std::ranges::move(bl2::title::no_crossplay_overlay_overrides(), std::back_inserter(options.overrides));
     std::vector<bl2::title::MovieEdit> movie_edits;

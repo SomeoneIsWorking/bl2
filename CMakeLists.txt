@@ -226,6 +226,9 @@ set(bl2native_sources
   src/title/game_commands.cpp
   src/title/player_seats.cpp
   src/title/question.cpp
+  src/title/behavior_numbers.cpp
+  src/title/engine_stops.cpp
+  src/title/travel_rules.cpp
   src/title/screen_shape.cpp
   src/title/split_screen.cpp
   src/title/startup_overrides.cpp
@@ -237,7 +240,9 @@ set(bl2native_sources
   src/title/shared_halves.cpp
   src/title/shared_missions.cpp
   src/title/stations.cpp
+  src/title/world_objects.cpp
   src/title/worlds.cpp
+  src/title/worlds_journeys.cpp
   src/title/retail_build.cpp
   src/app/start_picture.cpp
   src/touch/frame_painter.cpp

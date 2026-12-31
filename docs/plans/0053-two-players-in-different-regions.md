@@ -123,9 +123,18 @@ In pieces that each work:
 - An objective done in one region counts in the other where the mission is at the same step, and is left alone where the player there does
   not have it. A line of dialogue that both regions begin is heard once.
 
+2026-12-31, two hidden copies on one PC over its network address:
+
+- The host travels alone, also while the guest has a menu open. The guest plays on in the region they shared, now with nobody of the host's machine
+  in it, and does not load the host's new one. The host comes back, both see each other again, and the region left empty is freed.
+  Twice in a row. A guest who leaves the session while the host is away has their region freed, and the host plays on.
+- Found on the way, and true in split screen too: a second region loaded cut the first one's chests, machines and mission objects off their
+  missions, and freeing it could stop the game. Each region's now have numbers of their own.
+
 ## Next
 
-1. The network, in the pieces above.
+1. The network, from piece 2 on.
+   A region opened beside another does not listen yet, so nobody can join a host who is in one until the host travels again.
 2. The other player's picture stands still less while a region loads ([caveats](../caveats.md)).
 
 A second copy of the game, with its picture in one half of the screen, got as far as two players in two regions on one PC (2026-12-30),
