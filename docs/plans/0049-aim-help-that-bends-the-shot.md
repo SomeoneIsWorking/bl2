@@ -31,4 +31,7 @@ since it fires as soon as the crosshair touches an enemy, before the enemy is in
   the reach.
 - Until 2026-12-31 the check for cover always answered that something was in the way, so no shot was bent, and the counts above say nothing:
   the engine leaves out a function that script code calls by a number, and `run_script` now sees to that. Since then a shot beside an
-  enemy goes to its body, and one with a wall between stays. The reach is still to be settled by counting.
+  enemy goes to its body, and one with a wall between stays.
+- Counted 2026-12-31 in Bloodshot Stronghold with a shotgun at live bandits, by their health, the help on for every other shot and the
+  crosshair up to three half widths beside the body: of the shots with the enemy at the crosshair 21 of 22 hit with it and 7 of 19 without
+  (most within ten metres). Of those without one there 9 of 54 and 9 of 57: it changes nothing. So the reach stays as it is.
