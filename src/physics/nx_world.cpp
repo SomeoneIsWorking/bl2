@@ -1,5 +1,6 @@
 #include "physics/nx_world.hpp"
 
+#include "physics/actor_filter.hpp"
 #include "physics/force_fields.hpp"
 #include "physics/jolt_runtime.hpp"
 #include "physics/nx_gpu_scene.hpp"
@@ -189,35 +190,6 @@ bool MaskFilter::passes(const GroupsMask &a, const GroupsMask &b) const {
          }) == result;
 }
 
-// Jolt's per-body-pair test, by the actors' places in this table.
-class NxWorld::ActorFilter final : public JPH::GroupFilter {
-public:
-  explicit ActorFilter(const NxWorld &world) : world_(world) {}
-
-  std::uint32_t place(NxActor &actor) {
-    if (free_.empty()) {
-      actors_.push_back(&actor);
-      return static_cast<std::uint32_t>(actors_.size() - 1);
-    }
-    const std::uint32_t id = free_.back();
-    free_.pop_back();
-    actors_.at(id) = &actor;
-    return id;
-  }
-  void vacate(std::uint32_t id) {
-    actors_.at(id) = nullptr;
-    free_.push_back(id);
-  }
-  [[nodiscard]] bool CanCollide(const JPH::CollisionGroup &a, const JPH::CollisionGroup &b) const override {
-    return world_.actors_meet(*actors_[a.GetGroupID()], *actors_[b.GetGroupID()]);
-  }
-
-private:
-  const NxWorld &world_;
-  std::vector<NxActor *> actors_;
-  std::vector<std::uint32_t> free_;
-};
-
 void NxTally::add(const NxTally &other) {
   steps += other.steps;
   seconds += other.seconds;
@@ -370,12 +342,16 @@ bool NxWorld::mass_from_shapes(NxActor &actor, MassWanted wanted) {
   return true;
 }
 
+void NxWorld::give_mass(NxActor &actor) {
+  actor.body->GetMotionPropertiesUnchecked()->SetMassProperties(freedoms(actor), mass_of(actor));
+}
+
 void NxWorld::refresh_mass(NxActor &actor) {
   if (!actor.dynamic) {
     return;
   }
   bodies().SetShape(actor.body->GetID(), weighted(actor), false, JPH::EActivation::DontActivate);
-  actor.body->GetMotionPropertiesUnchecked()->SetMassProperties(freedoms(actor), mass_of(actor));
+  give_mass(actor);
 }
 
 void NxWorld::refresh_flags(NxActor &actor) {
@@ -392,7 +368,7 @@ void NxWorld::refresh_flags(NxActor &actor) {
     tally_.simulated += motion == JPH::EMotionType::Dynamic ? 1 : 0;
   }
   actor.has_target = actor.has_target && motion == JPH::EMotionType::Kinematic;
-  actor.body->GetMotionPropertiesUnchecked()->SetMassProperties(freedoms(actor), mass_of(actor));
+  give_mass(actor);
   bodies().SetGravityFactor(id, (actor.body_flags & nx::kBodyNoGravity) != 0 ? 0.0f : 1.0f);
 }
 

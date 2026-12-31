@@ -67,7 +67,7 @@ region's load 25 microseconds to 110 ms, and none was refused.
 
 ## Where it stands
 
-Paused 2026-12-31. The code is on the branch `suspend` here and in win32-guest, and its last changes are not built. Next: build it, then save in
+Paused 2026-12-31. The code is on the branch `suspend` here and in win32-guest, and its last changes are not built, nor is the newer x86port it names. Next: build it, then save in
 a region, end the game and start it with `BL2_RESUME=1`; after that openSU's `tools.port_check --suspend`.
 
 - Saving works in play: 1591 MB written as a file of 713 MB in 11.3 s, and the game plays on afterwards.

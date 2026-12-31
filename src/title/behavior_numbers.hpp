@@ -16,6 +16,13 @@ public:
   // `beside` says whether the world being made is one more. This must outlive the process.
   win32guest::process::GuestOverride override(std::function<bool()> beside);
 
+  void save(win32guest::state::Writer &out) const {
+    out.value(regions_);
+  }
+  void load(win32guest::state::Reader &in) {
+    regions_ = in.value<std::uint32_t>();
+  }
+
 private:
   std::uint32_t regions_ = 0; // made since the last world that was alone
 };

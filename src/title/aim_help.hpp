@@ -23,6 +23,9 @@ public:
   // How many shots of the player's there were, and how many it bent.
   void report() const;
 
+  void save(win32guest::state::Writer &out, win32guest::process::Process &process) override;
+  void load(win32guest::state::Reader &in, win32guest::process::Process &process) override;
+
 private:
   struct Shot;
   void install(const PlayerTick &tick);

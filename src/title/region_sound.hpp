@@ -50,6 +50,9 @@ public:
   // for everyone, and here without a sound.
   void speaks(const Frame &frame, std::uint32_t component);
 
+  void save(win32guest::state::Writer &out) const;
+  void load(win32guest::state::Reader &in);
+
 private:
   using GuestCall = win32guest::abi::GuestCall;
   using Process = win32guest::process::Process;

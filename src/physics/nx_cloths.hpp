@@ -17,6 +17,8 @@
 namespace bl2::physics {
 
 class LevelBricks;
+class PhysicsReader;
+class PhysicsWriter;
 
 // An NxMeshData: what the game reads the cloth's surface from, to draw it.
 struct ClothBuffers {
@@ -130,6 +132,10 @@ public:
   void take_results(const SolverResults &results);
   // Something near moved.
   void wake_all();
+
+  // A new scene is given every vertex again.
+  void save(PhysicsWriter &archive) const;
+  void load(PhysicsReader &archive);
 
   [[nodiscard]] const std::vector<NxCloth *> &cloths() const {
     return cloths_;

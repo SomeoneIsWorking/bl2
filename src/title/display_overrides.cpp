@@ -1,4 +1,5 @@
 #include "title/display_overrides.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
@@ -220,6 +221,20 @@ public:
     continue_past_frame_setup(call, process, exe::SystemSettings_ConsoleCommand);
   }
 
+  void save(win32guest::state::Writer &out) const {
+    out.value(menu_);
+    out.value(window_);
+    out.value(full_screen_);
+    out.value(picture_);
+  }
+  // The window is a new one, which the player may not drag yet, and its display may be another.
+  void load(win32guest::state::Reader &in) {
+    menu_ = in.value<std::uint32_t>();
+    window_ = in.value<std::uint32_t>();
+    full_screen_ = in.value<bool>();
+    picture_ = in.value<PictureSize>();
+  }
+
 private:
   static constexpr int kNear = 2;
   static constexpr PictureSize kAnySize{.width = 65536, .height = 65536};
@@ -349,8 +364,13 @@ win32guest::process::GuestOverride mouse_override(std::uint32_t address,
 
 } // namespace
 
-DisplayMenus display_menus(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display) {
+DisplayMenus display_menus(DisplayModes modes,
+                           FrameRates rates,
+                           config::PlayerSettings &settings,
+                           bool on_display,
+                           suspend::KeptState &kept) {
   auto menu = std::make_shared<DisplayMenu>(std::move(modes), std::move(rates), settings, on_display);
+  kept.add("display", menu);
   return {.overrides = {{.module = "Borderlands2.exe",
                          .address = exe::WillowSystemSettings_LoadSystemSettings,
                          .name = "WillowSystemSettings_LoadSystemSettings",

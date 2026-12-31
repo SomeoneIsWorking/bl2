@@ -41,6 +41,10 @@ public:
   }
   void report() const;
 
+  // Without what the GPU is at: a new scene goes on from what the game last knew.
+  void save(PhysicsWriter &archive) const;
+  void load(PhysicsReader &archive);
+
 private:
   NxWorld &world_;
   LevelBricks level_;

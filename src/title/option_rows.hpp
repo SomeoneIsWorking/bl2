@@ -9,6 +9,10 @@
 #include <memory>
 #include <vector>
 
+namespace bl2::suspend {
+class KeptState;
+}
+
 namespace bl2::title {
 
 // The rows the port adds to the game's options pages (bl2-decomp docs/notes/options-menu.md). Their values live in
@@ -26,7 +30,9 @@ struct OptionRows {
   ScriptEventListener listener;
 };
 // `devices`, if any, have their rows on the controller page, before the button preset (plan 0051).
-OptionRows
-option_rows(config::PlayerSettings &settings, OptionRowChoice shown, std::shared_ptr<DeviceRows> devices = nullptr);
+OptionRows option_rows(config::PlayerSettings &settings,
+                       OptionRowChoice shown,
+                       std::shared_ptr<DeviceRows> devices,
+                       suspend::KeptState &kept);
 
 } // namespace bl2::title

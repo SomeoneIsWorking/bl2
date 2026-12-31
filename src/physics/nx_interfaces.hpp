@@ -2,6 +2,8 @@
 
 #include "physics/nx_slots.hpp"
 
+#include <array>
+
 namespace bl2::physics {
 
 // Every Nx interface the module answers. The slot counts are PhysXCore's (bl2-decomp tools/re/nx_slots.py).
@@ -28,6 +30,7 @@ struct NxModule::Interfaces {
   NxInterface linear_kernel;
 
   [[nodiscard]] NxInterface &shape(nx::ShapeType type);
+  [[nodiscard]] std::array<NxInterface *, 20> all();
 };
 
 } // namespace bl2::physics

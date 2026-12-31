@@ -1,4 +1,5 @@
 #include "title/startup_overrides.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_objects.hpp"
 
@@ -38,6 +39,19 @@ public:
       // An event no deeper than extBeginWait's: the title screen's handler has returned.
       step_ = Step::kDone;
       begin_startup(process, call.thread_id());
+    }
+  }
+
+  void save(win32guest::state::Writer &out) const {
+    out.value(step_);
+    for (const std::uint32_t word : {movie_, event_stack_, thread_}) {
+      out.value(word);
+    }
+  }
+  void load(win32guest::state::Reader &in) {
+    step_ = in.value<Step>();
+    for (std::uint32_t *const word : {&movie_, &event_stack_, &thread_}) {
+      *word = in.value<std::uint32_t>();
     }
   }
 
@@ -86,8 +100,10 @@ private:
 
 } // namespace
 
-ScriptEventListener startup_without_press_start() {
-  return [skip = std::make_shared<PressStartSkip>()](win32guest::abi::GuestCall &call,
+ScriptEventListener startup_without_press_start(suspend::KeptState &kept) {
+  auto skip = std::make_shared<PressStartSkip>();
+  kept.add("title screen", skip);
+  return [skip = std::move(skip)](win32guest::abi::GuestCall &call,
                                                      win32guest::process::Process &process) {
     skip->process_event(call, process);
   };

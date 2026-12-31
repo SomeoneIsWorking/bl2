@@ -46,6 +46,11 @@ NxInterface &NxModule::Interfaces::shape(nx::ShapeType type) {
   throw std::runtime_error(std::format("no PhysX shape has type {}", static_cast<std::uint32_t>(type)));
 }
 
+std::array<NxInterface *, 20> NxModule::Interfaces::all() {
+  return {&sdk,   &scene,  &actor, &plane,        &sphere, &box,      &capsule,     &wheel, &convex, &mesh, &height_field,
+          &joint, &d6, &material, &compartment, &fluid, &cloth, &force_field, &force_field_shapes, &linear_kernel};
+}
+
 NxModule::NxModule(win32guest::imports::Catalog &catalog)
     : interfaces_(new Interfaces{
           .sdk = {"sdk",
@@ -71,27 +76,7 @@ NxModule::NxModule(win32guest::imports::Catalog &catalog)
           .force_field = {"force-field", 36, {force_field_slots()}},
           .force_field_shapes = {"force-field-shapes", 13, {force_field_shapes_slots()}},
           .linear_kernel = {"linear-kernel", 29, {linear_kernel_slots()}}}) {
-  Interfaces &all = *interfaces_;
-  for (const NxInterface *interface : {&all.sdk,
-                                       &all.scene,
-                                       &all.actor,
-                                       &all.plane,
-                                       &all.sphere,
-                                       &all.box,
-                                       &all.capsule,
-                                       &all.wheel,
-                                       &all.convex,
-                                       &all.mesh,
-                                       &all.height_field,
-                                       &all.joint,
-                                       &all.d6,
-                                       &all.material,
-                                       &all.compartment,
-                                       &all.fluid,
-                                       &all.cloth,
-                                       &all.force_field,
-                                       &all.force_field_shapes,
-                                       &all.linear_kernel}) {
+  for (const NxInterface *interface : interfaces_->all()) {
     interface->add_to(catalog);
   }
 }

@@ -14,11 +14,17 @@
 
 namespace bl2::physics {
 
+class PhysicsReader;
+class PhysicsWriter;
+
 // The level's surfaces cut into cubes for the GPU solver, each made the first time a particle or a cloth comes near it.
 // The solver holds a particle still while its cube is not there yet; a cloth moves through.
 class LevelBricks {
 public:
   explicit LevelBricks(NxWorld &world) : world_(world) {}
+
+  void save(PhysicsWriter &archive) const;
+  void load(PhysicsReader &archive);
 
   // The surfaces a fluid or cloth of this collision group and mask meets, as the solver's `level`.
   std::uint32_t level_for(std::uint16_t group, const GroupsMask &mask);

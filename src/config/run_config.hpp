@@ -26,6 +26,10 @@ struct RunConfig {
   std::filesystem::path guest_profile;
   // Where bug reports are saved: `<user data>/bug-reports`, beside the guest profile.
   std::filesystem::path bug_reports;
+  // Where a suspended game lies: `<user data>/suspended`.
+  std::filesystem::path suspended;
+  // The run goes on from it (`BL2_RESUME`).
+  bool resume = false;
   // Windows stay unmapped while the guest sees them shown (`BL2_HIDDEN_WINDOW`): how tools run.
   bool hidden_windows = false;
   // The host processor runs the game's code itself, in place of x86port's JIT (`BL2_HOST_CPU`; plan 0013).
@@ -101,7 +105,7 @@ struct RunConfig {
 // `BL2_HOST_CPU`; `BL2_PROFILE`; `BL2_PERF_MAP`; `BL2_NX_CENSUS`; `BL2_CHECK_MARK`; `BL2_RETAIL_PHYSICS`;
 // `BL2_RETAIL_MOVIES`; `BL2_RETAIL_SCENES`; `BL2_RETAIL_MENU_NOTICES`; `BL2_RETAIL_QUALITY`; `BL2_SILENT_MOVIES`;
 // `BL2_RETAIL_DLC_INSTALL`; `BL2_RETAIL_PRESS_START`; `BL2_RETAIL_SCOPED_STICK`; `BL2_RETAIL_RESOLUTIONS`; `BL2_TOUCH`;
-// `BL2_SCREEN`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created
+// `BL2_SCREEN`; `BL2_RESUME`; `BL2_CONTROL_PORT`; `BL2_BUG_REPORT_KEY`; the guest profile under the user-data directory, created
 // here. Throws std::invalid_argument with the usage on a bad command line or a missing variable, std::runtime_error
 // when the profile cannot be made.
 RunConfig load_run_config(std::span<char *const> arguments);

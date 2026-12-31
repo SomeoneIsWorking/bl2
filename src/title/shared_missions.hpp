@@ -36,6 +36,13 @@ public:
   // Nothing when it is about a mission this copy has not loaded.
   static std::optional<Step> from_another(const Frame &frame, const session::Step &step);
 
+  void save(win32guest::state::Writer &out) const {
+    out.values(std::span<const Step>(steps_));
+  }
+  void load(win32guest::state::Reader &in) {
+    steps_ = in.values<Step>();
+  }
+
 private:
   std::vector<Step> steps_;
   bool counts_ = false; // what is told now has been told elsewhere

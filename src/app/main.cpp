@@ -14,6 +14,9 @@
 #include "steam/steam_api_services.hpp"
 #include "steam/steam_host.hpp"
 #include "steam/steam_saves.hpp"
+#include "suspend/kept_state.hpp"
+#include "suspend/opensu_link.hpp"
+#include "suspend/suspension.hpp"
 #include "title/aim_help.hpp"
 #include "title/call_trace.hpp"
 #include "title/display_modes.hpp"
@@ -71,6 +74,9 @@
 #include <jni.h>
 #endif
 #include <SDL3/SDL_video.h>
+#if defined(BL2_OPENSU)
+#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -83,6 +89,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -170,6 +177,17 @@ bl2::app::StartPicture::Parts start_picture(const std::filesystem::path &install
   return parts;
 }
 
+// What run() answers when the game has to be started anew.
+constexpr int kStartAgain = -1;
+
+#if defined(BL2_OPENSU)
+// This program from the beginning, as if openSU had not started it: it would ask for the same again.
+void start_again(char **arguments) {
+  unsetenv("OPENSU_PORT_SOCKET");
+  execv("/proc/self/exe", arguments);
+}
+#endif
+
 int run(std::span<char *const> arguments) {
   try {
 #if defined(__ANDROID__)
@@ -212,8 +230,13 @@ int run(std::span<char *const> arguments) {
     bridge->clear_what_is_overwritten();
 #endif
     const auto menu = std::make_shared<bl2::title::FirstMenu>(config.retail_press_start);
-    bridge->set_overlay(std::make_shared<bl2::app::StartPicture>(start_picture(install, menu, touch)));
+    const auto picture = std::make_shared<bl2::app::StartPicture>(start_picture(install, menu, touch));
+    bridge->set_overlay(picture);
     options.extensions.push_back(std::move(bridge));
+    auto keeps = std::make_unique<bl2::suspend::KeptState>();
+    bl2::suspend::KeptState &kept = *keeps;
+    options.extensions.push_back(std::move(keeps));
+    kept.add("start picture", picture);
     auto bug_reports = std::make_unique<bl2::report::BugReports>(config, config.bug_reports, frames);
     bl2::report::BugReports &reports = *bug_reports;
     options.host_event_filters.push_back(std::move(bug_reports));
@@ -264,7 +287,7 @@ int run(std::span<char *const> arguments) {
       }
       const bool on_display = !config.screen && !config.hidden_windows;
       bl2::title::DisplayMenus menus =
-          bl2::title::display_menus(modes, bl2::title::FrameRates(display_rate(config)), settings, on_display);
+          bl2::title::display_menus(modes, bl2::title::FrameRates(display_rate(config)), settings, on_display, kept);
       std::ranges::move(menus.overrides, std::back_inserter(options.overrides));
 #if !defined(__ANDROID__) // there Auto is a height for the chip, and the screen stays the same
       frame_actions.push_back(std::move(menus.follow_window));
@@ -275,10 +298,12 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_movies) {
       options.overrides.push_back(bl2::title::skippable_movies_override());
     }
-    bl2::title::Worlds worlds([&settings] {
+    const auto regions = std::make_shared<bl2::title::Worlds>([&settings] {
       return settings.choices().travel_apart;
     });
-    bl2::title::PlayerSeats seats = touch ? bl2::title::PlayerSeats{} : bl2::title::player_seats(worlds);
+    kept.add("regions", regions);
+    bl2::title::Worlds &worlds = *regions;
+    bl2::title::PlayerSeats seats = touch ? bl2::title::PlayerSeats{} : bl2::title::player_seats(worlds, kept);
     if (!config.retail_scenes) {
       bl2::title::SkippableScenes scenes = bl2::title::skippable_scenes(worlds, seats.player_of);
       options.overrides.push_back(std::move(scenes.step));
@@ -303,6 +328,10 @@ int run(std::span<char *const> arguments) {
     frame_actions.push_back(bl2::title::pickups_by_themselves(worlds, [&settings, by_touch = config.touch_controls] {
       return bl2::config::pickups_by_themselves_on(settings.choices(), by_touch);
     }));
+    bl2::suspend::OpenSuLink opensu;
+    frame_actions.push_back([&opensu](const bl2::title::Frame & /*frame*/) {
+      opensu.frame();
+    });
     bl2::title::GameCommands commands(devices, worlds);
     if (config.control_port) {
       frame_actions.push_back([&commands](const bl2::title::Frame &frame) {
@@ -315,11 +344,12 @@ int run(std::span<char *const> arguments) {
                                                            .claptrap = !config.retail_scenes,
                                                            .toggles = !config.touch_controls,
                                                            .touch_buttons = config.touch_controls},
-                                                          std::move(devices));
+                                                          std::move(devices),
+                                                          kept);
     std::ranges::move(rows.overrides, std::back_inserter(options.overrides));
     std::vector<bl2::title::ScriptEventListener> listeners = {std::move(rows.listener)};
     if (!config.retail_press_start) {
-      listeners.push_back(bl2::title::startup_without_press_start());
+      listeners.push_back(bl2::title::startup_without_press_start(kept));
     }
     std::vector<bl2::title::PlayerTickAction> ticks;
     auto help = std::make_unique<bl2::title::AimHelp>(catalog, [&settings, by_touch = config.touch_controls] {
@@ -356,7 +386,7 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_scoped_stick) {
       options.overrides.push_back(bl2::title::scoped_stick_override(settings));
     }
-    options.overrides.push_back(bl2::title::outline_strength_override(settings));
+    options.overrides.push_back(bl2::title::outline_strength_override(settings, kept));
     options.overrides.push_back(bl2::title::narrow_layout_override());
     options.overrides.push_back(bl2::title::engine_stops_override());
     std::ranges::move(bl2::title::torn_cloth_overrides(), std::back_inserter(options.overrides));
@@ -370,7 +400,7 @@ int run(std::span<char *const> arguments) {
         return bl2::title::with_larger_menus(path, movie, touch->menu_scale());
       });
     }
-    options.overrides.push_back(bl2::title::opened_movies_override(std::move(movie_edits)));
+    options.overrides.push_back(bl2::title::opened_movies_override(std::move(movie_edits), kept));
     if (!config.retail_quality) {
       options.overrides.push_back(bl2::title::first_quality_override(
           config.guest_profile / bl2::title::kEngineSettingsRelativePath, kFirstQuality));
@@ -415,9 +445,23 @@ int run(std::span<char *const> arguments) {
     if (!config.retail_dlc_install) {
       bl2::title::install_dlc_synchronously(process);
     }
+    bl2::suspend::Suspension suspension(process, config.suspended);
+    if (config.resume || opensu.resume_asked()) {
+      if (const auto refused = suspension.read()) {
+        lucent::warn("suspend", "{}", refused->reason);
+        opensu.resume_refused(refused->reason);
+        if (config.resume) {
+          throw std::runtime_error(refused->reason);
+        }
+        if (refused->spent) {
+          return kStartAgain;
+        }
+      }
+    }
+    const std::jthread for_opensu = opensu.serve(suspension);
     std::optional<bl2::control::ControlServer> control;
     if (config.control_port) {
-      control.emplace(*config.control_port, frames, reports, commands);
+      control.emplace(*config.control_port, frames, reports, commands, suspension);
     }
     const auto report = [&] {
       process.thunks().report();
@@ -479,5 +523,10 @@ int main(int argc, char **argv) {
 #endif
   const int code = run(std::span<char *const>(argv, argc));
   std::fflush(nullptr);
+#if defined(BL2_OPENSU)
+  if (code == kStartAgain) {
+    start_again(argv);
+  }
+#endif
   std::_Exit(code);
 }

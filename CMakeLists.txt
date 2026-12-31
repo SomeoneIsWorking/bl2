@@ -15,7 +15,7 @@ include(CheckPIESupported)
 check_pie_supported()
 
 # Shared repositories and the DXVK prefix are resolved by tools/bl2/shared_repos.py and passed in; there is no default.
-foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_WIN32GUEST_DIR BL2_SYMBOL_CONSTANTS_DIR BL2_TOUCH_UI_DIR)
+foreach(dir BL2_X86PORT_DIR BL2_JITCOMMON_DIR BL2_LUCENT_DIR BL2_GAME_SUSPEND_DIR BL2_WIN32GUEST_DIR BL2_SYMBOL_CONSTANTS_DIR BL2_TOUCH_UI_DIR)
   if(NOT ${dir} OR NOT EXISTS "${${dir}}/CMakeLists.txt")
     message(FATAL_ERROR "${dir} is not set to a checkout. Configure through "
                         "`uv run --frozen python tools/build.py`, which resolves the pinned shared repositories.")
@@ -28,6 +28,7 @@ add_subdirectory("${BL2_X86PORT_DIR}" "${CMAKE_BINARY_DIR}/x86port" EXCLUDE_FROM
 # The talk between copies in one session is lucent::online's, on OpenSSL.
 set(LUCENT_BUILD_ONLINE ON CACHE BOOL "lucent option" FORCE)
 add_subdirectory("${BL2_LUCENT_DIR}" "${CMAKE_BINARY_DIR}/lucent" EXCLUDE_FROM_ALL)
+add_subdirectory("${BL2_GAME_SUSPEND_DIR}" "${CMAKE_BINARY_DIR}/game-suspend" EXCLUDE_FROM_ALL)
 add_subdirectory("${BL2_WIN32GUEST_DIR}" "${CMAKE_BINARY_DIR}/win32guest" EXCLUDE_FROM_ALL)
 
 # The controls drawn for a touch screen, with the art they show.
@@ -178,6 +179,8 @@ set(bl2native_sources
   src/physics/nx_material_slots.cpp
   src/physics/nx_module.cpp
   src/physics/nx_particles.cpp
+  src/physics/nx_saved.cpp
+  src/physics/nx_saved_world.cpp
   src/physics/nx_scene_slots.cpp
   src/physics/nx_shape_slots.cpp
   src/physics/nx_slots.cpp
@@ -187,6 +190,9 @@ set(bl2native_sources
   src/report/bug_report_form.cpp
   src/report/bug_reports.cpp
   src/report/form_window.cpp
+  src/suspend/build_identity.cpp
+  src/suspend/opensu_link.cpp
+  src/suspend/suspension.cpp
   src/steam/app_manifest.cpp
   src/steam/key_values.cpp
   src/steam/steam_account.cpp
@@ -267,7 +273,31 @@ else()
 endif()
 target_include_directories(bl2native PRIVATE src)
 find_package(ZLIB REQUIRED)
-target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver lucent::lucent lucent::online Jolt SDL3::SDL3-shared)
+target_link_libraries(bl2native PRIVATE ZLIB::ZLIB touch_ui::touch_ui PkgConfig::BL2_DXVK bl2_symbols bl2functions win32guest::win32guest win32guest::d3d9 bl2solver lucent::lucent lucent::online game_suspend::game_suspend Jolt SDL3::SDL3-shared)
+if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$")
+  target_link_options(bl2native PRIVATE -Wl,--build-id=sha1) # src/suspend/build_identity.cpp
+endif()
+# openSU's port kit (src/suspend/opensu_link.cpp): two MIT files of its public repository and the JSON header they need, each
+# pinned by its hash. openSU is a Linux program, so no other build has it.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(opensu_port "${CMAKE_BINARY_DIR}/opensu-port")
+  set(opensu_port_url
+    "https://raw.githubusercontent.com/SomeoneIsWorking/opensu/aa2541c02830113a3cbd4bb92999f32866abc789/sdk/port")
+  file(DOWNLOAD "${opensu_port_url}/port.hpp" "${opensu_port}/port.hpp"
+    EXPECTED_HASH SHA256=b76625b41dd0e8526dda30f674e54cb54a07bc8f0267d3778163c5d35e5e6000)
+  file(DOWNLOAD "${opensu_port_url}/port.cpp" "${opensu_port}/port.cpp"
+    EXPECTED_HASH SHA256=2b7f16bdf5538b663e9cbda1667a771fb3457c94ebb343b819be83363b59084a)
+  file(DOWNLOAD "https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp"
+    "${opensu_port}/nlohmann/json.hpp"
+    EXPECTED_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63)
+  find_package(Threads REQUIRED)
+  add_library(bl2_opensu_port STATIC "${opensu_port}/port.cpp")
+  target_include_directories(bl2_opensu_port SYSTEM PUBLIC "${opensu_port}")
+  target_compile_features(bl2_opensu_port PUBLIC cxx_std_20)
+  target_link_libraries(bl2_opensu_port PRIVATE Threads::Threads)
+  target_link_libraries(bl2native PRIVATE bl2_opensu_port)
+  set_source_files_properties(src/suspend/opensu_link.cpp src/app/main.cpp PROPERTIES COMPILE_DEFINITIONS BL2_OPENSU)
+endif()
 if(MSVC)
   target_compile_options(bl2native PRIVATE /W4 /WX)
 else()

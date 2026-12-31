@@ -13,6 +13,8 @@
 namespace bl2::physics {
 
 struct NxCall;
+class PhysicsReader;
+class PhysicsWriter;
 
 // Jolt shapes for the Nx ones. A convex hull, triangle mesh or height field is read out of the retail
 // SDK's object through its own accessors, once for as long as any shape uses it.
@@ -27,6 +29,9 @@ public:
 
   // Names in the log a frame the game spent on building shapes, as it does when a part of the level comes in.
   void next_frame();
+
+  void save(PhysicsWriter &archive) const;
+  void load(PhysicsReader &archive);
 
   [[nodiscard]] double seconds() const {
     return seconds_;

@@ -1,4 +1,5 @@
 #include "title/region_sound.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
@@ -275,6 +276,48 @@ void RegionSound::set(Process &process, std::uint32_t thread_id, std::vector<Reg
   };
   std::erase_if(music_, gone);
   std::erase_if(states_, gone);
+}
+
+void RegionSound::save(win32guest::state::Writer &out) const {
+  out.values(std::span<const Region>(regions_));
+  out.value(world_);
+  suspend::save_map(out, world_of_);
+  suspend::save_map(out, music_);
+  out.value(static_cast<std::uint32_t>(states_.size()));
+  for (const auto &[region, states] : states_) {
+    out.value(region);
+    suspend::save_map(out, states);
+  }
+  suspend::save_map(out, voices_);
+  out.value(static_cast<std::uint32_t>(lines_.size()));
+  for (const auto &[line, spoken] : lines_) {
+    out.value(line);
+    out.value(spoken.world);
+    out.value(std::chrono::nanoseconds(std::chrono::steady_clock::now() - spoken.began).count());
+  }
+  out.values(std::span<const std::uint32_t>(std::vector(hushed_.begin(), hushed_.end())));
+}
+
+void RegionSound::load(win32guest::state::Reader &in) {
+  regions_ = in.values<Region>();
+  world_ = in.value<std::uint32_t>();
+  suspend::load_map(in, world_of_);
+  suspend::load_map(in, music_);
+  states_.clear();
+  for (auto left = in.value<std::uint32_t>(); left != 0; --left) {
+    const auto region = in.value<std::uint32_t>();
+    suspend::load_map(in, states_[region]);
+  }
+  suspend::load_map(in, voices_);
+  lines_.clear();
+  for (auto left = in.value<std::uint32_t>(); left != 0; --left) {
+    const auto line = in.value<std::uint32_t>();
+    const auto world = in.value<std::uint32_t>();
+    const std::chrono::nanoseconds ago(in.value<std::chrono::nanoseconds::rep>());
+    lines_[line] = {.world = world, .began = std::chrono::steady_clock::now() - ago};
+  }
+  const std::vector<std::uint32_t> hushed = in.values<std::uint32_t>();
+  hushed_ = {hushed.begin(), hushed.end()};
 }
 
 } // namespace bl2::title

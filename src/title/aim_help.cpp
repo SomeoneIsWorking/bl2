@@ -253,6 +253,20 @@ void AimHelp::bend(const Shot &shot, std::array<std::int32_t, 3> &rotation) {
   ++bent_;
 }
 
+void AimHelp::save(win32guest::state::Writer &out, Process & /*process*/) {
+  out.value(installed_);
+  for (const std::uint32_t word : {function_, scratch_, shots_, bent_}) {
+    out.value(word);
+  }
+}
+
+void AimHelp::load(win32guest::state::Reader &in, Process & /*process*/) {
+  installed_ = in.value<bool>();
+  for (std::uint32_t *const word : {&function_, &scratch_, &shots_, &bent_}) {
+    *word = in.value<std::uint32_t>();
+  }
+}
+
 void AimHelp::report() const {
   if (shots_ != 0) {
     lucent::info("aim-help", "{} of the player's {} shots went to the enemy at the crosshair", bent_, shots_);

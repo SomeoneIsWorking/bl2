@@ -1,4 +1,5 @@
 #include "title/worlds.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
@@ -817,6 +818,91 @@ void Worlds::end_when_together(const Frame &frame) {
     worlds_.clear();
     world_of_.clear();
     current_ = 0;
+  }
+}
+
+namespace {
+
+// A journey, of a kind private to Worlds.
+template <class Journey> void save_journey(win32guest::state::Writer &out, const Journey &journey) {
+  out.value(journey.player);
+  out.value(journey.station);
+  out.text(journey.region);
+}
+template <class Journey> void load_journey(win32guest::state::Reader &in, Journey &journey) {
+  journey.player = in.value<std::uint32_t>();
+  journey.station = in.value<std::uint32_t>();
+  journey.region = in.text();
+}
+template <class Journey> void save_journeys(win32guest::state::Writer &out, const std::vector<Journey> &journeys) {
+  out.value(static_cast<std::uint32_t>(journeys.size()));
+  for (const Journey &journey : journeys) {
+    save_journey(out, journey);
+  }
+}
+template <class Journey> void load_journeys(win32guest::state::Reader &in, std::vector<Journey> &journeys) {
+  journeys.resize(in.value<std::uint32_t>());
+  for (Journey &journey : journeys) {
+    load_journey(in, journey);
+  }
+}
+
+} // namespace
+
+void Worlds::save(win32guest::state::Writer &out) const {
+  rules_.save(out);
+  playing_alone_.save(out);
+  sound_.save(out);
+  missions_.save(out);
+  numbers_.save(out);
+  out.value(static_cast<std::uint32_t>(worlds_.size()));
+  for (const Held &held : worlds_) {
+    out.value(held.world);
+    out.text(held.region);
+    out.value(held.next_maps);
+    out.value(held.first_map);
+    out.value(held.pause_lent);
+  }
+  out.value(static_cast<std::uint32_t>(current_));
+  suspend::save_map(out, world_of_);
+  save_journeys(out, asked_);
+  out.value(journey_.has_value());
+  if (journey_) {
+    save_journey(out, *journey_);
+  }
+  save_journeys(out, arrivals_);
+  out.values(std::span<const Traveller>(travelling_));
+  for (const std::uint32_t word : {closed_, leaving_, arriving_, renamed_}) {
+    out.value(word);
+  }
+}
+
+void Worlds::load(win32guest::state::Reader &in) {
+  rules_.load(in);
+  playing_alone_.load(in);
+  sound_.load(in);
+  missions_.load(in);
+  numbers_.load(in);
+  worlds_.resize(in.value<std::uint32_t>());
+  for (Held &held : worlds_) {
+    held.world = in.value<std::uint32_t>();
+    held.region = in.text();
+    held.next_maps = in.value<decltype(held.next_maps)>();
+    held.first_map = in.value<decltype(held.first_map)>();
+    held.pause_lent = in.value<bool>();
+  }
+  current_ = in.value<std::uint32_t>();
+  suspend::load_map(in, world_of_);
+  load_journeys(in, asked_);
+  journey_.reset();
+  if (in.value<bool>()) {
+    journey_ = Journey{};
+    load_journey(in, *journey_);
+  }
+  load_journeys(in, arrivals_);
+  travelling_ = in.values<Traveller>();
+  for (std::uint32_t *const word : {&closed_, &leaving_, &arriving_, &renamed_}) {
+    *word = in.value<std::uint32_t>();
   }
 }
 

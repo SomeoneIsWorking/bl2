@@ -1,4 +1,5 @@
 #include "title/player_seats.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
@@ -91,8 +92,49 @@ bool options_open(const AddressSpace &memory, std::uint32_t menu) {
 class Places final : public DeviceRows {
 public:
   Places() {
-    seats_.arrived({.id = std::string(kKeyboard), .kind = Kind::keyboard});
-    seats_.assign_on_arrival(kKeyboard, kFirst);
+    keyboard_arrives();
+  }
+
+  // The gamepads go by who they are; those plugged in are met again at the next frame.
+  void save(win32guest::state::Writer &out) const {
+    const std::vector<lucent::player_devices::Place> places = seats_.places();
+    out.value(static_cast<std::uint32_t>(places.size()));
+    for (const lucent::player_devices::Place &place : places) {
+      out.text(place.id);
+      out.value(place.kind);
+      out.value(static_cast<std::uint32_t>(place.player));
+    }
+    out.value(static_cast<std::uint32_t>(shown_.size()));
+    for (const std::string &id : shown_) {
+      out.text(id);
+    }
+    out.text(asking_.value_or(""));
+    for (const bool flag : {joins_, joining_, after_page_, was_here_}) {
+      out.value(flag);
+    }
+    out.value(question_);
+  }
+  void load(win32guest::state::Reader &in) {
+    std::vector<lucent::player_devices::Place> places(in.value<std::uint32_t>());
+    for (lucent::player_devices::Place &place : places) {
+      place.id = in.text();
+      place.kind = in.value<Kind>();
+      place.player = in.value<std::uint32_t>();
+    }
+    seats_ = Seats(2);
+    seats_.restore(places);
+    keyboard_arrives();
+    shown_.resize(in.value<std::uint32_t>());
+    for (std::string &id : shown_) {
+      id = in.text();
+    }
+    const std::string asking = in.text();
+    asking_ = asking.empty() ? std::nullopt : std::optional(asking);
+    for (bool *const flag : {&joins_, &joining_, &after_page_, &was_here_}) {
+      *flag = in.value<bool>();
+    }
+    question_ = in.value<Question>();
+    back_ = true;
   }
 
   // An event of the host's, before the game hears of it. True: it does not.
@@ -127,6 +169,9 @@ public:
   // Once a frame on the game's own thread, in menus too, before it reads the gamepads.
   void frame(Process &process, std::uint32_t thread_id) {
     meet_gamepads(process.gamepads());
+    if (std::exchange(back_, false) && was_here_ && !seats_.device_of(kSecond)) {
+      without_ = kSecond; // theirs is not plugged in any more
+    }
     answer(process, thread_id);
     let_second_in(process, thread_id);
     sit(process);
@@ -211,6 +256,11 @@ public:
   }
 
 private:
+  void keyboard_arrives() {
+    seats_.arrived({.id = std::string(kKeyboard), .kind = Kind::keyboard});
+    seats_.assign_on_arrival(kKeyboard, kFirst);
+  }
+
   // The player of each of the page's rows, as text to compare.
   [[nodiscard]] std::vector<std::string> users() const {
     std::vector<std::string> all;
@@ -392,6 +442,7 @@ private:
   bool joining_ = false;                           // the second player has a device and is not in the game yet
   bool after_page_ = false; // and joins once the options are closed: the row may be on its way to "Nobody"
   bool was_here_ = false;
+  bool back_ = false; // from a state, and no frame has run
   Question question_;
   std::optional<SDL_JoystickID> held_; // whose button was taken from the game, and which
   std::uint8_t held_button_ = 0;
@@ -422,8 +473,9 @@ void hand_over(const Places &places, Worlds &worlds, GuestCall &call, Process &p
 
 } // namespace
 
-PlayerSeats player_seats(Worlds &worlds) {
+PlayerSeats player_seats(Worlds &worlds, suspend::KeptState &kept) {
   auto places = std::make_shared<Places>();
+  kept.add("seats", places);
   const auto entry = [](std::uint32_t address, const char *name, std::uint8_t arguments, auto handler) {
     return win32guest::process::GuestOverride{.module = "Borderlands2.exe",
                                               .address = address,

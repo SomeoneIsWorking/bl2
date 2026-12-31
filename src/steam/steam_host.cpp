@@ -279,4 +279,29 @@ void SteamHost::build_objects(win32guest::process::Process &process) {
   write_string(space, country_, kCountry);
 }
 
+void SteamHost::save(win32guest::state::Writer &out, win32guest::process::Process & /*process*/) {
+  out.value(steam_id());
+  out.value(initialised_);
+  out.value(objects_);
+  for (const std::uint32_t text : {language_, persona_, empty_, country_}) {
+    out.value(text);
+  }
+  out.value(next_call_);
+  out.values(std::span<const std::uint64_t>(std::vector(failed_calls_.begin(), failed_calls_.end())));
+}
+
+void SteamHost::load(win32guest::state::Reader &in, win32guest::process::Process & /*process*/) {
+  if (in.value<std::uint64_t>() != steam_id()) {
+    throw win32guest::state::Refused("the game was suspended by another player");
+  }
+  initialised_ = in.value<bool>();
+  objects_ = in.value<decltype(objects_)>();
+  for (std::uint32_t *const text : {&language_, &persona_, &empty_, &country_}) {
+    *text = in.value<std::uint32_t>();
+  }
+  next_call_ = in.value<std::uint64_t>();
+  const std::vector<std::uint64_t> failed = in.values<std::uint64_t>();
+  failed_calls_ = {failed.begin(), failed.end()};
+}
+
 } // namespace bl2::steam

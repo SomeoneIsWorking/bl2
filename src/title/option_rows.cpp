@@ -1,4 +1,5 @@
 #include "title/option_rows.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_arrays.hpp"
 #include "title/engine_objects.hpp"
@@ -256,6 +257,17 @@ public:
     continue_past_frame_setup(call, process, exe::PlayerStorage_execGetProfileSettingValueId);
   }
 
+  void save(win32guest::state::Writer &out) const {
+    for (const std::uint32_t word : {devices_page_, first_player_profile_, device_rows_, spinner_changed_}) {
+      out.value(word);
+    }
+  }
+  void load(win32guest::state::Reader &in) {
+    for (std::uint32_t *const word : {&devices_page_, &first_player_profile_, &device_rows_, &spinner_changed_}) {
+      *word = in.value<std::uint32_t>();
+    }
+  }
+
   // The list's OnSpinnerValueChange(the row's place, the choice's place, its text): the page drops a change to a row
   // that is no setting of the game's, and the split's direction is kept with ours too.
   void script_event(GuestCall &call, Process &process) {
@@ -456,8 +468,12 @@ private:
 
 } // namespace
 
-OptionRows option_rows(config::PlayerSettings &settings, OptionRowChoice shown, std::shared_ptr<DeviceRows> devices) {
+OptionRows option_rows(config::PlayerSettings &settings,
+                       OptionRowChoice shown,
+                       std::shared_ptr<DeviceRows> devices,
+                       suspend::KeptState &kept) {
   auto rows = std::make_shared<Rows>(settings, shown, std::move(devices));
+  kept.add("option rows", rows);
   const auto entry = [&rows](std::uint32_t address, std::string name, void (Rows::*handler)(GuestCall &, Process &)) {
     return win32guest::process::GuestOverride{.module = "Borderlands2.exe",
                                               .address = address,

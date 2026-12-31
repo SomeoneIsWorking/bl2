@@ -16,6 +16,17 @@ public:
   // To be called every frame; `others` says whether somebody plays in another region.
   void set(const Frame &frame, bool others);
 
+  void save(win32guest::state::Writer &out) const {
+    out.value(ones_);
+    out.value(found_);
+    out.value(others_);
+  }
+  void load(win32guest::state::Reader &in) {
+    ones_ = in.value<decltype(ones_)>();
+    found_ = in.value<bool>();
+    others_ = in.value<bool>();
+  }
+
 private:
   std::array<std::uint32_t, 2> ones_{}; // the numbers in the game's script the count is compared with
   bool found_ = false;

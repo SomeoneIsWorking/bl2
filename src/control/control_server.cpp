@@ -126,8 +126,9 @@ template <class Push> bool press(const Fields &fields, Push push) {
 ControlServer::ControlServer(std::uint16_t port,
                              win32guest::d3d9::FrameCapture &frames,
                              report::BugReports &reports,
-                             title::GameCommands &game)
-    : frames_(frames), reports_(reports), game_(game),
+                             title::GameCommands &game,
+                             suspend::Suspension &suspension)
+    : frames_(frames), reports_(reports), game_(game), suspension_(suspension),
       server_(lucent::http::ServerOptions{.port = port}, [this](const lucent::http::Request &request) {
         return respond(request);
       }) {
@@ -159,13 +160,20 @@ lucent::http::Response ControlServer::respond(const lucent::http::Request &reque
   if (request.path() == "/game" || request.path().starts_with("/game/")) {
     return game(request);
   }
+  if (request.path() == "/stop") {
+    return stop(request);
+  }
+  if (request.path() == "/suspend") {
+    const auto refused = suspension_.write();
+    return refused ? Response::text(409, "Conflict", refused->reason + "\n") : Response::json(200, "OK", "{}\n");
+  }
   if (request.path() == "/bug-report") {
     return bug_report(request);
   }
   return Response::text(404,
                         "Not Found",
                         "routes: /game /game/call /game/console /game/device /game/travel /status /screenshot /key "
-                        "/mouse /pad /bug-report\n");
+                        "/mouse /pad /stop /suspend /bug-report\n");
 }
 
 lucent::http::Response ControlServer::input(const lucent::http::Request &request) {
@@ -254,6 +262,21 @@ lucent::http::Response ControlServer::game(const lucent::http::Request &request)
   }
   return answer.done ? Response::json(200, "OK", answer.text + "\n")
                      : Response::text(409, "Conflict", answer.text + "\n");
+}
+
+lucent::http::Response ControlServer::stop(const lucent::http::Request &request) {
+  using lucent::http::Response;
+  const std::optional<Fields> fields = number_fields(request.query(), {"hold"});
+  if (!fields) {
+    return Response::text(400, "Bad Request", "usage: /stop[?hold=<milliseconds>]\n");
+  }
+  const int hold = fields->contains("hold") ? fields->at("hold") : 0;
+  const suspend::Suspension::Stop stop = suspension_.stop_for(std::chrono::milliseconds(hold));
+  std::string moving;
+  for (const std::string &thread : stop.moving) {
+    moving += (moving.empty() ? "" : ",") + lucent::text::json_quote(thread);
+  }
+  return Response::json(200, "OK", std::format("{{\"microseconds\":{},\"moving\":[{}]}}\n", stop.took.count(), moving));
 }
 
 lucent::http::Response ControlServer::bug_report(const lucent::http::Request &request) {

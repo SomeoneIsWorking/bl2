@@ -112,6 +112,13 @@ public:
   void add_to(win32guest::imports::Catalog &catalog) const;
   // The guest vtable, made on first use.
   std::uint32_t vtable(win32guest::process::Process &process);
+  // 0 before its first use; and the one a state's memory has.
+  [[nodiscard]] std::uint32_t made_vtable() const {
+    return vtable_;
+  }
+  void back_at(std::uint32_t vtable) {
+    vtable_ = vtable;
+  }
 
 private:
   struct Entry {

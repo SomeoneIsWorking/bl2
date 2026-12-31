@@ -16,6 +16,8 @@
 namespace bl2::physics {
 
 class LevelBricks;
+class PhysicsReader;
+class PhysicsWriter;
 
 // The buffers an NxFluidDesc names, filled for the game to read.
 struct FluidBuffers {
@@ -85,6 +87,10 @@ public:
   void take_results(const std::vector<Particle> &results);
   // The game has the deleted IDs now.
   static void reuse_deleted(NxFluid &fluid);
+
+  // A new scene is given every particle again.
+  void save(PhysicsWriter &archive) const;
+  void load(PhysicsReader &archive);
 
   [[nodiscard]] const std::vector<NxFluid *> &fluids() const {
     return fluids_;

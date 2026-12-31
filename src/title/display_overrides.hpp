@@ -10,6 +10,10 @@
 #include <string>
 #include <vector>
 
+namespace bl2::suspend {
+class KeptState;
+}
+
 namespace bl2::title {
 
 // The game's Resolution and Window Mode pages offer DisplayModes' sizes, full screen or a window
@@ -22,7 +26,11 @@ struct DisplayMenus {
 };
 
 // `on_display`: the guest's screen is the display the window is on, not one a tool gave it.
-DisplayMenus display_menus(DisplayModes modes, FrameRates rates, config::PlayerSettings &settings, bool on_display);
+DisplayMenus display_menus(DisplayModes modes,
+                           FrameRates rates,
+                           config::PlayerSettings &settings,
+                           bool on_display,
+                           suspend::KeptState &kept);
 
 // A new size does not wait for the textures on order, which can be a gigabyte after a level load. They come to memory a
 // device reset leaves alone (bl2-decomp docs/notes/options-menu.md).

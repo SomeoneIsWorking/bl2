@@ -1,4 +1,5 @@
 #include "title/outline_strength.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
@@ -60,6 +61,13 @@ public:
     continue_past_frame_setup(call, process, exe::EdgeDetectionPostProcessEffect_CreateSceneProxy);
   }
 
+  void save(win32guest::state::Writer &out) const {
+    suspend::save_map(out, effects_);
+  }
+  void load(win32guest::state::Reader &in) {
+    suspend::load_map(in, effects_);
+  }
+
 private:
   const config::PlayerSettings &settings_;
   std::unordered_map<std::uint32_t, Effect> effects_; // by address
@@ -67,12 +75,15 @@ private:
 
 } // namespace
 
-win32guest::process::GuestOverride outline_strength_override(const config::PlayerSettings &settings) {
+win32guest::process::GuestOverride outline_strength_override(const config::PlayerSettings &settings,
+                                                            suspend::KeptState &kept) {
+  auto outlines = std::make_shared<Outlines>(settings);
+  kept.add("outlines", outlines);
   return {.module = "Borderlands2.exe",
           .address = exe::EdgeDetectionPostProcessEffect_CreateSceneProxy,
           .name = "EdgeDetectionPostProcessEffect_CreateSceneProxy",
           .handler =
-              [outlines = std::make_shared<Outlines>(settings)](win32guest::abi::GuestCall &call,
+              [outlines](win32guest::abi::GuestCall &call,
                                                                 win32guest::process::Process &process) {
                 outlines->drawn(call, process);
               },

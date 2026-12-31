@@ -1,4 +1,5 @@
 #include "title/opened_movies.hpp"
+#include "suspend/kept_state.hpp"
 
 #include "title/engine_objects.hpp"
 #include "title/guest_frame.hpp"
@@ -64,6 +65,13 @@ public:
     continue_past_frame_setup(call, process, exe::MovieFile_Construct);
   }
 
+  void save(win32guest::state::Writer &out) const {
+    suspend::save_map(out, changed_);
+  }
+  void load(win32guest::state::Reader &in) {
+    suspend::load_map(in, changed_);
+  }
+
 private:
   struct Place {
     std::uint32_t address = 0;
@@ -94,12 +102,14 @@ private:
 
 } // namespace
 
-win32guest::process::GuestOverride opened_movies_override(std::vector<MovieEdit> edits) {
+win32guest::process::GuestOverride opened_movies_override(std::vector<MovieEdit> edits, suspend::KeptState &kept) {
+  auto movies = std::make_shared<Movies>(std::move(edits));
+  kept.add("movies", movies);
   return {.module = "Borderlands2.exe",
           .address = exe::MovieFile_Construct,
           .name = "MovieFile_Construct",
           .handler =
-              [movies = std::make_shared<Movies>(std::move(edits))](win32guest::abi::GuestCall &call,
+              [movies](win32guest::abi::GuestCall &call,
                                                                     win32guest::process::Process &process) {
                 movies->opened(call, process);
               },

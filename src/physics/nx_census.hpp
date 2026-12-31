@@ -30,6 +30,14 @@ public:
   // Run end: one line per slot the exe called, with its calls, callers and first arguments.
   void report() const;
 
+  // A run that counts calls is not one to go on with later.
+  void save(win32guest::state::Writer & /*out*/, win32guest::process::Process & /*process*/) override {
+    throw win32guest::state::Refused("the calls into PhysX are being counted");
+  }
+  void load(win32guest::state::Reader & /*in*/, win32guest::process::Process & /*process*/) override {
+    throw win32guest::state::Refused("the calls into PhysX are being counted");
+  }
+
 private:
   struct Slot {
     std::string module;

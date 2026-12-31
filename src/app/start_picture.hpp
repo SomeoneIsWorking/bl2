@@ -1,6 +1,7 @@
 #pragma once
 
 #include "win32guest/d3d9/frame_overlay.hpp"
+#include "win32guest/state/stream.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -24,6 +25,13 @@ public:
 
   void draw(IDirect3DDevice9 &device) override;
   void device_resets() override;
+
+  void save(win32guest::state::Writer &out) const {
+    out.value(covers_);
+  }
+  void load(win32guest::state::Reader &in) {
+    covers_ = in.value<bool>();
+  }
 
 private:
   struct Drawn;

@@ -124,6 +124,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.retail_scoped_stick = read_flag(config, "BL2_RETAIL_SCOPED_STICK");
   config.retail_resolutions = read_flag(config, "BL2_RETAIL_RESOLUTIONS");
   config.touch_controls = read_flag(config, "BL2_TOUCH");
+  config.resume = read_flag(config, "BL2_RESUME");
 #if defined(__ANDROID__)
   config.touch_controls = true;
 #endif
@@ -161,6 +162,7 @@ RunConfig load_run_config(std::span<char *const> arguments) {
   config.guest_profile = *user_data / "guest-profile";
   config.player_settings = *user_data / "settings.json";
   config.bug_reports = *user_data / "bug-reports";
+  config.suspended = *user_data / "suspended";
   if (std::string error; !lucent::platform::ensure_user_data_directory(config.guest_profile, error)) {
     throw std::runtime_error("cannot create the guest profile " + config.guest_profile.string() + ": " + error);
   }

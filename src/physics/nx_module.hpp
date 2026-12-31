@@ -77,6 +77,9 @@ public:
 
   // Run end: the scenes' steps and their cost.
   void report() const;
+
+  void save(win32guest::state::Writer &out, win32guest::process::Process &process) override;
+  void load(win32guest::state::Reader &in, win32guest::process::Process &process) override;
   void next_frame() {
     geometry_.next_frame();
   }

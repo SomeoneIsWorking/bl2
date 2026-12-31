@@ -87,6 +87,9 @@ public:
     failed_calls_.erase(call);
   }
 
+  void save(win32guest::state::Writer &out, win32guest::process::Process &process) override;
+  void load(win32guest::state::Reader &in, win32guest::process::Process &process) override;
+
 private:
   void build_objects(win32guest::process::Process &process);
 

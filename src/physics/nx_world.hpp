@@ -22,6 +22,8 @@
 namespace bl2::physics {
 
 class NxGpuScene;
+class PhysicsReader;
+class PhysicsWriter;
 struct NxForceField;
 
 // NxFilterOp.
@@ -143,6 +145,10 @@ public:
   std::unique_ptr<NxGpuScene> gpu; // made for the scene's first fluid or cloth
   bool results_pending = false;    // simulate() ran and fetchResults has not
 
+  // Once every object is there, with its own parts.
+  void save(PhysicsWriter &archive);
+  void load(PhysicsReader &archive);
+
 private:
   class ActorFilter;
 
@@ -167,6 +173,10 @@ private:
   touch(const JPH::Body &a, const JPH::Body &b, const JPH::ContactManifold &manifold, JPH::ContactSettings &settings);
   // The GPU looks at the level again where a fixed actor came, went or moved.
   void level_changed(const NxActor &actor);
+  // The body takes the mass and frozen axes alone.
+  static void give_mass(NxActor &actor);
+  // What is written as it lies in memory.
+  template <class Archive> void own_parts(Archive &archive);
   void find_broken_joints(float step);
   void report_motion() const;
 

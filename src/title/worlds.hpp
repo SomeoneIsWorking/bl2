@@ -57,6 +57,10 @@ public:
   // of the player with this controller. True when the function has run there.
   bool take_input(win32guest::abi::GuestCall &call, win32guest::process::Process &process, std::uint32_t function);
 
+  // Without the talk with other copies of the game: their connections do not outlast a suspension.
+  void save(win32guest::state::Writer &out) const;
+  void load(win32guest::state::Reader &in);
+
 private:
   using GuestCall = win32guest::abi::GuestCall;
   using Process = win32guest::process::Process;

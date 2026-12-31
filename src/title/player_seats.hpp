@@ -14,6 +14,10 @@
 #include <memory>
 #include <vector>
 
+namespace bl2::suspend {
+class KeptState;
+}
+
 namespace bl2::title {
 
 // Which device plays for whom (plan 0051). The game gives its first player the keyboard, the mouse and the first
@@ -29,6 +33,6 @@ struct PlayerSeats {
   std::shared_ptr<DeviceRows> rows;
   PlayerOf player_of;
 };
-PlayerSeats player_seats(Worlds &worlds); // it must outlive the process
+PlayerSeats player_seats(Worlds &worlds, suspend::KeptState &kept); // it must outlive the process
 
 } // namespace bl2::title
